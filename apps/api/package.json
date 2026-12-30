@@ -1,0 +1,45 @@
+{
+  "name": "@iesora/api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:status": "prisma migrate status",
+    "db:seed": "tsx prisma/seed.ts",
+    "dev": "tsx watch dev/server.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/src/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test --test-concurrency=1 test/*.test.ts",
+    "followups": "tsx src/runFollowups.ts",
+    "ui": "tsx test/runWeb.ts",
+    "otp": "tsx dev/otp.ts",
+    "openapi": "tsx dev/spec.ts",
+    "stage": "tsx --test --test-concurrency=1",
+    "sample": "tsx dev/sample.ts"
+  },
+  "dependencies": {
+    "@iesora/shared": "0.1.0",
+    "@prisma/client": "6.19.3",
+    "cookie": "^1.1.1",
+    "csv-parse": "^7.0.3",
+    "dotenv": "^16.6.1",
+    "express": "^5.2.1",
+    "google-auth-library": "^11.4.1",
+    "jsonwebtoken": "^9.0.3",
+    "otpauth": "^9.6.0",
+    "sharp": "^0.35.6",
+    "ws": "^8.23.4",
+    "zod": "3.25.76",
+    "zod-to-json-schema": "^3.24.6"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "^13.1.1",
+    "@types/express": "^5.0.3",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/ws": "^8.18.2",
+    "prisma": "6.19.3"
+  }
+}

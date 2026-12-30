@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "住晴 Iesora",
+    "slug": "iesora",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.iesora.demo"
+    },
+    "android": {
+      "package": "app.iesora.demo"
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/icon.png"
+    },
+    "plugins": [
+      "expo-secure-store"
+    ],
+    "icon": "./assets/icon.png"
+  }
+}

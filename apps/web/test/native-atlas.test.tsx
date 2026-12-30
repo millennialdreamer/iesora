@@ -1,0 +1,230 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { createApi, rankHomes, translator, yen, type AtlasEvent, type School } from '@iesora/shared'
+
+// The HTTP client, Expo forms, RN Web renderer and iframe message handling stay real.
+vi.mock('react-native-safe-area-context', async () => {
+  const { View } = await import('react-native')
+  return { SafeAreaProvider: View, SafeAreaView: View }
+})
+vi.mock('@expo/vector-icons/Ionicons', () => ({ default: () => null }))
+vi.mock('expo-secure-store', () => ({}))
+vi.mock('expo-document-picker', () => ({}))
+vi.mock('react-native-svg', () => ({ SvgXml: () => null }))
+vi.mock('react-native-webview', () => ({ WebView: () => null }))
+
+configure({ asyncUtilTimeout: 5000 })
+const api = createApi(import.meta.env.VITE_API_URL)
+const t = translator('zh')
+const button = (name: string | RegExp) => screen.findByRole('button', { name })
+const click = async (name: string | RegExp) => fireEvent.click(await button(name))
+const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+const copy = vi.fn(async (_url: string) => {})
+const send = (event: AtlasEvent) => {
+  const frame = screen.getByTitle(t('map')) as HTMLIFrameElement
+  fireEvent(
+    window,
+    new MessageEvent('message', {
+      origin: new URL(frame.src).origin,
+      source: frame.contentWindow,
+      data: JSON.stringify(event),
+    }),
+  )
+}
+
+async function start() {
+  const { default: App } = await import('../../mobile/App')
+  const schools = await api.all<School>('/schools')
+  const school = schools.find((s) => s.nameJa === '早稲田大学')!
+  const rows = await api.properties({ schoolId: school.id, rentMax: 80000 })
+  const homes = rankHomes(rows, { initialMax: 270000, campusMax: 20 })
+  expect(homes.fit.length).toBeGreaterThan(0)
+  expect(homes.over.length).toBeGreaterThan(0)
+  render(<App />)
+  await button(homes.fit[0]!.title)
+  send({ action: 'ready' })
+  return { homes, school, schools }
+}
+
+beforeEach(() => {
+  history.replaceState(null, '', '/?tab=rentals')
+  sessionStorage.clear()
+  window.scrollTo = vi.fn()
+  vi.stubGlobal('__DEV__', true)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copy } })
+})
+afterEach(() => {
+  cleanup()
+  if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard)
+  else Reflect.deleteProperty(navigator, 'clipboard')
+  copy.mockClear()
+  vi.unstubAllGlobals()
+})
+
+test('Expo atlas · marker selection, read-only costs, exact next limit and reversible map bounds', async () => {
+  const { homes, school } = await start()
+  const lead = homes.fit[0]!
+  const next = homes.over[0]!
+  expect(screen.getByText(school.nameZh)).toBeTruthy()
+  expect(screen.getByText(yen(lead.monthly))).toBeTruthy()
+  expect(screen.getByText(yen(270000 - lead.initialTotal!))).toBeTruthy()
+  await click('查看费用明细')
+  await screen.findByText(t('readOnly'))
+  const rent = await screen.findByText(t('firstRent'))
+  expect(rent.parentElement?.textContent).toContain(yen(lead.rent))
+  const sum = await screen.findByText(t('initial'))
+  expect(sum.parentElement?.textContent).toContain(yen(lead.initialTotal!))
+  expect(screen.queryByText(t('leaseApply'))).toBeNull()
+  await click(t('close'))
+  send({ action: 'expand' })
+  expect(screen.queryByText(lead.title)).toBeNull()
+  send({ action: 'select', id: next.id })
+  await button(next.title)
+  expect(screen.getByText(yen(homes.nextMax! - 270000))).toBeTruthy()
+  await click(/入住预算加/)
+  await screen.findByText(homes.fit.length + homes.nextCount + ' 套符合预算')
+  expect(screen.getByText(yen(0))).toBeTruthy()
+  send({
+    action: 'area',
+    bounds: {
+      south: lead.lat - 0.00001,
+      north: lead.lat + 0.00001,
+      west: lead.lng - 0.00001,
+      east: lead.lng + 0.00001,
+    },
+  })
+  await button(lead.title)
+  expect(screen.getByText('1 套符合预算')).toBeTruthy()
+  send({ action: 'area' })
+  await screen.findByText(homes.fit.length + homes.nextCount + ' 套符合预算')
+})
+
+test('Expo atlas · list selection, three public IDs in comparison link and separate pending-cost homes', async () => {
+  const { homes, school } = await start()
+  const picks = homes.visible.slice(0, 3)
+  expect(picks).toHaveLength(3)
+  await click('加入对比 · ' + picks[0]!.title)
+  await click(t('list'))
+  for (const p of picks.slice(1)) await click('加入对比 · ' + p.title)
+  await click('对比 3/3')
+  await screen.findByText(yen(picks[0]!.rent))
+  await click('分享给家人')
+  await waitFor(() => expect(copy).toHaveBeenCalledTimes(1))
+  const url = new URL(copy.mock.calls[0]![0])
+  expect(url.pathname).toBe('/compare')
+  expect([...url.searchParams.entries()]).toEqual([
+    ['ids', picks.map((p) => p.id).join(',')],
+    ['schoolId', school.id],
+  ])
+  await click('分享对比文字')
+  await waitFor(() => expect(copy).toHaveBeenCalledTimes(2))
+  const note = copy.mock.calls[1]![0]
+  expect(note).toContain('月支出含管理费')
+  expect(note).toContain('到校步行估算')
+  for (const p of picks) {
+    expect(note).toContain(p.title)
+    expect(note).not.toContain(p.id)
+  }
+  await click(t('close'))
+  await click(t('filter'))
+  await click(t('reset'))
+  fireEvent.click((await screen.findAllByRole('button', { name: t('search') }))[0]!)
+  const all = await api.properties()
+  const other = all.find((p) => !picks.some((x) => x.id === p.id))!
+  const pending = rankHomes(all, {}).unknown
+  expect(pending.length).toBeGreaterThan(0)
+  await screen.findByText(pending.length + ' 套费用待确认')
+  await click('加入对比 · ' + other.title)
+  await screen.findByText(/最多对比 3 套/)
+  await click('地图定位 · ' + pending[0]!.title)
+  await screen.findByText('入住费用待确认')
+  expect(screen.queryByText(/入住预算还剩/)).toBeNull()
+})
+
+test('Expo atlas · changing school keeps edited limits, plaza stays reachable', async () => {
+  const { school, schools } = await start()
+  const other = schools.find((s) => s.id !== school.id)!
+  await click(/月支出 ≤/)
+  await click('10 万')
+  await click(t('search'))
+  await click(t('searchHint'))
+  fireEvent.change(await screen.findByLabelText(t('searchHint'), { selector: 'input' }), {
+    target: { value: other.nameJa },
+  })
+  fireEvent.click(await screen.findByText(other.nameZh))
+  await button('月支出 ≤ 10 万')
+  await button('入住 ≤ 27 万')
+  await button('到校 ≤ 20 分')
+  expect(screen.getByText(other.nameZh)).toBeTruthy()
+  await click(t('home'))
+  await screen.findByText(t('hero'))
+  await click('地图找房')
+  await button('月支出 ≤ 10 万')
+  expect(screen.getByText(other.nameZh)).toBeTruthy()
+})
+
+test('Expo atlas · dragging the handle opens the list, changing sort and language keeps the selected home', async () => {
+  const { homes } = await start()
+  const selected = homes.over[0]!
+  send({ action: 'select', id: selected.id })
+  const handle = await button(t('more'))
+  fireEvent.mouseDown(handle, { clientX: 195, clientY: 460, buttons: 1 })
+  fireEvent.mouseMove(handle, { clientX: 195, clientY: 430, buttons: 1 })
+  // PanResponder ignores two move events with the same timestamp.
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  fireEvent.mouseMove(handle, { clientX: 195, clientY: 370, buttons: 1 })
+  fireEvent.mouseUp(handle, { clientX: 195, clientY: 350 })
+  await click(t('sort'))
+  await click(t('cheapest'))
+  await click('地图')
+  await button(selected.title)
+  await click(t('home'))
+  await click(t('lang'))
+  await click('English')
+  await click('Find homes on a map')
+  await button(selected.title)
+  await button('Monthly ≤ ¥80k')
+  await button('View costs')
+  await click('Explore')
+  await click('Language')
+  await click('日本語')
+  await click('地図で探す')
+  await button(selected.title)
+  await button('月額 ≤ 8 万')
+  await button('費用の内訳')
+})
+
+test('Expo atlas · exact station names take precedence over campus aliases and clear campus time', async () => {
+  const { school } = await start()
+  const stations = await api.all<{ nameZh: string }>('/stations')
+  const station = stations.find((s) => school.aliases.includes(s.nameZh) && s.nameZh !== '早稻田')!
+  await click(t('searchHint'))
+  fireEvent.change(await screen.findByLabelText(t('searchHint'), { selector: 'input' }), {
+    target: { value: station.nameZh },
+  })
+  await click('按关键词查找 · ' + station.nameZh)
+  await button('到校 · 不限')
+  expect(screen.getByText(station.nameZh)).toBeTruthy()
+  expect(screen.queryByText(/到校约/)).toBeNull()
+})
+
+test('Expo Web · a message from the wrong origin or frame cannot change the selected home', async () => {
+  const { homes } = await start()
+  const frame = screen.getByTitle(t('map')) as HTMLIFrameElement
+  const lead = homes.fit[0]!,
+    next = homes.over[0]!
+  const data = JSON.stringify({ action: 'select', id: next.id })
+  fireEvent(
+    window,
+    new MessageEvent('message', { data, origin: 'https://invalid.example', source: frame.contentWindow }),
+  )
+  fireEvent(
+    window,
+    new MessageEvent('message', { data, origin: new URL(frame.src).origin, source: window }),
+  )
+  send({ action: 'select', id: 'not-a-home' })
+  expect(await button(lead.title)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: next.title })).toBeNull()
+  send({ action: 'select', id: next.id })
+  expect(await button(next.title)).toBeTruthy()
+})

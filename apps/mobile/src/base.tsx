@@ -1,0 +1,377 @@
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type ComponentProps,
+} from 'react'
+import {
+  ActivityIndicator,
+  Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+} from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { SvgXml } from 'react-native-svg'
+import Ionicons from '@expo/vector-icons/Ionicons'
+import {
+  ApiError,
+  roomArt,
+  skyline,
+  errorMessage,
+  type Client,
+  type Features,
+  type Lang,
+  type Session,
+  type Translator,
+  type User,
+  type Property,
+} from '@iesora/shared'
+export type Tab = 'home' | 'rentals' | 'schools' | 'messages' | 'manage' | 'me'
+export type Route = { tab: Tab; sub?: string; id?: string; home?: Property; q?: string }
+export type MobileState = {
+  api: Client
+  t: Translator
+  user: User | null
+  lang: Lang
+  features: Features
+  notice: string
+  route: Route
+  navigate: (to: Route) => void
+  open: (home: Property) => void
+  favorites: Set<string>
+  toggle: (p: Property) => void
+  login: () => void
+  logged: (auth: Session) => Promise<void>
+  signOut: () => void
+  profile: (u: User) => void
+  requireStudent: (adult?: boolean) => boolean
+  toast: (msg: string) => void
+  refresh: () => void
+  revision: number
+}
+export const State = createContext<MobileState | null>(null)
+export function useApp() {
+  const state = useContext(State)
+  if (!state) throw Error('No app state')
+  return state
+}
+export function useLoad<T>(key: string, fn: (api: Client) => Promise<T>) {
+  const { api, lang, revision, refresh } = useApp()
+  const [state, set] = useState<{ api: Client; key: string; error?: string; value?: T }>()
+  const load = useRef(fn)
+  useEffect(() => {
+    load.current = fn
+  }, [fn])
+  useEffect(() => {
+    let here = true
+    load.current(api).then(
+      (value) => {
+        if (here) set({ key, api, value })
+      },
+      (err) => {
+        if (here) set({ key, api, error: errorMessage(err, lang) })
+      },
+    )
+    return () => {
+      here = false
+    }
+  }, [api, lang, revision, key])
+  const current = state?.key === key && state.api === api ? state : undefined
+  return { data: current?.value, error: current?.error, retry: refresh }
+}
+export function useWork() {
+  const { lang, toast, refresh } = useApp()
+  const [busy, setBusy] = useState(false)
+  const lock = useRef(false)
+  async function run(work: () => Promise<void>) {
+    if (lock.current) return
+    setBusy(true)
+    lock.current = true
+    try {
+      await work()
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'inquiryUpdated') refresh()
+      toast(errorMessage(e, lang))
+    } finally {
+      lock.current = false
+      setBusy(false)
+    }
+  }
+  return { busy, run }
+}
+export const color = {
+  ink: '#16344b',
+  muted: '#607789',
+  orange: '#e75730',
+  deep: '#c83f1b',
+  teal: '#176555',
+  line: '#dde6eb',
+  paper: '#f3f7f9',
+  sky: '#e3f3fb',
+}
+export const ui = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#fff' },
+  body: {
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 34,
+    gap: 19,
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 790,
+  },
+  flex: { flex: 1, minWidth: 0 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 9 },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 9 },
+  stack: { gap: 14 },
+  tight: { gap: 6 },
+  h1: { fontSize: 25, fontWeight: '800', letterSpacing: -0.6, color: color.ink, lineHeight: 34 },
+  h2: { fontSize: 20, fontWeight: '700', letterSpacing: -0.4, color: color.ink, lineHeight: 28 },
+  h3: { fontSize: 17, lineHeight: 24, fontWeight: '700', color: color.ink },
+  text: { fontSize: 15, lineHeight: 23, color: color.ink },
+  muted: { fontSize: 13, lineHeight: 20, color: color.muted },
+  price: { fontSize: 23, fontWeight: '800', color: color.deep },
+  label: { fontSize: 14, color: color.ink, fontWeight: '600' },
+  box: { borderWidth: 1, borderColor: color.line, borderRadius: 18, padding: 16, gap: 14 },
+  note: {
+    fontSize: 14,
+    lineHeight: 22,
+    padding: 14,
+    borderRadius: 12,
+    overflow: 'hidden',
+    backgroundColor: color.paper,
+    color: color.ink,
+  },
+  line: { borderTopWidth: 1, borderColor: color.line, paddingTop: 14 },
+  img: {
+    width: '100%',
+    aspectRatio: 1.52,
+    borderRadius: 15,
+    overflow: 'hidden',
+    backgroundColor: '#ece7e1',
+  },
+  field: {
+    borderWidth: 1,
+    borderColor: '#cddae1',
+    borderRadius: 11,
+    backgroundColor: 'white',
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    minHeight: 46,
+    color: color.ink,
+    fontSize: 16,
+  },
+  btn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 17,
+    minHeight: 45,
+    borderRadius: 12,
+    backgroundColor: color.ink,
+    flexDirection: 'row',
+    gap: 7,
+  },
+  btnText: { fontWeight: '600', fontSize: 15, color: 'white' },
+  chip: {
+    borderWidth: 1,
+    borderRadius: 20,
+    borderColor: '#dbe6ed',
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    backgroundColor: 'white',
+  },
+  chipOn: { backgroundColor: '#dfedf5', borderColor: '#98b9cb' },
+  tag: {
+    fontSize: 12,
+    fontWeight: '500',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    overflow: 'hidden',
+    borderRadius: 7,
+    backgroundColor: '#e7f5ef',
+    color: color.teal,
+  },
+  toast: {
+    backgroundColor: color.ink,
+    padding: 14,
+    borderRadius: 14,
+    overflow: 'hidden',
+    color: 'white',
+    lineHeight: 21,
+    fontSize: 14,
+  },
+  modalHead: { paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: 1, borderColor: color.line },
+  action: { fontSize: 15, color: '#22648a', fontWeight: '600' },
+})
+type Icon = ComponentProps<typeof Ionicons>['name']
+export function Button({
+  label,
+  action,
+  mode = 'solid',
+  disabled = false,
+  icon,
+  wide = false,
+}: {
+  label: string
+  action: () => void
+  mode?: 'solid' | 'accent' | 'soft' | 'link'
+  disabled?: boolean
+  icon?: Icon
+  wide?: boolean
+}) {
+  const fg = mode === 'soft' ? color.ink : mode === 'link' ? '#23658a' : 'white'
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={action}
+      style={({ pressed }) => [
+        ui.btn,
+        wide && ui.flex,
+        {
+          opacity: disabled ? 0.47 : pressed ? 0.78 : 1,
+          backgroundColor:
+            mode === 'solid'
+              ? color.ink
+              : mode === 'accent'
+                ? color.orange
+                : mode === 'soft'
+                  ? '#edf4f7'
+                  : 'transparent',
+        },
+        mode === 'link' && { minHeight: 33, paddingHorizontal: 0 },
+      ]}
+    >
+      {icon && <Ionicons name={icon} size={18} color={fg} />}
+      <Text style={[ui.btnText, { color: fg, flexShrink: 1 }]}>{label}</Text>
+    </Pressable>
+  )
+}
+export function Chip({
+  label,
+  selected = false,
+  action,
+  disabled = false,
+}: {
+  label: string
+  selected?: boolean
+  action: () => void
+  disabled?: boolean
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
+      onPress={action}
+      style={[ui.chip, selected && ui.chipOn, disabled && { opacity: 0.38 }]}
+    >
+      <Text style={[ui.label, { fontWeight: selected ? '700' : '500' }]}>{label}</Text>
+    </Pressable>
+  )
+}
+export function Field({ label, ...props }: { label: string } & TextInputProps) {
+  return (
+    <View style={ui.tight}>
+      <Text style={ui.label}>{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        autoCapitalize="none"
+        placeholderTextColor="#80929f"
+        {...props}
+        style={[ui.field, props.multiline && { minHeight: 100, textAlignVertical: 'top' }, props.style]}
+      />
+    </View>
+  )
+}
+export function Wait({ error, retry }: { error?: string; retry: () => void }) {
+  const { t } = useApp()
+  return (
+    <View style={ui.stack}>
+      {error ? (
+        <>
+          <Text style={ui.muted}>{error}</Text>
+          <Button label={t('retry')} action={retry} />
+        </>
+      ) : (
+        <ActivityIndicator size="small" color={color.ink} />
+      )}
+    </View>
+  )
+}
+export function Sheet({
+  title,
+  close,
+  children,
+}: {
+  title: string
+  close: () => void
+  children: ReactNode
+}) {
+  const { t, notice } = useApp()
+  return (
+    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+      <SafeAreaView style={ui.screen}>
+        <View style={[ui.between, ui.modalHead]}>
+          <Text style={ui.h2}>{title}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('close')} onPress={close} hitSlop={9}>
+            <Ionicons name="close" size={25} color={color.ink} />
+          </Pressable>
+        </View>
+        <KeyboardAvoidingView style={ui.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.body}>
+            {children}
+          </ScrollView>
+          {!!notice && (
+            <Text accessibilityLiveRegion="polite" style={[ui.toast, { margin: 15 }]}>
+              {notice}
+            </Text>
+          )}
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </Modal>
+  )
+}
+const scenes = new Map<number, string>()
+export function Art({ id }: { id: number }) {
+  if (!scenes.has(id)) scenes.set(id, id === -1 ? skyline() : roomArt(id))
+  const xml = scenes.get(id)!
+  if (Platform.OS === 'web')
+    return (
+      <Image
+        style={{ width: '100%', height: '100%' }}
+        resizeMode="cover"
+        source={{ uri: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml) }}
+      />
+    )
+  return <SvgXml xml={xml} width="100%" height="100%" preserveAspectRatio="xMidYMid slice" />
+}
+export function Pair({ label, value, bold = false }: { label: string; value: string; bold?: boolean }) {
+  return (
+    <View style={ui.between}>
+      <Text style={[bold ? ui.h3 : ui.muted, { flexShrink: 1 }]}>{label}</Text>
+      <Text
+        style={[
+          bold ? ui.h3 : ui.text,
+          bold && { color: color.deep },
+          { flexShrink: 1, textAlign: 'right' },
+        ]}
+      >
+        {value}
+      </Text>
+    </View>
+  )
+}
+export { Ionicons }

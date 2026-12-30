@@ -1,0 +1,146 @@
+import { afterEach, beforeEach, test, expect, vi } from 'vitest'
+import { configure, cleanup, render, fireEvent, screen, within, waitFor } from '@testing-library/react'
+import { rankHomes, knownInitial, translator } from '@iesora/shared'
+import { Experience } from '../src/experience/main'
+import { homes, schools, agents, stations, priceSheets, search, sampleApi } from '../src/experience/catalog'
+import { sharePath } from '../src/experience/local'
+import { compareUrl } from '../src/atlas/query'
+
+configure({ asyncUtilTimeout: 6000 })
+const t = translator('zh'),
+  first = homes[0]!,
+  campus = first.firstSchool!
+const button = (name: string | RegExp) => screen.findByRole('button', { name })
+function open(path: string) {
+  history.replaceState(null, '', path)
+  return render(<Experience />)
+}
+beforeEach(() => {
+  localStorage.clear()
+  sessionStorage.clear()
+  vi.stubGlobal('scrollTo', vi.fn())
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => {
+      throw Error('Unexpected network call')
+    }),
+  )
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
+    return this.classList.contains('am-base') ? 760 : 0
+  })
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (this: Element) {
+    return this.classList.contains('am-base') ? 562 : 0
+  })
+})
+afterEach(() => {
+  cleanup()
+  const network = vi.mocked(fetch).mock.calls.length
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  expect(network).toBe(0)
+})
+test('Only fabricated inventory, no IDs, personal records, write client or file handles from development', async () => {
+  expect([homes.length, agents.length, schools.length, stations.length]).toEqual([20, 3, 13, 20])
+  expect(new Set(homes.map((h) => h.id)).size).toBe(20)
+  expect(JSON.stringify(homes)).not.toMatch(/addressFull|userId|@example|phone|licenseFileKey|birthDate/)
+  expect(Object.keys(sampleApi).sort()).toEqual(['all', 'asset', 'costs', 'get', 'properties'])
+  await expect(sampleApi.all('/me')).rejects.toThrow()
+  expect(knownInitial(homes[1]!)).toBeUndefined()
+  expect(priceSheets.get(first.id)?.total).toBe(270300)
+  for (const p of homes) {
+    const sheet = await sampleApi.costs(p.id)
+    expect(sheet.items.reduce((a, b) => a + (b.amount ?? 0), 0)).toBe(p.initialTotal)
+    expect(p.rent + p.mgmtFee).toBe(p.monthly)
+  }
+})
+test('Campus search, station, tags, total monthly, size, bounds, incomplete fees and move-in ranking', () => {
+  const found = search(new URLSearchParams('rentMax=80000&schoolId=' + campus.id))
+  const rank = rankHomes(found, { initialMax: 270000, campusMax: 20 })
+  expect(rank.visible.length).toBe(3)
+  expect(rank.fit.map((h) => h.title)).toEqual(['铃风公寓'])
+  expect(rank.nextMax).toBe(270300)
+  expect(search(new URLSearchParams('q=わせだ')).length).toBeGreaterThan(0)
+  expect(search(new URLSearchParams('stationId=' + stations[0]!.id + '&rentMax=79999'))).toHaveLength(0)
+  expect(
+    search(
+      new URLSearchParams(
+        'stationId=' + stations[0]!.id + '&tags=noGuarantor,noKeyMoney&sizeMin=23&walkMax=5',
+      ),
+    )[0]?.id,
+  ).toBe(first.id)
+  expect(
+    rankHomes(homes, { bounds: { west: 139.72, east: 139.722, south: 35.704, north: 35.706 } }).visible.map(
+      (r) => r.id,
+    ),
+  ).toEqual([first.id])
+})
+test('Share URL allowlist drops activity, notes and untrusted query parameters', () => {
+  const q =
+    '?token=SECRET&contact=wechat&q=not-a-listing&schoolId=' + campus.id + '&rentMax=80000&view=list'
+  expect(sharePath('/rent', q)).not.toMatch(/SECRET|wechat|token|contact|not-a-listing/)
+  expect(sharePath('/me', q)).toBe('/')
+  expect(sharePath('/rent/' + first.id, q)).toBe('/rent/' + first.id)
+  expect(sharePath('/compare', '?ids=' + first.id + ',someone,' + first.id + '&note=personal')).toBe(
+    compareUrl([first.id]),
+  )
+})
+test('Start on the real Leaflet map, budget controls and cost view without a login or fetch', async () => {
+  open('/')
+  const marker = await button(/铃风公寓.*75,000/)
+  expect(marker.getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(await button('校园步行圈'))
+  expect((await button('校园步行圈')).getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click((await screen.findAllByRole('button', { name: '查看费用明细' }))[0]!)
+  const dialog = await screen.findByRole('dialog')
+  expect(dialog.textContent).toContain('257,375')
+  expect(dialog.textContent).not.toContain(t('leaseApply'))
+})
+test('Direct listing, device-only favorite and simulated inquiry persist locally and cannot leak to share link', async () => {
+  open('/rent/' + first.id + '/')
+  fireEvent.click(await button(/收藏 · 朝凪公寓/))
+  fireEvent.click(await button(t('inquire')))
+  const note = within(await screen.findByRole('dialog')).getByRole('textbox')
+  fireEvent.change(note, { target: { value: 'My local test question' } })
+  fireEvent.click(await button('保存模拟咨询'))
+  fireEvent.click(await button('查看本机记录'))
+  expect(await screen.findByText('My local test question')).toBeTruthy()
+  expect(location.href).not.toContain('question')
+  cleanup()
+  open('/me')
+  expect(await screen.findByText('My local test question')).toBeTruthy()
+  fireEvent.click(await button('删除本机记录'))
+  expect(screen.queryByText('My local test question')).toBeNull()
+  cleanup()
+  open('/me/favorites/')
+  expect(await screen.findByText('朝凪公寓')).toBeTruthy()
+})
+test('Viewing time in JST, no contact data and no side effects on cost view', async () => {
+  open('/rent/' + first.id + '/costs/')
+  expect(screen.getByText('¥270,300')).toBeTruthy()
+  expect(localStorage.length).toBe(0)
+  cleanup()
+  open('/rent/' + first.id)
+  fireEvent.click(await button(t('reserve')))
+  fireEvent.click(await button('15:00'))
+  expect(document.querySelector('input[type=tel],input[type=email]')).toBeNull()
+  fireEvent.click(await button('保存模拟预约'))
+  fireEvent.click(await button('查看本机记录'))
+  expect(await screen.findByText(/15:00 JST/)).toBeTruthy()
+})
+test('Cold comparison and disabled storage keep browsing available', async () => {
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw Error('disabled')
+  })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw Error('disabled')
+  })
+  open(compareUrl([first.id, homes[1]!.id], campus.id))
+  await waitFor(() =>
+    expect(document.querySelectorAll('.at-compare-grid a').length).toBeGreaterThanOrEqual(2),
+  )
+  cleanup()
+  open('/')
+  const card = await button('收藏 · 铃风公寓')
+  fireEvent.click(card)
+  await waitFor(() => expect(card.getAttribute('aria-pressed')).toBe('true'))
+})

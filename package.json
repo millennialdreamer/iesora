@@ -1,0 +1,72 @@
+{
+  "name": "iesora",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "db:up": "node scripts/database.mjs up",
+    "db:down": "node scripts/database.mjs down",
+    "db:generate": "npm run db:generate -w @iesora/api",
+    "db:migrate": "npm run db:migrate -w @iesora/api",
+    "db:seed": "npm run db:seed -w @iesora/api",
+    "db:status": "npm run db:status -w @iesora/api",
+    "shared": "npm run build -w @iesora/shared",
+    "setup": "npm run db:up && npm run prepare:db",
+    "prepare:db": "npm run shared && npm run db:generate && npm run db:migrate && npm run db:seed",
+    "api": "npm run dev -w @iesora/api",
+    "web": "npm run dev -w @iesora/web",
+    "dev": "node scripts/dev.mjs",
+    "mobile": "npm run start -w @iesora/mobile",
+    "mobile:web": "npm run web -w @iesora/mobile",
+    "mobile:export": "npm run export -w @iesora/mobile",
+    "typecheck": "npm run shared && npm run typecheck --workspaces --if-present",
+    "build": "npm run shared && npm run build -w @iesora/api && npm run build -w @iesora/web",
+    "test": "npm run shared && npm run test -w @iesora/api",
+    "test:ui": "npm run shared && npm run ui -w @iesora/api",
+    "followups": "npm run followups -w @iesora/api",
+    "format": "prettier --write \"{apps,packages,scripts}/**/*.{mjs,ts,tsx,css}\" --ignore-path .gitignore",
+    "mobile:preview": "vite preview apps/mobile --host 127.0.0.1 --port 8081 --strictPort",
+    "check": "npm run typecheck && npm run openapi:check && npm test && npm run test:ui && npm run build && npm run mobile:export && npm run verify:build && npm run experience:build && npm run experience:pages",
+    "admin:otp": "npm run otp -w @iesora/api",
+    "openapi": "npm run shared && npm run openapi -w @iesora/api",
+    "openapi:check": "npm run openapi -w @iesora/api -- --check",
+    "test:step1": "npm run shared && npm run stage -w @iesora/api -- test/01-schema.test.ts",
+    "test:step2": "npm run shared && npm run stage -w @iesora/api -- test/02-access.test.ts",
+    "test:step3": "npm run shared && npm run stage -w @iesora/api -- test/03-contact.test.ts",
+    "test:step4": "npm run shared && npm run stage -w @iesora/api -- test/04-operations.test.ts test/07-confirmation.test.ts",
+    "test:step5": "npm run shared && npm run stage -w @iesora/api -- test/05-leases.test.ts",
+    "verify:build": "node scripts/verify-build.mjs",
+    "csv:sample": "npm run sample -w @iesora/api",
+    "experience:build": "vite build --config apps/web/vite.experience.config.ts && tsx scripts/experience-static.ts",
+    "experience:preview": "vite preview --config apps/web/vite.experience.config.ts",
+    "experience:test": "npm run experience:build && npm run typecheck -w @iesora/web && npm run test:experience -w @iesora/web",
+    "experience:pages": "vite build --config apps/web/vite.experience.config.ts --base /iesora-campus/ --outDir ../../../.local/pages-preview/iesora-campus && tsx scripts/experience-static.ts --pages",
+    "desk:setup": "IESORA_PG_PORT=55440 npm run setup",
+    "desk:dev": "IESORA_PG_PORT=55440 npm run db:up && PORT=4311 WEB_PORT=5174 API_ORIGIN=http://127.0.0.1:4311 ALLOWED_ORIGINS=http://127.0.0.1:5174,http://localhost:5174,http://127.0.0.1:8083,http://localhost:8083 npm run dev",
+    "desk:mobile": "EXPO_PUBLIC_API_URL=http://127.0.0.1:4311/api/v1 EXPO_PUBLIC_MAP_URL=http://127.0.0.1:5174 npm run desk:web -w @iesora/mobile",
+    "preexperience:build": "npm run shared",
+    "preexperience:pages": "npm run shared",
+    "maps:draw": "node scripts/draw-tokyo.mjs --refresh",
+    "maps:check": "node scripts/draw-tokyo.mjs --check"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.30",
+    "@types/react": "~19.1.10",
+    "@types/react-dom": "~19.1.6",
+    "prettier": "^3.6.2",
+    "tsx": "^4.20.6",
+    "typescript": "~5.9.3"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/millennialdreamer/iesora.git"
+  },
+  "homepage": "https://millennialdreamer.github.io/iesora-campus/"
+}

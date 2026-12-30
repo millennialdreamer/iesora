@@ -1,0 +1,54 @@
+import { useState } from 'react'
+import { Linking, View, Modal, Text } from 'react-native'
+import { SafeAreaView } from 'react-native-safe-area-context'
+import { commute, localized, type Property, type School } from '@iesora/shared'
+import { Button, useApp, useLoad, ui } from './base'
+import { AtlasBridge } from './AtlasBridge'
+import { atlasLabels } from './NativeAtlasTexts'
+
+export function MapView({ p, schoolId }: { p: Property; schoolId?: string }) {
+  const { t, lang } = useApp()
+  const a = atlasLabels(lang)
+  const query = useLoad('atlas/detail/' + schoolId, (api) =>
+    schoolId ? api.get<School>('/schools/' + encodeURIComponent(schoolId)) : Promise.resolve(null),
+  )
+  const school = query.data || p.firstSchool || undefined
+  const target = school ? { ...p, commute: commute(p, school) } : p
+  const [expanded, set] = useState(false)
+  const openStreet = () =>
+    void Linking.openURL(
+      'https://www.openstreetmap.org/?mlat=' + p.lat + '&mlon=' + p.lng + '#map=16/' + p.lat + '/' + p.lng,
+    )
+  const map = (
+    <AtlasBridge
+      properties={[target]}
+      school={school}
+      selected={p.id}
+      budget={{}}
+      mode="monthly"
+      detail
+      expanded={expanded}
+      onSelect={() => {}}
+      onMode={() => {}}
+      onArea={() => {}}
+      onExpand={() => set(!expanded)}
+      onList={openStreet}
+    />
+  )
+  return (
+    <>
+      {school && target.commute && (
+        <Text style={ui.note}>
+          {localized(school, lang)} · {a.campusWalk(target.commute.walkMin)} · {a.estimate}
+        </Text>
+      )}
+      <View style={{ height: 294, borderRadius: 14, overflow: 'hidden' }}>{!expanded && map}</View>
+      {expanded && (
+        <Modal visible onRequestClose={() => set(false)}>
+          <SafeAreaView style={{ flex: 1 }}>{map}</SafeAreaView>
+        </Modal>
+      )}
+      <Button mode="link" label={t('viewMap')} action={openStreet} icon="map-outline" />
+    </>
+  )
+}

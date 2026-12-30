@@ -1,0 +1,1132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  student
+  agent
+  admin
+
+  @@map("role")
+}
+
+enum UserStatus {
+  active
+  suspended
+  deleted
+
+  @@map("user_status")
+}
+
+enum ContactMethod {
+  phone
+  email
+  wechat
+  line
+
+  @@map("contact_method")
+}
+
+enum VerifyStatus {
+  none
+  pending
+  approved
+  rejected
+  revoked
+
+  @@map("verify_status")
+}
+
+enum SchoolType {
+  university
+  vocational
+  language
+
+  @@map("school_type")
+}
+
+enum PropertyStatus {
+  draft
+  in_review
+  published
+  rejected
+  hidden
+  rented
+  deleted
+
+  @@map("property_status")
+}
+
+enum PropertyTag {
+  studentOk
+  foreignerOk
+  noGuarantor
+  overseasScreening
+  noKeyMoney
+  noDeposit
+  lowInitialCost
+  nearStation
+  freeInternet
+  furnished
+  autoLock
+  elevator
+  deliveryBox
+  cornerRoom
+  southFacing
+  newlyBuilt
+  separateBath
+  petsOk
+  sharingOk
+  womenOnly
+
+  @@map("property_tag")
+}
+
+enum BuildingStructure {
+  wood
+  light_steel
+  steel
+  rc
+  src
+
+  @@map("building_structure")
+}
+
+enum CostCode {
+  firstRent
+  mgmtFee
+  deposit
+  keyMoney
+  agencyFee
+  guarantorFee
+  fireInsurance
+  keyExchange
+  other
+
+  @@map("cost_code")
+}
+
+enum OwnerType {
+  property
+  contract
+
+  @@map("owner_type")
+}
+
+enum PhotoKind {
+  photo
+  floorplan
+
+  @@map("photo_kind")
+}
+
+enum InquiryStatus {
+  new
+  contacted
+  viewing
+  signed
+  lost
+  closed
+
+  @@map("inquiry_status")
+}
+
+enum Outcome {
+  pending
+  looking
+  signed
+  none
+
+  @@map("outcome")
+}
+
+enum ClaimStatus {
+  pending
+  approved
+  rejected
+
+  @@map("claim_status")
+}
+
+enum ViewingStatus {
+  requested
+  rescheduling
+  confirmed
+  completed
+  no_show
+  cancelled
+
+  @@map("viewing_status")
+}
+
+enum ViewingMode {
+  onsite
+  online
+
+  @@map("viewing_mode")
+}
+
+enum ApplicationStatus {
+  pending
+  approved
+  completed
+  rejected
+  withdrawn
+  cancelled
+
+  @@map("application_status")
+}
+
+enum ContractStatus {
+  draft
+  agent_confirmed
+  signed
+  terminated
+  cancelled
+
+  @@map("contract_status")
+}
+
+enum PhotoPhase {
+  move_in
+  move_out
+
+  @@map("photo_phase")
+}
+
+enum StatementStatus {
+  generated
+  sent
+  confirmed
+  disputed
+  invoiced
+  paid
+  overdue
+
+  @@map("statement_status")
+}
+
+enum LineKind {
+  inquiry
+  deal
+  reversal
+
+  @@map("line_kind")
+}
+
+enum ReportStatus {
+  open
+  investigating
+  resolved
+  dismissed
+
+  @@map("report_status")
+}
+
+enum ReportTarget {
+  agent
+  property
+  inquiry
+  message
+  user
+
+  @@map("report_target")
+}
+
+enum ReportReason {
+  bypass
+  fake_listing
+  fraud
+  harassment
+  other
+
+  @@map("report_reason")
+}
+
+enum AlertType {
+  outcome_mismatch
+  bypass_reported
+  leased_without_deal
+
+  @@map("alert_type")
+}
+
+enum AlertStatus {
+  open
+  resolved
+
+  @@map("alert_status")
+}
+
+enum MessageType {
+  text
+  image
+
+  @@map("message_type")
+}
+
+enum FilePurpose {
+  avatar
+  property
+  chat
+  contract
+  evidence
+  license
+
+  @@map("file_purpose")
+}
+
+enum StayType {
+  minpaku
+  hotel
+  apartment
+  house
+
+  @@map("stay_type")
+}
+
+enum StayOrderStatus {
+  pending
+  confirmed
+  rejected
+  checked_in
+  completed
+  cancelled
+
+  @@map("stay_order_status")
+}
+
+model User {
+  id              String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  role            Role                  @default(student)
+  email           String?               @unique
+  phone           String?               @unique
+  googleSub       String?               @unique @map("google_sub")
+  nickname        String
+  avatarKey       String?               @map("avatar_key") @db.Uuid
+  nationality     String?
+  birthDate       DateTime?             @map("birth_date") @db.Date
+  locale          String                @default("zh")
+  schoolId        String?               @map("school_id") @db.Uuid
+  status          UserStatus            @default(active)
+  lastActiveAt    DateTime              @default(now()) @map("last_active_at") @db.Timestamptz(3)
+  onboarded       Boolean               @default(false)
+  notify          Boolean               @default(true)
+  privacy         Boolean               @default(true)
+  totpSecret      String?               @map("totp_secret")
+  totpLastStep    Int?                  @map("totp_last_step")
+  school          School?               @relation("User_school", fields: [schoolId], references: [id])
+  contacts        UserContact[]         @relation("UserContact_user")
+  agent           Agent?                @relation("Agent_user")
+  inquiries       Inquiry[]             @relation("Inquiry_student")
+  viewings        Viewing[]             @relation("Viewing_student")
+  applications    ContractApplication[] @relation("ContractApplication_student")
+  authoredReviews Review[]              @relation("Review_reviewer")
+  receivedReviews Review[]              @relation("Review_reviewee")
+  reports         Report[]              @relation("Report_reporter")
+  messages        Message[]             @relation("Message_sender")
+  notifications   Notification[]        @relation("Notification_user")
+  favorites       Favorite[]            @relation("Favorite_user")
+  assets          Asset[]               @relation("Asset_owner")
+  sessions        Session[]             @relation("Session_user")
+  host            Host?                 @relation("Host_user")
+  stayOrders      StayOrder[]           @relation("StayOrder_user")
+  posts           CommunityPost[]       @relation("CommunityPost_author")
+  payments        Payment[]             @relation("Payment_user")
+  cashbacks       Cashback[]            @relation("Cashback_user")
+
+  @@map("users")
+}
+
+model UserContact {
+  id        String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userId    String        @map("user_id") @db.Uuid
+  method    ContactMethod
+  value     String
+  user      User          @relation("UserContact_user", fields: [userId], references: [id])
+
+  @@unique([userId, method])
+  @@map("user_contacts")
+}
+
+model Agent {
+  id             String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userId         String                @unique @map("user_id") @db.Uuid
+  company        String
+  licenseNo      String                @unique @map("license_no")
+  representative String
+  phone          String
+  licenseFileKey String                @map("license_file_key") @db.Uuid
+  verifyStatus   VerifyStatus          @default(pending) @map("verify_status")
+  rejectReason   String?               @map("reject_reason")
+  rating         Decimal               @default(0) @db.Decimal(3, 2)
+  reviewCount    Int                   @default(0) @map("review_count")
+  dealCount      Int                   @default(0) @map("deal_count")
+  creditScore    Int                   @default(60) @map("credit_score")
+  user           User                  @relation("Agent_user", fields: [userId], references: [id])
+  properties     Property[]            @relation("Property_agent")
+  inquiries      Inquiry[]             @relation("Inquiry_agent")
+  viewings       Viewing[]             @relation("Viewing_agent")
+  applications   ContractApplication[] @relation("ContractApplication_agent")
+  fees           ServiceFee[]          @relation("ServiceFee_agent")
+  statements     AgentStatement[]      @relation("AgentStatement_agent")
+  agreements     PartnerAgreement[]    @relation("PartnerAgreement_agent")
+  reports        Report[]              @relation("Report_agent")
+  alerts         Alert[]               @relation("Alert_agent")
+
+  @@map("agents")
+}
+
+model School {
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  nameJa           String     @map("name_ja")
+  nameKana         String     @map("name_kana")
+  nameZh           String     @map("name_zh")
+  nameEn           String?    @map("name_en")
+  aliases          String[]
+  type             SchoolType
+  prefecture       String
+  city             String
+  lat              Float
+  lng              Float
+  nearestStationId String?    @map("nearest_station_id") @db.Uuid
+  users            User[]     @relation("User_school")
+  nearestStation   Station?   @relation("School_nearestStation", fields: [nearestStationId], references: [id])
+  properties       Property[] @relation("Property_firstSchool")
+
+  @@index([prefecture, type])
+  @@map("schools")
+}
+
+model Station {
+  id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  nameJa     String            @map("name_ja")
+  nameKana   String            @map("name_kana")
+  nameZh     String            @map("name_zh")
+  aliases    String[]
+  lines      String[]
+  lat        Float
+  lng        Float
+  schools    School[]          @relation("School_nearestStation")
+  properties PropertyStation[] @relation("PropertyStation_station")
+
+  @@map("stations")
+}
+
+model Property {
+  id                      String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt               DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  agentId                 String                @map("agent_id") @db.Uuid
+  title                   String
+  buildingName            String?               @map("building_name")
+  prefecture              String
+  city                    String
+  addressPublic           String                @map("address_public")
+  addressFull             String                @map("address_full")
+  lat                     Float
+  lng                     Float
+  layout                  String
+  sizeSqm                 Decimal               @map("size_sqm") @db.Decimal(8, 2)
+  floor                   Int
+  totalFloors             Int                   @map("total_floors")
+  orientation             String?
+  structure               BuildingStructure?
+  builtYear               Int?                  @map("built_year")
+  rent                    Int
+  mgmtFee                 Int                   @map("mgmt_fee")
+  availableFrom           DateTime?             @map("available_from") @db.Date
+  tags                    PropertyTag[]
+  description             String
+  sourceLocale            String                @default("ja") @map("source_locale")
+  status                  PropertyStatus        @default(draft)
+  rejectReason            String?               @map("reject_reason")
+  delistReason            String?               @map("delist_reason")
+  delistNote              String?               @map("delist_note")
+  viewCount               Int                   @default(0) @map("view_count")
+  availabilityConfirmedAt DateTime              @default(now()) @map("availability_confirmed_at") @db.Timestamptz(3)
+  publishedAt             DateTime?             @map("published_at") @db.Timestamptz(3)
+  firstSchoolId           String?               @map("first_school_id") @db.Uuid
+  art                     Int                   @default(0)
+  i18nJson                Json                  @default("{}") @map("i18n_json")
+  needsReview             Boolean               @default(false) @map("needs_review")
+  agent                   Agent                 @relation("Property_agent", fields: [agentId], references: [id])
+  firstSchool             School?               @relation("Property_firstSchool", fields: [firstSchoolId], references: [id])
+  stations                PropertyStation[]     @relation("PropertyStation_property")
+  photos                  PropertyPhoto[]       @relation("PropertyPhoto_property")
+  views                   PropertyView[]        @relation("PropertyView_property")
+  inquiries               Inquiry[]             @relation("Inquiry_property")
+  viewings                Viewing[]             @relation("Viewing_property")
+  applications            ContractApplication[] @relation("ContractApplication_property")
+  alerts                  Alert[]               @relation("Alert_property")
+  favorites               Favorite[]            @relation("Favorite_property")
+
+  @@unique([id, agentId])
+  @@index([agentId, status])
+  @@index([status, publishedAt])
+  @@index([tags], type: Gin)
+  @@map("properties")
+}
+
+model PropertyStation {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  propertyId String   @map("property_id") @db.Uuid
+  stationId  String   @map("station_id") @db.Uuid
+  line       String
+  walkMin    Int      @map("walk_min")
+  sort       Int
+  property   Property @relation("PropertyStation_property", fields: [propertyId], references: [id])
+  station    Station  @relation("PropertyStation_station", fields: [stationId], references: [id])
+
+  @@unique([propertyId, stationId, line])
+  @@index([stationId])
+  @@map("property_stations")
+}
+
+model PropertyPhoto {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  propertyId String    @map("property_id") @db.Uuid
+  fileKey    String    @map("file_key") @db.Uuid
+  kind       PhotoKind
+  sort       Int
+  property   Property  @relation("PropertyPhoto_property", fields: [propertyId], references: [id])
+  asset      Asset     @relation("PropertyPhoto_asset", fields: [fileKey], references: [id])
+
+  @@unique([propertyId, fileKey])
+  @@map("property_photos")
+}
+
+model CostItem {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  ownerType  OwnerType @map("owner_type")
+  ownerId    String    @map("owner_id") @db.Uuid
+  code       CostCode
+  months     Decimal?  @db.Decimal(8, 2)
+  amount     Int?
+  label      String?
+  refundable Boolean   @default(false)
+  confirmed  Boolean   @default(true)
+  sort       Int       @default(0)
+
+  @@index([ownerType, ownerId])
+  @@map("cost_items")
+}
+
+model PropertyView {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  propertyId String   @map("property_id") @db.Uuid
+  visitor    String
+  seenAt     DateTime @default(now()) @map("seen_at") @db.Timestamptz(3)
+  property   Property @relation("PropertyView_property", fields: [propertyId], references: [id])
+
+  @@unique([propertyId, visitor])
+  @@map("property_views")
+}
+
+model Inquiry {
+  id               String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  no               String                @unique
+  propertyId       String                @map("property_id") @db.Uuid
+  studentId        String                @map("student_id") @db.Uuid
+  agentId          String                @map("agent_id") @db.Uuid
+  threadId         String                @unique @map("thread_id") @db.Uuid
+  status           InquiryStatus         @default(new)
+  contactedAt      DateTime?             @map("contacted_at") @db.Timestamptz(3)
+  signedAt         DateTime?             @map("signed_at") @db.Timestamptz(3)
+  signedRent       Int?                  @map("signed_rent")
+  markedSignedAt   DateTime?             @map("marked_signed_at") @db.Timestamptz(3)
+  markedRent       Int?                  @map("marked_rent")
+  followupDueAt    DateTime              @map("followup_due_at") @db.Timestamptz(3)
+  followupSentAt   DateTime?             @map("followup_sent_at") @db.Timestamptz(3)
+  followupCount    Int                   @default(0) @map("followup_count")
+  userOutcome      Outcome               @default(pending) @map("user_outcome")
+  userOutcomeAt    DateTime?             @map("user_outcome_at") @db.Timestamptz(3)
+  bypassReported   Boolean               @default(false) @map("bypass_reported")
+  claimStatus      ClaimStatus?          @map("claim_status")
+  propertySnapshot Json                  @map("property_snapshot")
+  contactMethod    ContactMethod?        @map("contact_method")
+  contactValue     String?               @map("contact_value")
+  note             String?
+  outcomeNote      String?               @map("outcome_note")
+  property         Property              @relation("Inquiry_property", fields: [propertyId], references: [id])
+  student          User                  @relation("Inquiry_student", fields: [studentId], references: [id])
+  agent            Agent                 @relation("Inquiry_agent", fields: [agentId], references: [id])
+  thread           Thread                @relation("Inquiry_thread", fields: [threadId], references: [id])
+  claim            InquiryClaim?         @relation("InquiryClaim_inquiry")
+  viewings         Viewing[]             @relation("Viewing_inquiry")
+  applications     ContractApplication[] @relation("ContractApplication_inquiry")
+  fee              ServiceFee?           @relation("ServiceFee_inquiry")
+  lines            StatementLine[]       @relation("StatementLine_inquiry")
+  alerts           Alert[]               @relation("Alert_inquiry")
+
+  @@index([agentId, createdAt])
+  @@index([studentId, createdAt])
+  @@index([followupSentAt, followupDueAt])
+  @@map("inquiries")
+}
+
+model InquiryClaim {
+  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  inquiryId String      @unique @map("inquiry_id") @db.Uuid
+  reason    String
+  status    ClaimStatus @default(pending)
+  adminNote String?     @map("admin_note")
+  inquiry   Inquiry     @relation("InquiryClaim_inquiry", fields: [inquiryId], references: [id])
+
+  @@map("inquiry_claims")
+}
+
+model Viewing {
+  id             String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  inquiryId      String                @map("inquiry_id") @db.Uuid
+  propertyId     String                @map("property_id") @db.Uuid
+  studentId      String                @map("student_id") @db.Uuid
+  agentId        String                @map("agent_id") @db.Uuid
+  mode           ViewingMode
+  candidateSlots Json                  @map("candidate_slots")
+  confirmedSlot  Json?                 @map("confirmed_slot")
+  contactMethod  ContactMethod         @map("contact_method")
+  contactValue   String                @map("contact_value")
+  note           String?
+  meetingPlace   String?               @map("meeting_place")
+  status         ViewingStatus         @default(requested)
+  cancelledBy    String?               @map("cancelled_by") @db.Uuid
+  cancelReason   String?               @map("cancel_reason")
+  inquiry        Inquiry               @relation("Viewing_inquiry", fields: [inquiryId], references: [id])
+  property       Property              @relation("Viewing_property", fields: [propertyId], references: [id])
+  student        User                  @relation("Viewing_student", fields: [studentId], references: [id])
+  agent          Agent                 @relation("Viewing_agent", fields: [agentId], references: [id])
+  applications   ContractApplication[] @relation("ContractApplication_viewing")
+
+  @@index([agentId, status])
+  @@index([studentId, createdAt])
+  @@map("viewings")
+}
+
+model ContractApplication {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  inquiryId         String            @map("inquiry_id") @db.Uuid
+  propertyId        String            @map("property_id") @db.Uuid
+  studentId         String            @map("student_id") @db.Uuid
+  agentId           String            @map("agent_id") @db.Uuid
+  viewingId         String?           @map("viewing_id") @db.Uuid
+  skipViewingReason String?           @map("skip_viewing_reason")
+  desiredMoveInDate DateTime          @map("desired_move_in_date") @db.Date
+  occupants         Int
+  message           String?
+  status            ApplicationStatus @default(pending)
+  decisionNote      String?           @map("decision_note")
+  inquiry           Inquiry           @relation("ContractApplication_inquiry", fields: [inquiryId], references: [id])
+  property          Property          @relation("ContractApplication_property", fields: [propertyId], references: [id])
+  student           User              @relation("ContractApplication_student", fields: [studentId], references: [id])
+  agent             Agent             @relation("ContractApplication_agent", fields: [agentId], references: [id])
+  viewing           Viewing?          @relation("ContractApplication_viewing", fields: [viewingId], references: [id])
+  contract          Contract?         @relation("Contract_application")
+
+  @@index([agentId, status])
+  @@index([studentId, createdAt])
+  @@map("contract_applications")
+}
+
+model Contract {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  applicationId     String              @unique @map("application_id") @db.Uuid
+  monthlyRent       Int                 @map("monthly_rent")
+  mgmtFee           Int                 @map("mgmt_fee")
+  terms             Json                @default("[]")
+  note              String?
+  version           Int                 @default(1)
+  agentConfirmedAt  DateTime?           @map("agent_confirmed_at") @db.Timestamptz(3)
+  tenantConfirmedAt DateTime?           @map("tenant_confirmed_at") @db.Timestamptz(3)
+  signedAt          DateTime?           @map("signed_at") @db.Timestamptz(3)
+  status            ContractStatus      @default(draft)
+  endReason         String?             @map("end_reason")
+  endedAt           DateTime?           @map("ended_at") @db.Timestamptz(3)
+  application       ContractApplication @relation("Contract_application", fields: [applicationId], references: [id])
+  files             ContractFile[]      @relation("ContractFile_contract")
+  photos            LeasePhoto[]        @relation("LeasePhoto_contract")
+  reviews           Review[]            @relation("Review_contract")
+  fees              ServiceFee[]        @relation("ServiceFee_contract")
+
+  @@map("contracts")
+}
+
+model ContractFile {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  contractId String   @map("contract_id") @db.Uuid
+  fileKey    String   @map("file_key") @db.Uuid
+  uploadedBy String   @map("uploaded_by") @db.Uuid
+  version    Int
+  contract   Contract @relation("ContractFile_contract", fields: [contractId], references: [id])
+  asset      Asset    @relation("ContractFile_asset", fields: [fileKey], references: [id])
+
+  @@unique([contractId, fileKey])
+  @@map("contract_files")
+}
+
+model LeasePhoto {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  contractId String     @map("contract_id") @db.Uuid
+  phase      PhotoPhase
+  fileKey    String     @map("file_key") @db.Uuid
+  caption    String?
+  takenAt    DateTime?  @map("taken_at") @db.Timestamptz(3)
+  contract   Contract   @relation("LeasePhoto_contract", fields: [contractId], references: [id])
+  asset      Asset      @relation("LeasePhoto_asset", fields: [fileKey], references: [id])
+
+  @@unique([contractId, fileKey])
+  @@map("lease_photos")
+}
+
+model Review {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  contractId String    @map("contract_id") @db.Uuid
+  reviewerId String    @map("reviewer_id") @db.Uuid
+  revieweeId String    @map("reviewee_id") @db.Uuid
+  stars      Int
+  body       String
+  revealedAt DateTime? @map("revealed_at") @db.Timestamptz(3)
+  contract   Contract  @relation("Review_contract", fields: [contractId], references: [id])
+  reviewer   User      @relation("Review_reviewer", fields: [reviewerId], references: [id])
+  reviewee   User      @relation("Review_reviewee", fields: [revieweeId], references: [id])
+
+  @@unique([contractId, reviewerId])
+  @@index([revieweeId, revealedAt])
+  @@map("reviews")
+}
+
+model ServiceFee {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  agentId       String    @map("agent_id") @db.Uuid
+  inquiryId     String    @unique @map("inquiry_id") @db.Uuid
+  contractId    String?   @map("contract_id") @db.Uuid
+  monthlyRent   Int       @map("monthly_rent")
+  rateBp        Int       @map("rate_bp")
+  amount        Int
+  month         String
+  reversedAt    DateTime? @map("reversed_at") @db.Timestamptz(3)
+  reversalMonth String?   @map("reversal_month")
+  agent         Agent     @relation("ServiceFee_agent", fields: [agentId], references: [id])
+  inquiry       Inquiry   @relation("ServiceFee_inquiry", fields: [inquiryId], references: [id])
+  contract      Contract? @relation("ServiceFee_contract", fields: [contractId], references: [id])
+
+  @@index([agentId, month])
+  @@index([agentId, reversalMonth])
+  @@map("service_fees")
+}
+
+model AgentStatement {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  agentId      String          @map("agent_id") @db.Uuid
+  month        String
+  inquiryCount Int             @default(0) @map("inquiry_count")
+  dealCount    Int             @default(0) @map("deal_count")
+  amount       Decimal         @default(0) @db.Decimal(16, 0)
+  status       StatementStatus @default(generated)
+  sentAt       DateTime?       @map("sent_at") @db.Timestamptz(3)
+  confirmedAt  DateTime?       @map("confirmed_at") @db.Timestamptz(3)
+  disputeNote  String?         @map("dispute_note")
+  paidAt       DateTime?       @map("paid_at") @db.Timestamptz(3)
+  agent        Agent           @relation("AgentStatement_agent", fields: [agentId], references: [id])
+  lines        StatementLine[] @relation("StatementLine_statement")
+
+  @@unique([agentId, month])
+  @@map("agent_statements")
+}
+
+model StatementLine {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  statementId String         @map("statement_id") @db.Uuid
+  inquiryId   String         @map("inquiry_id") @db.Uuid
+  kind        LineKind
+  amount      Int
+  statement   AgentStatement @relation("StatementLine_statement", fields: [statementId], references: [id])
+  inquiry     Inquiry        @relation("StatementLine_inquiry", fields: [inquiryId], references: [id])
+
+  @@unique([statementId, inquiryId, kind])
+  @@map("statement_lines")
+}
+
+model PartnerAgreement {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  agentId    String    @map("agent_id") @db.Uuid
+  fileKey    String    @map("file_key") @db.Uuid
+  startsOn   DateTime  @map("starts_on") @db.Date
+  endsOn     DateTime? @map("ends_on") @db.Date
+  note       String?
+  uploadedBy String    @map("uploaded_by") @db.Uuid
+  agent      Agent     @relation("PartnerAgreement_agent", fields: [agentId], references: [id])
+  asset      Asset     @relation("PartnerAgreement_asset", fields: [fileKey], references: [id])
+
+  @@index([agentId])
+  @@map("partner_agreements")
+}
+
+model Report {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  reporterId   String       @map("reporter_id") @db.Uuid
+  targetType   ReportTarget @map("target_type")
+  targetId     String       @map("target_id") @db.Uuid
+  reason       ReportReason
+  note         String?
+  evidenceKeys String[]     @map("evidence_keys") @db.Uuid
+  status       ReportStatus @default(open)
+  result       String?
+  adminNote    String?      @map("admin_note")
+  agentId      String?      @map("agent_id") @db.Uuid
+  reporter     User         @relation("Report_reporter", fields: [reporterId], references: [id])
+  agent        Agent?       @relation("Report_agent", fields: [agentId], references: [id])
+
+  @@index([reporterId, createdAt])
+  @@index([status])
+  @@map("reports")
+}
+
+model Alert {
+  id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  type       AlertType
+  inquiryId  String?     @map("inquiry_id") @db.Uuid
+  propertyId String?     @map("property_id") @db.Uuid
+  agentId    String      @map("agent_id") @db.Uuid
+  status     AlertStatus @default(open)
+  note       String?
+  result     String?
+  agent      Agent       @relation("Alert_agent", fields: [agentId], references: [id])
+  inquiry    Inquiry?    @relation("Alert_inquiry", fields: [inquiryId], references: [id])
+  property   Property?   @relation("Alert_property", fields: [propertyId], references: [id])
+
+  @@index([agentId, status])
+  @@map("alerts")
+}
+
+model Thread {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  lastMessageAt DateTime  @default(now()) @map("last_message_at") @db.Timestamptz(3)
+  inquiry       Inquiry?  @relation("Inquiry_thread")
+  messages      Message[] @relation("Message_thread")
+
+  @@map("threads")
+}
+
+model Message {
+  id        String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  threadId  String      @map("thread_id") @db.Uuid
+  senderId  String      @map("sender_id") @db.Uuid
+  type      MessageType
+  body      String?
+  fileKey   String?     @map("file_key") @db.Uuid
+  readAt    DateTime?   @map("read_at") @db.Timestamptz(3)
+  thread    Thread      @relation("Message_thread", fields: [threadId], references: [id])
+  sender    User        @relation("Message_sender", fields: [senderId], references: [id])
+  asset     Asset?      @relation("Message_asset", fields: [fileKey], references: [id])
+
+  @@index([threadId, createdAt])
+  @@map("messages")
+}
+
+model Notification {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userId    String    @map("user_id") @db.Uuid
+  type      String
+  params    Json
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  user      User      @relation("Notification_user", fields: [userId], references: [id])
+
+  @@index([userId, readAt, createdAt])
+  @@map("notifications")
+}
+
+model Favorite {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userId     String   @map("user_id") @db.Uuid
+  propertyId String   @map("property_id") @db.Uuid
+  user       User     @relation("Favorite_user", fields: [userId], references: [id])
+  property   Property @relation("Favorite_property", fields: [propertyId], references: [id])
+
+  @@unique([userId, propertyId])
+  @@map("favorites")
+}
+
+model Translation {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  targetType   String   @map("target_type")
+  targetId     String   @map("target_id") @db.Uuid
+  field        String
+  targetLocale String   @map("target_locale")
+  sourceHash   String   @map("source_hash")
+  text         String
+
+  @@unique([targetType, targetId, field, targetLocale, sourceHash])
+  @@map("translations")
+}
+
+model Setting {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  key       String   @unique
+  value     Json
+  updatedBy String?  @map("updated_by") @db.Uuid
+
+  @@map("settings")
+}
+
+model AuditLog {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id") @db.Uuid
+  before     Json?
+  after      Json?
+
+  @@index([targetType, targetId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model Asset {
+  id            String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt     DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  ownerId       String             @map("owner_id") @db.Uuid
+  purpose       FilePurpose
+  mime          String
+  size          Int
+  complete      Boolean            @default(false)
+  uploaded      Boolean            @default(false)
+  expiresAt     DateTime           @map("expires_at") @db.Timestamptz(3)
+  photos        PropertyPhoto[]    @relation("PropertyPhoto_asset")
+  contractFiles ContractFile[]     @relation("ContractFile_asset")
+  leasePhotos   LeasePhoto[]       @relation("LeasePhoto_asset")
+  agreements    PartnerAgreement[] @relation("PartnerAgreement_asset")
+  messages      Message[]          @relation("Message_asset")
+  owner         User               @relation("Asset_owner", fields: [ownerId], references: [id])
+
+  @@index([ownerId])
+  @@map("assets")
+}
+
+model Code {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  destinationHash String    @map("destination_hash")
+  digest          String
+  failCount       Int       @default(0) @map("fail_count")
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt          DateTime? @map("used_at") @db.Timestamptz(3)
+
+  @@index([destinationHash, createdAt])
+  @@map("verification_codes")
+}
+
+model Session {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userId      String    @map("user_id") @db.Uuid
+  refreshHash String    @unique @map("refresh_hash")
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+  mfa         Boolean   @default(false)
+  user        User      @relation("Session_user", fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Idempotency {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userId      String   @map("user_id") @db.Uuid
+  key         String
+  requestHash String   @map("request_hash")
+  response    Json
+
+  @@unique([userId, key])
+  @@map("idempotency_keys")
+}
+
+model Host {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userId       String       @unique @map("user_id") @db.Uuid
+  businessName String       @map("business_name")
+  hostType     String       @map("host_type")
+  licenseNo    String       @map("license_no")
+  contact      String
+  status       VerifyStatus @default(pending)
+  user         User         @relation("Host_user", fields: [userId], references: [id])
+  stays        Stay[]       @relation("Stay_host")
+
+  @@map("hosts")
+}
+
+model Stay {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  hostId        String         @map("host_id") @db.Uuid
+  title         String
+  type          StayType
+  city          String
+  addressPublic String         @map("address_public")
+  lat           Float
+  lng           Float
+  nightlyPrice  Int            @map("nightly_price")
+  monthlyPrice  Int?           @map("monthly_price")
+  cleaningFee   Int            @map("cleaning_fee")
+  totalRooms    Int            @map("total_rooms")
+  maxGuests     Int            @map("max_guests")
+  minNights     Int            @map("min_nights")
+  cancelPolicy  String         @map("cancel_policy")
+  instantBook   Boolean        @map("instant_book")
+  amenities     String[]
+  status        PropertyStatus @default(draft)
+  host          Host           @relation("Stay_host", fields: [hostId], references: [id])
+  calendar      StayCalendar[] @relation("StayCalendar_stay")
+  orders        StayOrder[]    @relation("StayOrder_stay")
+
+  @@map("stays")
+}
+
+model StayCalendar {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  stayId    String   @map("stay_id") @db.Uuid
+  date      DateTime @db.Date
+  price     Int
+  stock     Int
+  stay      Stay     @relation("StayCalendar_stay", fields: [stayId], references: [id])
+
+  @@unique([stayId, date])
+  @@map("stay_calendars")
+}
+
+model StayOrder {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  stayId            String          @map("stay_id") @db.Uuid
+  userId            String          @map("user_id") @db.Uuid
+  checkIn           DateTime        @map("check_in") @db.Date
+  checkOut          DateTime        @map("check_out") @db.Date
+  rooms             Int
+  guests            Int
+  amount            Int
+  checkInCode       String          @unique @map("check_in_code")
+  status            StayOrderStatus @default(pending)
+  guestName         String          @map("guest_name")
+  contact           String
+  guestRegistration Json?           @map("guest_registration")
+  stay              Stay            @relation("StayOrder_stay", fields: [stayId], references: [id])
+  user              User            @relation("StayOrder_user", fields: [userId], references: [id])
+
+  @@map("stay_orders")
+}
+
+model CommunityPost {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  authorId  String   @map("author_id") @db.Uuid
+  category  String
+  title     String
+  body      String
+  status    String   @default("draft")
+  author    User     @relation("CommunityPost_author", fields: [authorId], references: [id])
+
+  @@map("community_posts")
+}
+
+model Payment {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userId    String   @map("user_id") @db.Uuid
+  orderId   String?  @map("order_id") @db.Uuid
+  amount    Int
+  status    String   @default("stub")
+  user      User     @relation("Payment_user", fields: [userId], references: [id])
+
+  @@map("payments")
+}
+
+model Cashback {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userId    String   @map("user_id") @db.Uuid
+  amount    Int
+  status    String   @default("draft")
+  user      User     @relation("Cashback_user", fields: [userId], references: [id])
+
+  @@map("cashbacks")
+}
