@@ -78,7 +78,7 @@ export function NativeAtlasPhoto({ p, large = false }: { p: Property; large?: bo
   return (
     <View style={styles.fill}>
       <Picture slide={slides[0]!} spare={spare} />
-      {!p.photos.length && <Text style={[styles.badge, styles.low]}>{slides[0]!.label}</Text>}
+      {!p.photos.length && <Text style={[styles.badge, styles.high]}>{slides[0]!.label}</Text>}
     </View>
   )
 }
@@ -87,9 +87,12 @@ export function NativeGallery({
   p,
   press,
   large,
+  small,
 }: {
   p: Property
   press: (i: number) => void
+  /** Too narrow for the dots beside a label. */
+  small?: boolean
   large?: boolean
 }) {
   const slides = useSlides(p, large)
@@ -164,7 +167,7 @@ export function NativeGallery({
           ))}
         </View>
       )}
-      {slides.length > 1 && (
+      {slides.length > 1 && !small && (
         <View style={styles.dots} pointerEvents="none">
           {slides.map((_, i) => (
             <View key={i} style={[styles.dot, i === at && styles.on]} />

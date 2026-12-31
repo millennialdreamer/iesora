@@ -22,7 +22,7 @@
 
 ## 字体
 
-网页标题用 [Noto Sans SC](https://github.com/notofonts/noto-cjk) 和 [Noto Serif SC](https://github.com/notofonts/noto-cjk) 的裁剪版，[SIL Open Font License 1.1](https://openfontlicense.org/)。许可原文在 [apps/web/public/fonts](apps/web/public/fonts/)。
+网页和手机 App 的标题用 [Noto Sans SC](https://github.com/notofonts/noto-cjk) 和 [Noto Serif SC](https://github.com/notofonts/noto-cjk) 的裁剪版，[SIL Open Font License 1.1](https://openfontlicense.org/)。许可原文在 [apps/web/public/fonts](apps/web/public/fonts/) 和 [apps/mobile/assets/fonts](apps/mobile/assets/fonts/)。
 
 ## 软件
 

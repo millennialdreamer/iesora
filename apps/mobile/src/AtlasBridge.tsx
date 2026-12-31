@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Linking, Platform, StyleSheet } from 'react-native'
-import { Text, View } from './native'
+import { Linking, Platform, StyleSheet } from 'react-native'
+import { Text, View, useSkin, ActivityIndicator } from './native'
 import { WebView } from 'react-native-webview'
 import {
   atlasEvent,
@@ -22,6 +22,7 @@ const source = { uri: endpoint }
 type Props = AtlasActions & AtlasModel & { onList: () => void; start?: AtlasBounds }
 export function AtlasBridge(props: Props) {
   const { lang, t } = useApp()
+  const { look } = useSkin()
   const frame = useRef<HTMLIFrameElement>(null)
   const native = useRef<WebView>(null)
   const [attempt, retry] = useState(0)
@@ -59,6 +60,7 @@ export function AtlasBridge(props: Props) {
           saved,
           poly,
           dark,
+          look,
           places,
         },
         lang,
@@ -79,6 +81,7 @@ export function AtlasBridge(props: Props) {
       saved,
       poly,
       dark,
+      look,
       places,
       lang,
     ],

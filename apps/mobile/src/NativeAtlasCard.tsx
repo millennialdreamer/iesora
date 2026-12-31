@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import { StyleSheet, useWindowDimensions } from 'react-native'
-import { Pressable, Text, View } from './native'
+import { useState, type ReactNode } from 'react'
+import { StyleSheet, useWindowDimensions, type ViewStyle } from 'react-native'
+import { Pressable, Text, View, useSkin } from './native'
+import { Belt, SunRoom, SunTag } from './looks/Sun'
 import {
   budgetGap,
   confirmedText,
@@ -99,7 +100,12 @@ type Props = {
   pin?: () => void
 }
 
+const frame: Record<string, ViewStyle> = {
+  b: { borderRadius: 16 },
+  c: { borderRadius: 16, borderWidth: 3, borderColor: '--edge' },
+}
 export function NativeAtlasCard({ p, wanted, ceiling, picked, toggle, showCosts, pin }: Props) {
+  const { look } = useSkin()
   const { t, lang, open } = useApp()
   const { width, height } = useWindowDimensions()
   const narrow = width < 370 || (!pin && width > height && width < 885)
@@ -113,86 +119,183 @@ export function NativeAtlasCard({ p, wanted, ceiling, picked, toggle, showCosts,
   const name = station ? localized(station, lang) : p.nearestStation
   const stationName = lang === 'zh' && !name.endsWith('站') ? name + '站' : name
   const details = p.layout + ' · ' + p.sizeSqm + ' m²'
-  return (
-    <View style={s.card}>
-      <View style={[s.content, narrow && { gap: 10 }]}>
-        <View style={[s.image, narrow && { width: '32%' }]}>
-          <NativeGallery p={p} press={() => open(p)} />
-        </View>
-        <View style={[ui.flex, s.info]}>
-          <View style={ui.between}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('details') + ' · ' + p.title}
-              onPress={() => open(p)}
-              style={ui.flex}
-            >
-              <Text numberOfLines={1} style={s.title}>
-                {p.title}
-              </Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={pick(lang)('不要这套', '表示しない', 'Hide this home') + ' · ' + p.title}
-              hitSlop={7}
-              onPress={() => hideHome(p.id)}
-            >
-              <Ionicons name="eye-off-outline" size={18} color={muted} />
-            </Pressable>
-            <SaveHome p={p} inline />
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('cta') + ' · ' + p.title}
-            onPress={() => open(p)}
-            style={s.spec}
-          >
-            <Text style={s.meta} numberOfLines={1} adjustsFontSizeToFit>
-              {details}
-            </Text>
-            <View style={s.travel}>
-              <View style={[s.inline, { flexShrink: 1 }]}>
-                <Ionicons name="train-outline" size={12} color={muted} />
-                <Text style={[s.walk, { flexShrink: 1 }]} numberOfLines={1}>
-                  {stationName}
-                </Text>
-                <Text style={s.walk}>{a.stationWalk(stop?.walkMin ?? p.walkMin)}</Text>
-              </View>
-            </View>
-            {[p.trip, p.trip2].map(
-              (trip, i) =>
-                trip && (
-                  <View style={s.inline} key={i}>
-                    <Ionicons
-                      name={trip.rail ? 'subway-outline' : 'walk-outline'}
-                      size={13}
-                      color={green}
-                    />
-                    <Text numberOfLines={1} style={[s.trip, ui.flex]}>
-                      {(i ? pick(lang)('第二所 ', '2校目 ', '2nd: ') : '') + tripText(trip, lang)}
-                    </Text>
-                  </View>
-                ),
-            )}
-            <Text numberOfLines={1} adjustsFontSizeToFit style={s.meta}>
-              <Text style={[s.price, narrow && { fontSize: 19 }]}>{yen(p.monthly)}</Text>
-              {' / ' + t('month') + '  '}
-              <Text style={s.walk}>{t('includeFee')}</Text>
-            </Text>
-            {initial !== undefined ? (
-              <Text style={s.meta} numberOfLines={1} adjustsFontSizeToFit>
-                {a.initialSum + ' '}
-                <Text style={s.total}>{yen(initial)}</Text>
-                <Text style={s.walk}>{' ' + a.monthIncluded}</Text>
-              </Text>
-            ) : (
-              <Text numberOfLines={1} style={s.meta}>
-                {p.initialTotal === undefined ? t('askAgent') : t('partial') + ' ' + yen(p.initialTotal)}
-              </Text>
-            )}
-          </Pressable>
+  const tools = (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={pick(lang)('不要这套', '表示しない', 'Hide this home') + ' · ' + p.title}
+        hitSlop={7}
+        onPress={() => hideHome(p.id)}
+      >
+        <Ionicons name="eye-off-outline" size={18} color={muted} />
+      </Pressable>
+      <SaveHome p={p} inline />
+    </>
+  )
+  const title = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('details') + ' · ' + p.title}
+      onPress={() => open(p)}
+      style={ui.flex}
+    >
+      <Text numberOfLines={1} style={[s.title, look === 'a' && { fontFamily: 'display', fontSize: 18 }]}>
+        {p.title}
+      </Text>
+    </Pressable>
+  )
+  const price = (
+    <Text numberOfLines={1} adjustsFontSizeToFit style={s.meta}>
+      <Text style={[s.price, narrow && !pin && { fontSize: 19 }]}>{yen(p.monthly)}</Text>
+      {' / ' + t('month') + '  '}
+      <Text style={s.walk}>{t('includeFee')}</Text>
+    </Text>
+  )
+  const facts = (
+    <>
+      <Text style={s.meta} numberOfLines={1} adjustsFontSizeToFit>
+        {details}
+      </Text>
+      <View style={s.travel}>
+        <View style={[s.inline, { flexShrink: 1 }]}>
+          <Ionicons name="train-outline" size={12} color={muted} />
+          <Text style={[s.walk, { flexShrink: 1 }]} numberOfLines={1}>
+            {stationName}
+          </Text>
+          <Text style={s.walk}>{a.stationWalk(stop?.walkMin ?? p.walkMin)}</Text>
         </View>
       </View>
+      {[p.trip, p.trip2].map(
+        (trip, i) =>
+          trip && (
+            <View style={s.inline} key={i}>
+              <Ionicons name={trip.rail ? 'subway-outline' : 'walk-outline'} size={13} color={green} />
+              <Text numberOfLines={1} style={[s.trip, ui.flex]}>
+                {(i ? pick(lang)('第二所 ', '2校目 ', '2nd: ') : '') + tripText(trip, lang)}
+              </Text>
+            </View>
+          ),
+      )}
+    </>
+  )
+  const first =
+    initial !== undefined ? (
+      <Text style={s.meta} numberOfLines={1} adjustsFontSizeToFit>
+        {a.initialSum + ' '}
+        <Text style={s.total}>{yen(initial)}</Text>
+        <Text style={s.walk}>{' ' + a.monthIncluded}</Text>
+      </Text>
+    ) : (
+      <Text numberOfLines={1} style={s.meta}>
+        {p.initialTotal === undefined ? t('askAgent') : t('partial') + ' ' + yen(p.initialTotal)}
+      </Text>
+    )
+  const body = (children: ReactNode) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('cta') + ' · ' + p.title}
+      onPress={() => open(p)}
+      style={s.spec}
+    >
+      {children}
+    </Pressable>
+  )
+  const photo = (style: ViewStyle) => (
+    <View style={style}>
+      <NativeGallery p={p} small={!pin} press={() => open(p)} />
+      <SunTag p={p} corner short={!pin} />
+    </View>
+  )
+  const belt = p.trip && <Belt trip={p.trip} />
+  /** In the list there is room for each appearance to set the home out in its own way. */
+  const listed =
+    look === 'd' ? (
+      <View style={{ flexDirection: 'row', gap: 14 }}>
+        <View style={{ width: 66, alignItems: 'flex-end' }}>
+          <Text style={s.minutes}>{p.trip?.minutes ?? stop?.walkMin ?? p.walkMin}</Text>
+          <Text style={[s.walk, { textAlign: 'right' }]}>
+            {p.trip
+              ? pick(lang)('分到校', '分で学校', 'min to campus')
+              : pick(lang)('分到站', '分で駅', 'min to station')}
+          </Text>
+        </View>
+        <View style={[ui.flex, { gap: 4 }]}>
+          <View style={ui.between}>
+            {title}
+            {tools}
+          </View>
+          {belt}
+          {body(
+            <>
+              {price}
+              {facts}
+              {first}
+            </>,
+          )}
+          {photo({ height: 128, overflow: 'hidden', marginTop: 6 })}
+        </View>
+      </View>
+    ) : (
+      <>
+        {look === 'a' ? (
+          <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+            {photo({ flex: 1, aspectRatio: 1.24, overflow: 'hidden' })}
+            <SunRoom orientation={p.orientation} plain style={{ width: '31%', aspectRatio: 1 }} />
+          </View>
+        ) : look === 'c' ? (
+          <View
+            style={{ borderRadius: 18, boxShadow: '5px 6px 0px --pop', marginRight: 6, marginBottom: 6 }}
+          >
+            {photo({
+              aspectRatio: 1.5,
+              borderRadius: 18,
+              borderWidth: 3,
+              borderColor: '--edge',
+              overflow: 'hidden',
+            })}
+          </View>
+        ) : (
+          photo({ aspectRatio: 1.5, borderRadius: 20, overflow: 'hidden' })
+        )}
+        <View style={{ gap: 4 }}>
+          <View style={ui.between}>
+            {title}
+            {tools}
+          </View>
+          {body(
+            <>
+              {price}
+              {first}
+              {facts}
+              {belt}
+            </>,
+          )}
+        </View>
+      </>
+    )
+  return (
+    <View style={s.card}>
+      {pin ? (
+        listed
+      ) : (
+        <View style={[s.content, narrow && { gap: 10 }]}>
+          {photo({ ...s.image, ...(narrow && { width: '32%' }), ...frame[look] })}
+          <View style={[ui.flex, s.info]}>
+            <View style={ui.between}>
+              {title}
+              {tools}
+            </View>
+            {body(
+              <>
+                {facts}
+                {belt}
+                {price}
+                {first}
+              </>,
+            )}
+          </View>
+        </View>
+      )}
       <StatusPills p={p} />
       <View style={ui.between}>
         <View style={[s.inline, ui.flex, { gap: 5 }]}>
@@ -286,8 +389,9 @@ const s = StyleSheet.create({
   title: { fontSize: 16.5, color: navy, fontWeight: '700', lineHeight: 22 },
   spec: { flexGrow: 1, gap: 4, justifyContent: 'space-between' },
   meta: { fontSize: 12, color: muted, lineHeight: 17 },
-  price: { color: navy, fontWeight: '800', fontSize: 22, letterSpacing: -0.5, lineHeight: 28 },
-  total: { fontWeight: '700', color: navy, fontSize: 14 },
+  price: { fontFamily: 'number', color: navy, fontWeight: '900', fontSize: 22, lineHeight: 28 },
+  minutes: { fontFamily: 'number', color: '--link', fontWeight: '900', fontSize: 40, lineHeight: 50 },
+  total: { fontFamily: 'number', fontWeight: '900', color: navy, fontSize: 14 },
   inline: { flexDirection: 'row', gap: 2, alignItems: 'center' },
   travel: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 4, rowGap: 1 },
   walk: { color: muted, fontSize: 10.5, lineHeight: 15 },

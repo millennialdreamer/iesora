@@ -18,6 +18,7 @@ vi.mock('react-native-safe-area-context', async () => {
 })
 vi.mock('@expo/vector-icons/Ionicons', () => ({ default: () => null }))
 vi.mock('expo-secure-store', () => ({}))
+vi.mock('expo-font', () => ({ useFonts: () => [true] }))
 vi.mock('expo-document-picker', () => ({}))
 vi.mock('expo-file-system', () => ({}))
 vi.mock('react-native-svg', () => ({ SvgXml: () => null }))
@@ -172,7 +173,7 @@ test('Expo atlas · changing school keeps edited limits, plaza stays reachable',
   await button('通学 ≤ 30 分')
   expect(screen.getByText(other.nameZh)).toBeTruthy()
   await click(t('home'))
-  await screen.findByText(t('hero'))
+  await screen.findByRole('heading', { name: /找一间，\s*有太阳的房/ })
   await click('地图找房')
   await button('月支出 ≤ 10 万')
   expect(screen.getByText(other.nameZh)).toBeTruthy()
@@ -260,4 +261,41 @@ test('Expo atlas · a sentence becomes removable conditions, a hidden home can b
   await waitFor(() => expect(screen.queryByRole('button', { name: '不要这套 · ' + title })).toBeNull())
   await click('撤回')
   await button('不要这套 · ' + title)
+})
+
+test('Expo looks · one tap changes the whole app and its map, and the choice survives a restart', async () => {
+  await start()
+  const wall = () => getComputedStyle(screen.getAllByRole('tab')[0]!.parentElement!).backgroundColor
+  const walls = new Set([wall()])
+  await click(t('home'))
+  const fronts = {
+    晴间志: '住进有光的地方',
+    晴窗东京: /在东京，\s*租一扇晴天/,
+    通学线: /^从.*早稻田大学.*出发/,
+    几点有太阳: /找一间，\s*有太阳的房/,
+  }
+  for (const [name, title] of Object.entries(fronts)) {
+    await click('换外观')
+    await click(name)
+    await click(t('close'))
+    await screen.findByRole('heading', { name: title })
+    walls.add(wall())
+  }
+  expect(walls.size).toBe(4)
+  await click('换外观')
+  await click('通学线')
+  await click(t('close'))
+  expect(JSON.parse(localStorage.getItem('iesora.device.v1')!).look).toBe('d')
+  await click('地图找房')
+  const heard = vi.spyOn(
+    ((await screen.findByTitle(t('map'))) as HTMLIFrameElement).contentWindow!,
+    'postMessage',
+  )
+  send({ action: 'ready' })
+  await waitFor(() => expect(JSON.parse(String(heard.mock.calls.at(-1)?.[0])).look).toBe('d'))
+  cleanup()
+  const { default: App } = await import('../../mobile/App')
+  history.replaceState(null, '', '/')
+  render(<App />)
+  await screen.findByRole('heading', { name: fronts.通学线 })
 })

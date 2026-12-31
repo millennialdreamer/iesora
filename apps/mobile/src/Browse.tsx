@@ -19,6 +19,8 @@ import {
 import { useApp, useLoad, ui, Ionicons, Button, Wait, Sheet, color } from './base'
 import { atlasLabels, muted } from './NativeAtlasTexts'
 import { AreaGuide } from './Areas'
+import { Front } from './looks/Fronts'
+import { SunTag } from './looks/Sun'
 import { NewsBar } from './NativePlans'
 
 export function SaveHome({ p, inline = false }: { p: Property; inline?: boolean }) {
@@ -79,6 +81,7 @@ export function Card({ p, compact = false }: { p: Property; compact?: boolean })
       >
         <View style={[ui.img, compact && { aspectRatio: 1.12 }]}>
           <NativeAtlasPhoto p={p} />
+          <SunTag p={p} corner />
         </View>
         <Text style={[ui.muted, { marginTop: 4 }]} numberOfLines={1}>
           <Text style={[ui.price, compact && { fontSize: 18 }]}>{yen(p.monthly)}</Text> / {t('month')}
@@ -156,7 +159,7 @@ function HomeMap({ rows }: { rows: Property[] }) {
   const home = rows.find((p) => p.id === id) ?? rows[0]
   const all = () => navigate({ tab: 'rentals' })
   return (
-    <View style={{ borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: color.line }}>
+    <View style={{ borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: '--line-strong' }}>
       <View style={{ height: 300 }}>
         <AtlasBridge
           properties={rows}
@@ -212,9 +215,11 @@ function HomeMap({ rows }: { rows: Property[] }) {
     </View>
   )
 }
+const none: School[] = []
 export function Home() {
   const { lang, t, navigate, open } = useApp()
   const resource = useLoad('home', (api) => api.properties({ sort: 'newest' }))
+  const campus = useLoad('campus', (api) => api.all<School>('/schools?q='))
   const schools = useLoad('popular', (api) => api.get<{ items: School[] }>('/schools?limit=3'))
   const [q, change] = useState('')
   const [asking, ask] = useState(false)
@@ -224,7 +229,7 @@ export function Home() {
   const l = pick(lang)
   return (
     <>
-      <Text style={[ui.h1, { marginTop: 6 }]}>{t('hero')}</Text>
+      <Front homes={resource.data} schools={campus.data ?? none} />
       <Search value={q} change={change} search={() => go(q)} />
       <View style={[ui.row, { columnGap: 14 }]}>
         <Text style={ui.muted}>{t('popular')}</Text>
@@ -336,9 +341,7 @@ export function Schools() {
   return (
     <>
       <Text style={ui.h1}>{t('schools')}</Text>
-      <View style={ui.box}>
-        <Search value={q} change={set} search={() => search(q)} />
-      </View>
+      <Search value={q} change={set} search={() => search(q)} />
       {!result.data ? (
         <Wait {...result} />
       ) : (

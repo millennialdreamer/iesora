@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Modal, Switch, useWindowDimensions, type ScrollView as Scroller } from 'react-native'
+import { Modal, useWindowDimensions, type ScrollView as Scroller } from 'react-native'
 import {
   costNote,
   splitCosts,
@@ -10,6 +10,7 @@ import {
   operationKey,
   type Viewing,
   type Property,
+  type School,
   type Breakdown,
   type Contact,
   schoolOf,
@@ -22,7 +23,8 @@ import { markSeen } from './device'
 import { FakeHelp, HomeNotes, MoneyPlan, Surroundings } from './HomeLife'
 import { FloorPlan } from './FloorPlan'
 import { MapView } from './MapView'
-import { Pressable, SafeAreaView, ScrollView, Text, View } from './native'
+import { Pressable, SafeAreaView, ScrollView, Text, View, Switch, useSkin } from './native'
+import { Belt, SchoolWay, SunPlan, SunRoom, SunTag, tripTo } from './looks/Sun'
 import { StatusPills } from './NativeAtlasCard'
 import { NativeGallery } from './NativeAtlasPhoto'
 export function Costs({ value }: { value: Breakdown }) {
@@ -78,7 +80,7 @@ function Booking({ p, ask, close }: { p: Property; ask: boolean; close: () => vo
       <ContactFields contact={contact} set={set} />
       <Button
         label={t(ask ? 'send' : 'book')}
-        disabled={busy || (!ask && (!contact.value || times.invalid))}
+        disabled={busy || (!ask && !contact.value)}
         action={() =>
           run(async () => {
             if (ask) {
@@ -186,30 +188,144 @@ function Viewer({ p, close }: { p: Property; close: () => void }) {
     </Modal>
   )
 }
+/** The first thing seen: a photo, set the way each appearance would. */
+function Top({
+  p,
+  trip,
+  zoom,
+}: {
+  p: Property
+  trip?: NonNullable<Property['trip']>
+  zoom: (i: number) => void
+}) {
+  const { width, height } = useWindowDimensions()
+  const { look } = useSkin()
+  const { lang } = useApp()
+  const l = pick(lang)
+  const wide = Math.min(width, 790)
+  const tall = Math.min(430, height * 0.5, wide * 0.86)
+  const edge = { marginHorizontal: -18, marginTop: -12 }
+  const photo = (
+    <>
+      <NativeGallery p={p} large press={zoom} />
+      <SaveHome p={p} />
+    </>
+  )
+  if (look === 'c') {
+    const w = wide - 84
+    return (
+      <View
+        style={[
+          edge,
+          { backgroundColor: '--bar', alignItems: 'center', paddingTop: 22, paddingBottom: 24 },
+        ]}
+      >
+        <View
+          style={{
+            width: w,
+            height: Math.min(w * 1.02, height * 0.52),
+            borderWidth: 5,
+            borderColor: '--edge',
+            borderTopLeftRadius: w / 2,
+            borderTopRightRadius: w / 2,
+            overflow: 'hidden',
+          }}
+        >
+          <NativeGallery p={p} large press={zoom} />
+        </View>
+        <View style={{ width: w + 26, height: 10, backgroundColor: '--edge' }} />
+        <SaveHome p={p} />
+      </View>
+    )
+  }
+  if (look === 'd')
+    return (
+      <View style={edge}>
+        <View
+          style={{ backgroundColor: '--bar', paddingHorizontal: 18, paddingTop: 12, paddingBottom: 14 }}
+        >
+          <View style={[ui.between, { alignItems: 'flex-end' }]}>
+            <Text style={{ color: '--sun', fontFamily: 'number', fontSize: 56, lineHeight: 66 }}>
+              {trip?.minutes ?? p.walkMin}
+              <Text style={{ color: '--bar-ink', fontSize: 17 }}>
+                {trip
+                  ? l(' 分到学校', ' 分で学校', ' min to campus')
+                  : l(' 分到车站', ' 分で駅', ' min to station')}
+              </Text>
+            </Text>
+            <View style={{ paddingBottom: 10 }}>
+              <SunTag p={p} />
+            </View>
+          </View>
+        </View>
+        <View style={{ height: tall * 0.86 }}>{photo}</View>
+        {trip && (
+          <View style={{ paddingHorizontal: 18, paddingTop: 16 }}>
+            <Belt trip={trip} names />
+          </View>
+        )}
+      </View>
+    )
+  if (look === 'a')
+    return (
+      <View style={[edge, { gap: 0 }]}>
+        <View style={{ height: tall }}>{photo}</View>
+        <View
+          style={{
+            alignSelf: 'flex-end',
+            marginTop: -86,
+            marginRight: 18,
+            padding: 7,
+            backgroundColor: '--panel',
+          }}
+        >
+          <SunRoom orientation={p.orientation} plain style={{ width: 112, height: 112 }} />
+        </View>
+      </View>
+    )
+  return (
+    <View style={edge}>
+      <View style={{ height: tall }}>{photo}</View>
+      <View
+        style={{
+          height: 26,
+          marginTop: -26,
+          borderTopLeftRadius: 26,
+          borderTopRightRadius: 26,
+          backgroundColor: '--panel',
+        }}
+      />
+    </View>
+  )
+}
 export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; schoolId?: string }) {
   const { t, user, api, requireStudent, lang, navigate, login } = useApp(),
     { run, busy } = useWork()
   const [dialog, show] = useState<'ask' | 'view' | 'fees' | 'apply'>()
   const [translation, set] = useState(''),
     [photo, zoom] = useState<number>()
-  const { width } = useWindowDimensions()
   const l = pick(lang)
   const reply = replyText(p.agent, lang)
   useEffect(() => markSeen(p.id), [p.id])
   const close = () => show(undefined)
+  const { look } = useSkin()
+  const chosen = useLoad('detail-school/' + schoolId, (api) =>
+    schoolId ? api.get<School>('/schools/' + encodeURIComponent(schoolId)) : Promise.resolve(null),
+  )
+  const school = chosen.data ?? p.firstSchool ?? undefined
+  const trip = tripTo(p, school)
   const student = !user || user.role === 'student'
   const body = useRef<Scroller>(null)
   const mapY = useRef(0)
   return (
     <View style={ui.flex}>
       <ScrollView ref={body} contentContainerStyle={ui.body}>
-        <View style={{ height: Math.min(430, width * 0.86), marginHorizontal: -18, marginTop: -12 }}>
-          <NativeGallery p={p} large press={zoom} />
-          <SaveHome p={p} />
-        </View>
+        <Top p={p} trip={trip} zoom={zoom} />
         <View style={ui.tight}>
           <View style={ui.between}>
-            <Text style={[ui.h1, ui.flex]}>{p.title}</Text>
+            <Text accessibilityRole="header" style={[ui.h1, ui.flex]}>
+              {p.title}
+            </Text>
             <Button
               label={t('map')}
               mode="link"
@@ -220,7 +336,9 @@ export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; sc
           <Text style={ui.text}>
             {stopOf(p, lang)} · {t('walk')} {p.walkMin} {t('minUnit')} · {schoolOf(p, lang)}
           </Text>
+          {look !== 'd' && <SunTag p={p} />}
         </View>
+        {trip && school && look !== 'd' && <SchoolWay trip={trip} school={school} />}
         <StatusPills p={p} />
         <Tags p={p} />
         <View style={ui.box}>
@@ -234,6 +352,7 @@ export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; sc
           />
           <Button label={t('viewCosts')} mode="soft" action={() => show('fees')} />
         </View>
+        <SunPlan p={p} />
         <MoneyPlan p={p} fees={fees} />
         <View style={ui.box}>
           <Pair label={t('layout')} value={p.layout + ' · ' + p.sizeSqm + ' m²'} />

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { localized, type Lang, type Property, type School, type Station } from './domain.js'
+import { looks, type Look } from './device.js'
 import { placeKinds, type NearPlace } from './around.js'
 import { knownInitial, type AtlasBudget } from './atlasBudget.js'
 
@@ -40,6 +41,8 @@ export const atlasFrame = z.object({
   bounds: atlasBox.optional(),
   poly: z.array(z.object({ lat, lng })).max(60).optional(),
   dark: z.boolean().optional(),
+  /** The app's appearance, so its map matches the page around it. */
+  look: z.enum(looks).optional(),
   /** Shops and services around the selected home. Present only while that layer is on. */
   places: z
     .array(
@@ -76,6 +79,7 @@ export type AtlasModel = {
   saved?: ReadonlySet<string>
   poly?: { lat: number; lng: number }[]
   dark?: boolean
+  look?: Look
   places?: NearPlace[]
 }
 export type AtlasActions = {
@@ -110,6 +114,7 @@ export function makeFrame(model: AtlasModel, lang: Lang): AtlasFrame {
     bounds: model.budget.bounds,
     poly: model.poly,
     dark: model.dark || undefined,
+    look: model.look,
     places: model.places?.map(({ kind, name, lat, lng, walkMin }) => ({ kind, name, lat, lng, walkMin })),
     school: model.school && point(model.school),
     station: model.station && point(model.station),

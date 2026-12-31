@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { atlasFrame, readAtlasMessage, type AtlasEvent, type AtlasFrame } from '@iesora/shared'
 import AtlasMap from './AtlasMap'
+import { LentLook } from '../looks/look'
 
 declare global {
   interface Window {
@@ -47,9 +48,15 @@ export default function MapEmbed() {
       document.removeEventListener('message', receive)
     }
   }, [])
-  const dark = !!frame?.dark
+  const dark = !!frame?.dark,
+    look = frame?.look
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-  }, [dark])
-  return <div className="am-embed">{frame && <AtlasMap frame={frame} emit={emit} />}</div>
+    if (look) document.documentElement.dataset.look = look
+  }, [dark, look])
+  return (
+    <LentLook.Provider value={look}>
+      <div className="am-embed">{frame && <AtlasMap frame={frame} emit={emit} />}</div>
+    </LentLook.Provider>
+  )
 }

@@ -9,7 +9,6 @@ import {
   type ComponentProps,
 } from 'react'
 import {
-  ActivityIndicator,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -17,8 +16,19 @@ import {
   Platform,
   StyleSheet,
   type TextInputProps,
+  type ViewStyle,
 } from 'react-native'
-import { Pressable, ScrollView, Text, TextInput, View, SafeAreaView, Ionicons } from './native'
+import {
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+  SafeAreaView,
+  Ionicons,
+  ActivityIndicator,
+  useSkin,
+} from './native'
 import { SvgXml } from 'react-native-svg'
 import {
   ApiError,
@@ -131,14 +141,14 @@ export const ui = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 9 },
   stack: { gap: 14 },
   tight: { gap: 6 },
-  h1: { fontSize: 29, fontWeight: '700', letterSpacing: -0.6, color: color.ink, lineHeight: 38 },
-  h2: { fontSize: 21, fontWeight: '600', letterSpacing: -0.4, color: color.ink, lineHeight: 28 },
+  h1: { fontFamily: 'display', fontSize: 29, fontWeight: '900', color: color.ink, lineHeight: 38 },
+  h2: { fontFamily: 'display', fontSize: 21, fontWeight: '900', color: color.ink, lineHeight: 28 },
   h3: { fontSize: 17, lineHeight: 24, fontWeight: '600', color: color.ink },
   text: { fontSize: 15, lineHeight: 23, color: color.ink },
   muted: { fontSize: 13, lineHeight: 20, color: color.muted },
-  price: { fontSize: 22, fontWeight: '600', color: color.ink },
+  price: { fontFamily: 'number', fontSize: 22, fontWeight: '900', color: color.ink },
   label: { fontSize: 14, color: color.ink, fontWeight: '600' },
-  box: { borderWidth: 1, borderColor: color.line, borderRadius: 18, padding: 16, gap: 14 },
+  box: { '--form': 'box', gap: 14 } as ViewStyle,
   note: {
     fontSize: 14,
     lineHeight: 22,
@@ -152,10 +162,10 @@ export const ui = StyleSheet.create({
   img: {
     width: '100%',
     aspectRatio: 1.4,
-    borderRadius: 15,
     overflow: 'hidden',
     backgroundColor: '#ece7e1',
-  },
+    '--form': 'photo',
+  } as ViewStyle,
   field: {
     borderWidth: 1,
     borderColor: '#c9d8d4',
@@ -186,7 +196,7 @@ export const ui = StyleSheet.create({
     paddingVertical: 8,
     backgroundColor: 'white',
   },
-  chipOn: { backgroundColor: '#dcefe9', borderColor: '#7fb8ab' },
+  chipOn: { backgroundColor: '--sun', borderColor: '--sun-ink' },
   tag: {
     fontSize: 12,
     fontWeight: '500',
@@ -226,23 +236,41 @@ export const ui = StyleSheet.create({
     borderColor: color.line,
   },
 })
+/** Pills, printed blocks with a cast shadow, or plain rectangles. */
+const shape = {
+  a: null,
+  b: { borderRadius: 99 },
+  c: { borderRadius: 99, borderWidth: 2.5, borderColor: '--edge', boxShadow: '3px 3px 0px --edge' },
+  d: null,
+} as const
 type Icon = ComponentProps<typeof Ionicons>['name']
 export function Button({
   label,
   action,
-  mode = 'solid',
+  mode: kind = 'solid',
   disabled = false,
   icon,
   wide = false,
 }: {
   label: string
   action: () => void
-  mode?: 'solid' | 'accent' | 'soft' | 'link'
+  mode?: 'solid' | 'accent' | 'soft' | 'link' | 'bar' | 'bar-link'
   disabled?: boolean
   icon?: Icon
   wide?: boolean
 }) {
-  const fg = mode === 'soft' ? color.ink : mode === 'link' ? '#10685e' : 'white'
+  const { look } = useSkin()
+  const mode = kind === 'bar-link' ? 'link' : kind
+  const fg =
+    kind === 'bar-link'
+      ? '--bar-ink'
+      : mode === 'bar' && look === 'a'
+        ? '--panel'
+        : mode === 'soft'
+          ? color.ink
+          : mode === 'link'
+            ? '#10685e'
+            : 'white'
   return (
     <Pressable
       accessibilityRole="button"
@@ -259,15 +287,26 @@ export function Button({
               ? color.ink
               : mode === 'accent'
                 ? color.orange
-                : mode === 'soft'
-                  ? '#e9f2ef'
-                  : 'transparent',
+                : mode === 'bar'
+                  ? { a: '--ink', b: '--brand', c: 'rgba(255,255,255,0.2)', d: '--brand' }[look]
+                  : mode === 'soft'
+                    ? look === 'b'
+                      ? '--tint'
+                      : '#e9f2ef'
+                    : 'transparent',
         },
+        mode === 'bar' && { minHeight: 38, borderRadius: look === 'b' || look === 'c' ? 99 : 0 },
+        mode !== 'link' && mode !== 'bar' && shape[look],
+        mode !== 'link' &&
+          mode !== 'bar' &&
+          look === 'c' &&
+          pressed && { boxShadow: 'none', opacity: 1, top: 3, left: 3 },
         mode === 'link' && { minHeight: 34, paddingHorizontal: 0, justifyContent: 'flex-start' },
       ]}
     >
-      {icon && <Ionicons name={icon} size={18} color={fg} />}
+      {icon && icon !== 'arrow-forward' && <Ionicons name={icon} size={18} color={fg} />}
       <Text style={[ui.btnText, { color: fg, flexShrink: 1 }]}>{label}</Text>
+      {icon === 'arrow-forward' && <Ionicons name={icon} size={18} color={fg} />}
     </Pressable>
   )
 }
@@ -293,9 +332,15 @@ export function Chip({
       onPress={action}
       style={[ui.chip, selected && ui.chipOn, disabled && { opacity: 0.38 }]}
     >
-      <Text style={[ui.label, { fontWeight: selected ? '700' : '500' }]}>
+      <Text
+        style={[ui.label, { fontWeight: selected ? '700' : '500' }, selected && { color: '--sun-ink' }]}
+      >
         {label}
-        {!!note && <Text style={[ui.muted, { fontWeight: '400' }]}>{'  ' + note}</Text>}
+        {!!note && (
+          <Text style={[ui.muted, { fontWeight: '400' }, selected && { color: '--sun-ink' }]}>
+            {'  ' + note}
+          </Text>
+        )}
       </Text>
     </Pressable>
   )

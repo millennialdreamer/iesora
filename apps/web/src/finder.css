@@ -837,6 +837,18 @@
   }
   .at-phonebar .at-brand {
     font-size: 0;
+    flex-shrink: 0;
+  }
+  /* The globe alone opens the language list, so the name keeps its room. */
+  .at-phonebar label {
+    font-size: 0;
+    gap: 0;
+    min-width: 34px;
+    min-height: 34px;
+    justify-content: center;
+  }
+  .at-phonebar label .lucide-chevron-down {
+    display: none;
   }
   .bookrow {
     flex-wrap: nowrap;

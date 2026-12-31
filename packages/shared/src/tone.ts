@@ -1,45 +1,75 @@
+import type { InkName } from './palette.js'
+
 export type Tone = 'text' | 'surface' | 'line'
-/** One rule turns a daytime colour into its night counterpart, on the website and in the app. */
-export function nightTone(hex: string, role: Tone) {
+/** Which colour of the palette a plain colour stands for, judged by hue, lightness and what it paints. */
+export function toneName(hex: string, kind: Tone): { name: InkName; alpha: number } {
+  if (hex === 'white') hex = '#ffffff'
+  if (hex === 'black') hex = '#000000'
   let h = hex.slice(1)
   if (h.length < 6) h = [...h].map((c) => c + c).join('')
   const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number]
-  const alpha = h.slice(6)
+  const alpha = h.length === 8 ? parseInt(h.slice(6), 16) / 255 : 1
   const max = Math.max(r, g, b),
     min = Math.min(r, g, b),
-    d = max - min
-  const l = (max + min) / 2
-  let s = d ? d / (1 - Math.abs(2 * l - 1)) : 0
+    d = max - min,
+    l = (max + min) / 2
+  const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0
   const hue = !d
-    ? 160
+    ? 0
     : 60 * (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4)
-  let next = l
-  if (role === 'text') {
-    if (l >= 0.62) return hex
-    // Near-black ink is ordinary text, so it becomes near-white. Brighter hues keep their colour.
-    const ink = l < 0.2
-    next = s > 0.45 && !ink ? 0.68 : 0.93 - l * 0.55
-    s = Math.min(s, ink ? 0.12 : 0.55)
-  } else if (role === 'surface') {
-    if (l < 0.55) return l < 0.2 && s > 0.2 ? to(hue, Math.min(s, 0.45), 0.24, alpha) : hex
-    // White is the page. Tints sit slightly above it so panels stay visible.
-    next = l > 0.995 ? 0.085 : 0.105 + (1 - l) * 0.55
-    s = l > 0.995 ? 0.14 : Math.min(s * 0.45, 0.32)
-  } else {
-    if (l < 0.55) return hex
-    // A coloured outline marks what is selected, so it has to stay visible.
-    const marked = l < 0.72 && s > 0.2
-    next = marked ? 0.48 : 0.2
-    s = Math.min(s * 0.5, marked ? 0.35 : 0.2)
-  }
-  return to(hue, s, next, alpha)
-}
-function to(h: number, s: number, l: number, alpha: string) {
-  const f = (n: number) => {
-    const k = (n + h / 30) % 12
-    return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))))
-      .toString(16)
-      .padStart(2, '0')
-  }
-  return '#' + f(0) + f(8) + f(4) + alpha
+  const green = hue > 135 && hue < 190 && s > 0.3,
+    warm = (hue < 38 || hue > 345) && s > 0.45
+  let name: InkName
+  if (kind === 'text')
+    name =
+      l > 0.9
+        ? 'on'
+        : warm && l < 0.72
+          ? 'hot-text'
+          : green && s > 0.55 && l < 0.45
+            ? 'link'
+            : l < 0.25
+              ? 'ink'
+              : l < 0.36
+                ? 'sub'
+                : l < 0.66
+                  ? 'muted'
+                  : 'faint'
+  else if (kind === 'surface')
+    name =
+      l > 0.985
+        ? 'panel'
+        : warm && l < 0.75
+          ? 'hot'
+          : warm && l > 0.88
+            ? 'hot-tint'
+            : l > 0.955
+              ? 'paper'
+              : l > 0.86
+                ? green
+                  ? 'tint'
+                  : 'paper'
+                : l > 0.6
+                  ? green
+                    ? 'brand-soft'
+                    : 'line-strong'
+                  : green && s > 0.5
+                    ? 'brand'
+                    : l < 0.35
+                      ? 'slab'
+                      : 'muted'
+  else
+    name =
+      l > 0.985
+        ? 'panel'
+        : warm && l < 0.75
+          ? 'hot'
+          : l > 0.8
+            ? 'line'
+            : l > 0.55
+              ? 'line-strong'
+              : green
+                ? 'brand'
+                : 'ink'
+  return { name, alpha }
 }

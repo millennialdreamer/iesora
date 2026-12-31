@@ -45,6 +45,10 @@
   font-weight: 620;
   color: #24413f;
   background: #fffc;
+  text-shadow: none;
+}
+.am-base .leaflet-control-attribution a {
+  color: #0d6458;
 }
 .atlas-map.grid-map .am-base {
   background-color: #edf1ea;
@@ -118,11 +122,11 @@
   font-weight: 650;
   font-size: 13px;
   text-shadow:
-    -1px -1px 0 white,
-    1px 1px 0 white,
-    -1px 1px 0 white,
-    1px -1px 0 white,
-    0 0 5px white;
+    -1px -1px 0 var(--panel),
+    1px 1px 0 var(--panel),
+    -1px 1px 0 var(--panel),
+    1px -1px 0 var(--panel),
+    0 0 5px var(--panel);
 }
 .am-station span {
   white-space: nowrap;

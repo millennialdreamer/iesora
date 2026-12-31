@@ -21,7 +21,9 @@ const mix = (a: string, b: string, k: number) =>
         .padStart(2, '0'),
     )
     .join('')
-const palette = ({ land, water, park, ink }: MapInk, dark: boolean) => {
+const palette = ({ land, water, park, ink }: MapInk) => {
+  // One appearance has a dark map by day as well.
+  const dark = parseInt(land.slice(3, 5), 16) < 110
   const road = dark ? mix(land, ink, 0.2) : mix(land, '#ffffff', 0.85)
   return {
     land,
@@ -41,8 +43,8 @@ const palette = ({ land, water, park, ink }: MapInk, dark: boolean) => {
   }
 }
 /** A quiet street map: prices stay the loudest thing on it. Names follow the signs people see in Japan. */
-export function quiet(style: StyleSpecification, { ink, dark, lang }: Look): StyleSpecification {
-  const c = palette(ink, dark)
+export function quiet(style: StyleSpecification, { ink, lang }: Look): StyleSpecification {
+  const c = palette(ink)
   const name = (lang === 'en'
     ? ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']]
     : ['coalesce', ['get', 'name:ja'], ['get', 'name']]) as unknown as string

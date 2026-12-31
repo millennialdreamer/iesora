@@ -6,6 +6,7 @@ import {
   channels,
   featureText,
   jstDate,
+  slotTimes,
   makeSlot,
   tokyoTime,
   type Contact,
@@ -13,6 +14,7 @@ import {
   type Channel,
   type Slot,
 } from '@iesora/shared'
+import { Calendar, EmptyArt } from './looks/parts'
 import { useApp, useLoad, useWork, ui, Field, Button, Chip, Sheet, Wait } from './base'
 export function Submit({
   label,
@@ -127,7 +129,13 @@ export function List<T extends { id: string }>({
   const { t } = useApp()
   const d = useLoad(path, (a) => a.all<T>(path))
   if (!d.data) return <Wait {...d} />
-  if (!d.data.length) return <Text style={ui.note}>{t('none')}</Text>
+  if (!d.data.length)
+    return (
+      <View style={ui.stack}>
+        <EmptyArt />
+        <Text style={[ui.muted, { textAlign: 'center' }]}>{t('none')}</Text>
+      </View>
+    )
   return (
     <>
       {d.data.map((row) => (
@@ -183,7 +191,7 @@ export function Attachment({ fileKey, image = false }: { fileKey: string; image?
   const data = useLoad('file' + fileKey, (a) => a.url(fileKey))
   if (!data.data) return <Wait {...data} />
   return image ? (
-    <Image resizeMode="contain" style={ui.img} source={{ uri: data.data }} />
+    <Image resizeMode="contain" style={{ width: '100%', aspectRatio: 1.4 }} source={{ uri: data.data }} />
   ) : (
     <Button label={t('attachment')} mode="link" action={() => void Linking.openURL(data.data!)} />
   )
@@ -207,33 +215,66 @@ export function ContactFields({ contact, set }: { contact: Contact; set: (c: Con
     </>
   )
 }
+const day = (n: number) => jstDate(new Date(Date.now() + n * 86400000))
+/** Up to three times, each picked from a calendar and a row of hours. */
 export function useTimes() {
-  const [values, change] = useState<string[]>([''])
+  const [slots, set] = useState([day(1) + 'T14:00'])
+  const [at, open] = useState(0)
   const { t } = useApp()
+  const [date = '', time = ''] = (slots[at] ?? slots[0]!).split('T')
+  const edit = (value: string) => set((all) => all.map((x, i) => (i === at ? value : x)))
   const rows = (
-    <>
+    <View style={ui.stack}>
       <Text style={ui.muted}>{t('slotHint')}</Text>
-      {values.map((v, i) => (
-        <Field
-          key={i}
-          label={t('slot') + ' ' + (i + 1)}
-          value={v}
-          placeholder={jstDate(new Date(Date.now() + 86400000)) + ' 14:00'}
-          onChangeText={(s) => change((a) => a.map((x, n) => (i === n ? s : x)))}
-        />
-      ))}
       <View style={ui.row}>
-        {values.length < 3 && (
-          <Button mode="link" label={t('addSlot')} action={() => change([...values, ''])} />
+        {slots.map((x, i) => (
+          <Chip
+            key={i}
+            selected={i === at}
+            action={() => open(i)}
+            label={
+              t('slot') +
+              ' ' +
+              (i + 1) +
+              ' · ' +
+              Number(x.slice(5, 7)) +
+              '/' +
+              Number(x.slice(8, 10)) +
+              ' ' +
+              x.slice(11)
+            }
+          />
+        ))}
+        {slots.length < 3 && (
+          <Button
+            mode="link"
+            icon="add"
+            label={t('addSlot')}
+            action={() => {
+              set([...slots, day(slots.length + 1) + 'T14:00'])
+              open(slots.length)
+            }}
+          />
         )}
-        {values.length > 1 && <Button mode="link" label="−" action={() => change(values.slice(0, -1))} />}
+        {slots.length > 1 && (
+          <Button
+            mode="link"
+            label={'− ' + t('slot') + ' ' + (at + 1)}
+            action={() => {
+              set(slots.filter((_, i) => i !== at))
+              open(0)
+            }}
+          />
+        )}
       </View>
-    </>
+      <Calendar key={at} value={date} min={day(1)} max={day(14)} set={(d) => edit(d + 'T' + time)} />
+      <View style={ui.row}>
+        {slotTimes.map((x) => (
+          <Chip key={x} label={x} selected={x === time} action={() => edit(date + 'T' + x)} />
+        ))}
+      </View>
+    </View>
   )
-  return {
-    rows,
-    invalid: values.some((s) => !/^\d{4}-\d\d-\d\d[ T]\d\d:\d\d$/.test(s.trim())),
-    get: () => values.map((s) => makeSlot(s.trim().replace(' ', 'T'))),
-  }
+  return { rows, get: () => slots.map((x) => makeSlot(x)) }
 }
 export const timeRange = (s: Slot) => tokyoTime(s.startAt) + ' – ' + tokyoTime(s.endAt).slice(11) + ' JST'

@@ -5,16 +5,17 @@ import {
   lineColor,
   lineName,
   localized,
-  matchHomes,
   nextSearch,
   pick,
   queryString,
-  railNet,
   railStop,
   readBudget,
   readFilter,
   yen,
   type Property,
+  routes,
+  stationName,
+  varied,
   type School,
 } from '@iesora/shared'
 import { go, useShell } from '../state'
@@ -121,18 +122,6 @@ export function Front({ homes, schools }: { homes?: Property[]; schools: School[
 }
 type Props = { ask: Ask; homes: Property[] }
 const hero = siteAsset('/photos/room-16.webp')
-/** One home for each window direction, so the plans differ. */
-const varied = (homes: Property[], n: number) => {
-  const seen = new Set<string>(),
-    out: Property[] = []
-  for (const p of homes) {
-    const key = (p.orientation ?? '') + (out.length >= 4 ? p.id : '')
-    if (!seen.has(key)) out.push(p)
-    seen.add(key)
-    if (out.length === n) break
-  }
-  return out
-}
 function FrontA({ ask, homes }: Props) {
   const { lang } = useShell()
   const l = pick(lang)
@@ -349,39 +338,11 @@ function Behind({ p }: { p: Property }) {
     </>
   )
 }
-type Stop = { name: string; rent: number; minutes: number }
-/** Direct lines to the school, with the lowest rent near each station on the way. */
-function routes(homes: Property[], school: School) {
-  const lines = new Map<string, Map<string, Stop>>()
-  for (const p of matchHomes(homes, { schools: [school], mode: 'all' })) {
-    const legs = p.trip?.rail?.legs
-    if (!legs?.length || !p.trip) continue
-    const last = legs[legs.length - 1]!
-    if (legs.length > 1) continue
-    const stops = lines.get(last.line) ?? new Map<string, Stop>()
-    lines.set(last.line, stops)
-    const old = stops.get(last.from)
-    stops.set(last.from, {
-      name: last.from,
-      rent: Math.min(old?.rent ?? Infinity, p.monthly),
-      minutes: Math.min(old?.minutes ?? Infinity, p.trip.minutes),
-    })
-  }
-  return [...lines]
-    .map(([line, stops]) => ({
-      line,
-      stops: [...stops.values()].sort((a, b) => a.minutes - b.minutes).slice(0, 5),
-    }))
-    .sort((a, b) => b.stops.length - a.stops.length)
-    .slice(0, 3)
-}
 function FrontD({ ask, homes }: Props) {
   const { lang } = useShell()
   const l = pick(lang)
   const lines = useMemo(() => (ask.school ? routes(homes, ask.school) : []), [homes, ask.school])
   const { school, rent, trip } = ask.fields
-  const stationName = (name: string) =>
-    (lang === 'en' && railNet().stops.find((s) => s.ja === name)?.en) || name
   const near = (name: string) => {
     const s = railStop(name)
     return '/rent?' + queryString({ view: 'map', schoolId: ask.school?.id, q: s?.nameJa ?? name })
@@ -422,7 +383,7 @@ function FrontD({ ask, homes }: Props) {
               <em>{lineName(line)}</em>
               {stops.map((s) => (
                 <SiteLink key={s.name} href={near(s.name)}>
-                  <span>{stationName(s.name)}</span>
+                  <span>{stationName(s.name, lang)}</span>
                   <i />
                   <b>
                     {l(

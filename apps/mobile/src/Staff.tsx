@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { Switch } from 'react-native'
-import { Text, View } from './native'
+import { Text, View, Switch } from './native'
 import {
   statusLabel,
   suspicionText,

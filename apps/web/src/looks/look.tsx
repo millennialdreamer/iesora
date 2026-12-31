@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Palette } from 'lucide-react'
-import { looks, pick, type Lang, type Look } from '@iesora/shared'
+import { lookName, looks, pick, type Look } from '@iesora/shared'
 import { readDevice, saveDevice, useDeviceStore } from '../device'
 import { useShell } from '../state'
 
@@ -22,18 +22,13 @@ if (typeof document !== 'undefined') {
   document.documentElement.dataset.theme =
     theme ?? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
 }
+/** Inside the app, the map takes the app's appearance without touching the one saved for the website. */
+export const LentLook = createContext<Look | undefined>(undefined)
 export const useLook = (): Look => {
+  const lent = useContext(LentLook)
   const { look } = useDeviceStore()
+  if (lent) return lent
   return isLook(look) ? look : 'b'
-}
-export const lookName = (look: Look, lang: Lang) => {
-  const l = pick(lang)
-  return {
-    a: l('晴间志', '晴間誌', 'Journal'),
-    b: l('几点有太阳', 'ひだまり', 'Sunlit'),
-    c: l('晴窗东京', '晴れ窓東京', 'Windows'),
-    d: l('通学线', '通学線', 'Lines'),
-  }[look]
 }
 /** Colours for the map picture. It is stored as masks: red is water, green is parks, blue is roads and names. */
 export type MapInk = { land: string; water: string; park: string; ink: string; rail: number; mono?: string }

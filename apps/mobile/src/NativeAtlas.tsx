@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, PanResponder, RefreshControl, StyleSheet, useWindowDimensions } from 'react-native'
-import { Pressable, ScrollView, Text, View, useDark } from './native'
+import { Pressable, ScrollView, Text, View, useSkin } from './native'
 import {
   boxString,
   countHomes,
@@ -25,6 +25,7 @@ import {
   type Station,
 } from '@iesora/shared'
 import { Button, Ionicons, ui, useApp, useLoad, Wait } from './base'
+import { EmptyArt } from './looks/parts'
 import { AtlasBridge } from './AtlasBridge'
 import { AtlasCosts, NativeAtlasCard } from './NativeAtlasCard'
 import { NativeAtlasCompare } from './NativeAtlasCompare'
@@ -61,7 +62,7 @@ export function AtlasTabs() {
   return (
     <View style={s.tabs}>
       {tabs.map(([tab, icon, label]) => {
-        const color = tab === 'rentals' ? green : muted
+        const color = tab === 'rentals' ? '--bar-on' : '--bar-muted'
         return (
           <Pressable
             key={tab}
@@ -134,7 +135,7 @@ function AtlasResults({
   const a = atlasLabels(lang),
     l = choose(lang)
   const device = useDevice()
-  const dark = useDark()
+  const { dark, look } = useSkin()
   const { width, height, fontScale } = useWindowDimensions()
   const wide = width >= 780 || (width > height && width >= 630)
   const compact = height < 665 || fontScale > 1.18
@@ -350,7 +351,7 @@ function AtlasResults({
             onPress={() => setPanel(key === 'trip' && !target ? 'search' : key)}
             style={[s.pill, on && s.pillOn]}
           >
-            <Text numberOfLines={1} style={s.pillText}>
+            <Text numberOfLines={1} style={[s.pillText, on && { color: '--sun-ink' }]}>
               {label}
             </Text>
           </Pressable>
@@ -456,7 +457,8 @@ function AtlasResults({
     <Wait {...results} />
   ) : !home ? (
     <View style={[ui.stack, { paddingVertical: 8 }]}>
-      <Text style={ui.muted}>{t('noMatch')}</Text>
+      <EmptyArt />
+      <Text style={[ui.muted, { textAlign: 'center' }]}>{t('noMatch')}</Text>
       {relaxed}
       {!list && <SaveSearch params={params} chips={chips} homes={fit} />}
       <Button label={t('reset')} mode="soft" action={() => save('')} />
@@ -551,7 +553,12 @@ function AtlasResults({
   )
   const sheet = view === 'map' && (
     <View
-      style={[s.sheet, wide ? s.side : s.bottom, !wide && compact && { maxHeight: '70%' }]}
+      style={[
+        s.sheet,
+        wide ? s.side : s.bottom,
+        look === 'c' && s.printed,
+        !wide && compact && { maxHeight: '70%' },
+      ]}
       {...(!compact ? drag.panHandlers : {})}
     >
       <View {...(compact ? drag.panHandlers : {})}>
@@ -671,10 +678,8 @@ const s = StyleSheet.create({
   tabs: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderTopWidth: 1,
-    borderColor: line,
     minHeight: 64,
-    backgroundColor: 'white',
+    backgroundColor: '--bar',
   },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 61 },
   bar: {
@@ -723,7 +728,7 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  pillOn: { backgroundColor: '#dcefe9', borderColor: '#7fb8ab' },
+  pillOn: { backgroundColor: '--sun', borderColor: '--sun-ink' },
   extra: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -738,6 +743,7 @@ const s = StyleSheet.create({
   pillText: { textAlign: 'center', color: green, fontSize: 12, fontWeight: '700' },
   sheet: { zIndex: 2, backgroundColor: 'white', paddingHorizontal: 16 },
   bottom: { maxHeight: '64%', borderTopLeftRadius: 22, borderTopRightRadius: 22 },
+  printed: { borderTopWidth: 3, borderLeftWidth: 3, borderRightWidth: 3, borderColor: '--edge' },
   side: { width: '42%', minWidth: 330, maxWidth: 455, borderLeftWidth: 1, borderColor: line },
   handleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 26 },
   leftTools: { flex: 1, flexDirection: 'row', alignItems: 'center' },
@@ -754,7 +760,7 @@ const s = StyleSheet.create({
     minHeight: 38,
     paddingBottom: 10,
   },
-  count: { fontWeight: '700', color: navy, fontSize: 17, lineHeight: 24 },
+  count: { fontFamily: 'display', fontWeight: '900', color: navy, fontSize: 17, lineHeight: 24 },
   other: { fontSize: 11.5, lineHeight: 15, color: '#806d66', textAlign: 'right', flexShrink: 1 },
   next: {
     flexDirection: 'row',
@@ -779,5 +785,5 @@ const s = StyleSheet.create({
   rows: { gap: 15, padding: 16, paddingBottom: 32 },
   section: { gap: 12 },
   item: { paddingVertical: 13, borderTopColor: line, borderTopWidth: 1 },
-  active: { borderTopColor: green, borderTopWidth: 2 },
+  active: { borderTopColor: '--sun', borderTopWidth: 4 },
 })

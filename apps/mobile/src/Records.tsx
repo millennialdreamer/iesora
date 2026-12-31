@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Switch, Image, Linking } from 'react-native'
-import { Text, View, ScrollView } from './native'
+import { Image, Linking } from 'react-native'
+import { Text, View, ScrollView, Switch } from './native'
 import {
   creditNote,
   localTime,
@@ -18,6 +18,7 @@ import {
   type Viewing,
 } from '@iesora/shared'
 import { useApp, useLoad, useWork, Button, Field, Chip, Pair, Wait, ui } from './base'
+import { Looks } from './looks/parts'
 import { Command, List, Select, SelectFile, Submit, useTimes, timeRange } from './Common'
 import { Profile } from './Auth'
 import { Card } from './Browse'
@@ -26,7 +27,6 @@ import { Alerts } from './NativePlans'
 import { copyOut } from './HomeLife'
 import { JourneyLine, Prepare, Roommates } from './Prepare'
 import { SavedHomes, SharedHomes } from './Together'
-import { saveDevice, useDevice } from './device'
 import { Lease, MobileContract } from './Lease'
 import { Staff } from './Staff'
 
@@ -183,25 +183,13 @@ function AgentInfo({ id }: { id?: string }) {
     </>
   )
 }
-/** Day, night, or whatever the phone is set to. */
+/** The appearance, by day and by night. */
 export function Look() {
   const { lang } = useApp()
-  const { theme } = useDevice()
-  const l = pick(lang)
   return (
     <View style={ui.tight}>
-      <Text style={ui.label}>{l('外观', '表示', 'Appearance')}</Text>
-      <View style={ui.row}>
-        {(
-          [
-            [undefined, l('跟随手机', '端末に合わせる', 'Match phone')],
-            ['light', l('白天', 'ライト', 'Light')],
-            ['dark', l('夜间', 'ダーク', 'Dark')],
-          ] as const
-        ).map(([v, name]) => (
-          <Chip key={name} label={name} selected={theme === v} action={() => saveDevice({ theme: v })} />
-        ))}
-      </View>
+      <Text style={ui.label}>{pick(lang)('外观', '表示', 'Appearance')}</Text>
+      <Looks />
     </View>
   )
 }
