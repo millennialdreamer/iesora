@@ -1,43 +1,39 @@
 import { useState } from 'react'
-import { Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native'
+import { Platform, Share, StyleSheet } from 'react-native'
+import { Pressable, ScrollView, Text, View } from './native'
 import {
   comparisonText,
   compareDifferences,
-  budgetGap,
-  commute,
-  knownInitial,
+  compareRows,
+  compareVerdict,
   localized,
-  yen,
+  matchHomes,
+  pick,
+  type CompareRow,
   type School,
   type Property,
 } from '@iesora/shared'
-import { Button, Ionicons, Sheet, ui, useApp, useLoad, Wait } from './base'
+import { Button, Chip, Ionicons, Sheet, ui, useApp, useLoad, Wait } from './base'
 import { MAP } from './session'
 import { NativeAtlasPhoto } from './NativeAtlasPhoto'
-import { atlasLabels, danger, green, line, muted, navy } from './NativeAtlasTexts'
+import { atlasLabels, green, line, muted, navy } from './NativeAtlasTexts'
 
 type Props = {
   ids: string[]
   school?: School
-  ceiling?: number
   remove: (id: string) => void
   close: () => void
 }
-type ColumnProps = Omit<Props, 'ids'> & { id: string; p?: Property }
+type ColumnProps = Pick<Props, 'remove' | 'close'> & {
+  id: string
+  p?: Property
+  rows: CompareRow[]
+  at: number
+}
 
-function Column({ id, p, ceiling, school, remove, close }: ColumnProps) {
-  const { t, lang, open } = useApp()
+function Column({ id, p, rows, at, remove, close }: ColumnProps) {
+  const { lang, open } = useApp()
   const a = atlasLabels(lang)
-  const initial = p && knownInitial(p)
-  const gap = p && budgetGap(p, ceiling)
-  const cell = (label: string, value: string, color = navy) => (
-    <View style={s.cell}>
-      <Text style={s.label}>{label}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={[s.value, { color }]}>
-        {value}
-      </Text>
-    </View>
-  )
   return (
     <View style={s.column}>
       {p ? (
@@ -57,26 +53,24 @@ function Column({ id, p, ceiling, school, remove, close }: ColumnProps) {
               {p.title}
             </Text>
           </Pressable>
-          {cell(a.monthly, yen(p.monthly), green)}
-          {cell(t('rent'), yen(p.rent))}
-          {cell(t('mgmtFee'), yen(p.mgmtFee))}
-          {cell(a.initialSum, initial === undefined ? t('askAgent') : yen(initial), green)}
-          {ceiling !== undefined &&
-            cell(
-              gap !== undefined && gap < 0 ? a.exceeded : a.remaining,
-              gap === undefined ? '—' : yen(Math.abs(gap)),
-              gap !== undefined && gap < 0 ? danger : green,
-            )}
-          {school && cell(t('commute'), a.campusWalk(commute(p, school).walkMin))}
-          {cell(
-            t('station'),
-            (p.stations[0]?.station ? localized(p.stations[0].station, lang) : p.nearestStation) +
-              ' · ' +
-              p.walkMin +
-              ' ' +
-              a.min,
-          )}
-          {cell(t('layout'), p.layout + ' · ' + p.sizeSqm + ' m²')}
+          {rows.map((r) => {
+            const best = r.best.includes(at)
+            return (
+              <View style={[s.cell, best && s.best]} key={r.key}>
+                <Text style={s.label} numberOfLines={1}>
+                  {r.label}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={[s.value, { color: best ? green : navy }]}
+                >
+                  {r.values[at]}
+                  {best && <Text style={s.label}>{'  ' + pick(lang)('最好', '最良', 'Best')}</Text>}
+                </Text>
+              </View>
+            )
+          })}
         </>
       ) : (
         <Text style={ui.muted}>{a.unavailable}</Text>
@@ -94,14 +88,20 @@ function Column({ id, p, ceiling, school, remove, close }: ColumnProps) {
   )
 }
 
-export function NativeAtlasCompare({ ids, school, ceiling, remove, close }: Props) {
+export function NativeAtlasCompare({ ids, school, remove, close }: Props) {
   const { lang, toast } = useApp()
   const a = atlasLabels(lang)
   // The public listing endpoint includes fees without incrementing detail view counters.
   const inventory = useLoad('atlas-compare', (api) => api.properties())
-  const rows = ids.map((id) => inventory.data?.find((p) => p.id === id))
+  const [all, showAll] = useState(false)
+  // Commute times come from the same calculation as the search page.
+  const timed = matchHomes(inventory.data ?? [], { schools: school ? [school] : [], mode: 'all' })
+  const rows = ids.map((id) => timed.find((p) => p.id === id))
   const [fallback, showLink] = useState<string>()
   const active = rows.filter((p): p is Property => !!p)
+  const table = compareRows(active, lang)
+  const same = active.length > 1 ? table.filter((r) => r.same).length : 0
+  const shown = table.filter((r) => all || !same || !r.same)
   const text = comparisonText(active, school, lang)
   const url =
     MAP.replace(/\/+$/, '') +
@@ -137,6 +137,20 @@ export function NativeAtlasCompare({ ids, school, ceiling, remove, close }: Prop
           {localized(school, lang)} · {a.estimate}
         </Text>
       )}
+      {active.length > 1 && (
+        <Text style={[ui.note, { fontWeight: '700' }]}>{compareVerdict(active, table, lang)}</Text>
+      )}
+      {same > 0 && (
+        <Chip
+          label={pick(lang)(
+            '也显示相同的 ' + same + ' 项',
+            '同じ' + same + '項目も表示',
+            'Also show ' + same + ' identical rows',
+          )}
+          selected={all}
+          action={() => showAll(!all)}
+        />
+      )}
       {compareDifferences(active, school, lang).map((v, i) => (
         <Text key={i} style={ui.note}>
           {v}
@@ -145,7 +159,13 @@ export function NativeAtlasCompare({ ids, school, ceiling, remove, close }: Prop
       {inventory.data ? (
         <ScrollView horizontal contentContainerStyle={{ gap: 9 }} showsHorizontalScrollIndicator>
           {ids.map((id, index) => (
-            <Column key={id} p={rows[index]} {...{ id, school, ceiling, remove, close }} />
+            <Column
+              key={id}
+              p={rows[index]}
+              at={rows[index] ? active.indexOf(rows[index]) : 0}
+              rows={shown}
+              {...{ id, remove, close }}
+            />
           ))}
         </ScrollView>
       ) : (
@@ -191,6 +211,7 @@ const s = StyleSheet.create({
   photo: { height: 100, borderRadius: 8, overflow: 'hidden' },
   name: { fontWeight: '700', fontSize: 15, color: navy, lineHeight: 36 },
   cell: { minHeight: 50, paddingVertical: 6, borderTopWidth: 1, borderColor: line },
+  best: { backgroundColor: '#eef7f4' },
   label: { fontSize: 11, color: muted, lineHeight: 16 },
   value: { fontSize: 14, lineHeight: 21, fontWeight: '700' },
   remove: { minHeight: 41, flexDirection: 'row', gap: 4, alignItems: 'center' },

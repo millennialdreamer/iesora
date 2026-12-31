@@ -74,7 +74,21 @@ export function atlasArt(p: Pick<Property, 'art' | 'layout'>): {
   kind: 'room' | 'building' | 'plan'
   svg: string
 } {
-  if (p.layout === '1R' && p.art % 2 === 0) return { kind: 'plan', svg: plan }
+  // A listing without photos shows a plan, never an invented room.
+  if (!p.art || (p.layout === '1R' && p.art % 2 === 0)) return { kind: 'plan', svg: plan }
   if (p.art % 5 === 0) return { kind: 'building', svg: exterior }
   return { kind: 'room', svg: roomArt(p.art) }
+}
+
+/** Swipe order: the usual cover first, then the remaining views. */
+export function homeGallery(p: Pick<Property, 'art' | 'layout'>) {
+  const cover = atlasArt(p)
+  const named = plan.replace('>1R<', '>' + p.layout.replace(/[^\w]/g, '') + '<')
+  if (!p.art) return [{ kind: 'plan' as const, svg: named }]
+  const views = [
+    { kind: 'room' as const, svg: roomArt(p.art) },
+    { kind: 'plan' as const, svg: named },
+    { kind: 'building' as const, svg: exterior },
+  ]
+  return [cover.kind === 'plan' ? views[1]! : cover, ...views.filter((v) => v.kind !== cover.kind)]
 }

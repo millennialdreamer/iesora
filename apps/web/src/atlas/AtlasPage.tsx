@@ -1,10 +1,11 @@
-import { SiteLink } from '../sitePaths'
+import { appPath, SiteLink } from '../sitePaths'
 import { tabStorage } from '../tabStorage'
-import { useEffect, useRef, useState, lazy, Suspense, type PointerEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, lazy, Suspense, type PointerEvent } from 'react'
 import {
   ChevronDown,
   ChevronRight,
   ArrowUpDown,
+  EyeOff,
   List,
   Map as MapIcon,
   Plus,
@@ -12,7 +13,15 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import {
-  tags,
+  countHomes,
+  filterChips,
+  matchHomes,
+  mergeSame,
+  polyString,
+  readFilter,
+  relaxations,
+  relaxPatch,
+  relaxText,
   localized,
   yen,
   rankHomes,
@@ -23,19 +32,26 @@ import {
   type Station,
   type AtlasBounds,
 } from '@iesora/shared'
-import { Loading, useShell, useData, go } from '../state'
+import { Loading, remember, useShell, useData, go } from '../state'
+import { useDark } from '../theme'
 import { atlasCopy, countLabel } from './copy'
-import { atlasQuery, boxString, comparison, compareUrl, compareKey } from './query'
-import { AtlasCard, FeesPreview } from './AtlasCard'
+import {
+  atlasQuery,
+  boxString,
+  comparison,
+  compareUrl,
+  compareKey,
+  patched,
+  readBudget,
+  type Patch,
+} from './query'
+import { saveDevice, useDeviceStore } from '../device'
+import { AtlasCard, FeesPreview, HiddenBar } from './AtlasCard'
+import { CardStrip } from './CardStrip'
 import { AtlasFilters } from './AtlasFilters'
+import { Deck, DeckButton, NewsBar, SaveSearch } from './Plans'
 
 const AtlasMap = lazy(() => import('./AtlasMap'))
-const sorts = {
-  recommended: 'recommended',
-  rentAsc: 'cheapest',
-  walkAsc: 'closest',
-  newest: 'newest',
-} as const
 const none: Property[] = []
 function useNarrow() {
   const [narrow, set] = useState(() => window.matchMedia?.('(max-width: 760px)').matches ?? false)
@@ -49,7 +65,9 @@ function useNarrow() {
   return narrow
 }
 export default function AtlasPage({ query, schoolId: routeId }: { query: string; schoolId?: string }) {
-  const { lang, t, toast } = useShell()
+  const { lang, t, toast, favoriteIds } = useShell()
+  const device = useDeviceStore()
+  const dark = useDark()
   const c = atlasCopy(lang)
   const narrow = useNarrow()
   const schools = useData('atlas-schools', (api) => api.all<School>('/schools?limit=50'))
@@ -60,30 +78,74 @@ export default function AtlasPage({ query, schoolId: routeId }: { query: string;
     ? schools.data?.find((s) => s.nameJa === '早稲田大学' || s.nameZh === '早稻田大学')
     : undefined
   const preset = first
-    ? 'schoolId=' + encodeURIComponent(first.id) + '&rentMax=80000&initialMax=270000&campusMax=20'
+    ? 'schoolId=' + encodeURIComponent(first.id) + '&rentMax=80000&initialMax=270000&tripMax=30'
     : ''
   useEffect(() => {
-    if (bare && preset) go('/rent?' + preset, true)
+    // A home tapped before this runs has already changed the address. Leave it alone.
+    if (bare && preset && appPath(location.pathname) === '/rent' && !location.search)
+      go('/rent?' + preset, true)
   }, [bare, preset])
-  const { params, budget, schoolId, stationId, url, change } = atlasQuery(preset || query, routeId)
+  const { params, budget, schoolId, stationId, change } = atlasQuery(preset || query, routeId)
   const school = schools.data?.find((s) => s.id === schoolId)
-  const station = stations.data?.find((s) => s.id === stationId)
+  const station = stations.data?.find((s) => s.id === stationId?.split(',')[0])
   const mode = params.get('price') === 'initial' ? 'initial' : 'monthly'
   const view = params.get('view')
   const list = view === 'list',
     expanded = view === 'full'
   const waiting = bare && !schools.data && !schools.error
-  const result = useData(waiting ? 'waiting' : url, (api) =>
-    waiting ? Promise.resolve(none) : api.all<Property>(url),
+  // Every listing is loaded once and filtered here, so counts are live and nothing blinks while choosing.
+  const result = useData('atlas-homes', (api) => api.all<Property>('/properties?mode=all&limit=50'))
+  useEffect(() => remember(result.data ?? none), [result.data])
+  const rows = useMemo(
+    () => (result.data ?? none).filter((p) => !device.hidden[p.id]),
+    [result.data, device.hidden],
   )
-  const homes = rankHomes(result.data || none, budget)
+  const onlySaved = !!params.get('saved')
+  const pool = useMemo(
+    () => (onlySaved ? rows.filter((p) => favoriteIds.has(p.id)) : rows),
+    [rows, onlySaved, favoriteIds],
+  )
+  const search = params.toString()
+  const filter = useMemo(
+    () => readFilter(new URLSearchParams(search), schools.data ?? [], routeId),
+    [search, schools.data, routeId],
+  )
+  const matched = useMemo(() => mergeSame(matchHomes(pool, filter)), [pool, filter])
+  const homes = rankHomes(matched, budget)
+  const target = filter.schools?.[0]
+  const count = (patch: Patch) => {
+    const next = patched(params, patch, routeId)
+    return countHomes(
+      next.get('saved') ? rows.filter((p) => favoriteIds.has(p.id)) : rows,
+      readFilter(next, schools.data ?? []),
+      readBudget(next),
+    )
+  }
+  const [closed, setClosed] = useState(() => new Set(Object.keys(device.hidden)))
+  const lastHidden = result.data?.find(
+    (p) =>
+      p.id ===
+      Object.keys(device.hidden)
+        .filter((id) => !closed.has(id))
+        .at(-1),
+  )
+  const hiddenHere = useMemo(
+    () =>
+      matchHomes(
+        (result.data ?? none).filter((p) => device.hidden[p.id]),
+        filter,
+      ).length,
+    [result.data, device.hidden, filter],
+  )
   const pick = params.get('pick')
   const current = homes.visible.find((p) => p.id === pick) || homes.visible[0]
   const [highlight, setHighlight] = useState<string>()
   const preview = homes.visible.some((p) => p.id === highlight) ? highlight : undefined
   const [fees, show] = useState<Property>()
+  const [deck, dealt] = useState(false)
   const [ids, setIds] = useState(() => comparison(tabStorage.getItem(compareKey)))
   const sheet = useRef<HTMLDivElement>(null)
+  const filterKey = [...params].filter(([k]) => !['pick', 'view', 'price'].includes(k)).join('&')
   const top = useRef<number>(undefined)
   const swipe = useRef(false)
   const move = (e: PointerEvent<HTMLButtonElement>) => {
@@ -112,7 +174,7 @@ export default function AtlasPage({ query, schoolId: routeId }: { query: string;
   }
   useEffect(() => {
     if (sheet.current) sheet.current.scrollTop = 0
-  }, [url, budget.campusMax, budget.initialMax])
+  }, [filterKey])
   useEffect(() => {
     if (!pick || !result.data) return
     const node = Array.from(sheet.current?.querySelectorAll<HTMLElement>('[data-card]') || []).find(
@@ -141,14 +203,28 @@ export default function AtlasPage({ query, schoolId: routeId }: { query: string;
     else if (ids.length < 3) save([...ids, id])
     else toast(c.max3)
   }
-  const title = school ? localized(school, lang) : station ? localized(station, lang) : undefined
+  const title = school
+    ? localized(school, lang)
+    : station
+      ? localized(station, lang)
+      : target
+        ? target.nameJa + c.l('站', '駅', '')
+        : undefined
   const headline = title
     ? c.l(title + '周边', title + '周辺', 'Near ' + title)
     : params.get('q') || params.get('area') || c.all
+  const [shops, showShops] = useState(false)
+  const focus = shops ? current?.id : undefined
+  const near = useData('around/' + focus, (api) => (focus ? api.around(focus) : Promise.resolve(undefined)))
   const frame = makeFrame(
     {
       properties: homes.visible,
-      school,
+      school: target as School | undefined,
+      seen: new Set(device.seen),
+      saved: favoriteIds,
+      poly: filter.poly,
+      dark,
+      places: shops ? (near.data?.places ?? []) : undefined,
       station,
       selected: preview ?? current?.id,
       budget,
@@ -157,7 +233,6 @@ export default function AtlasPage({ query, schoolId: routeId }: { query: string;
     },
     lang,
   )
-  const applied = params.get('tags')?.split(',').filter(Boolean) || []
   const renderCard = (p: Property) => (
     <AtlasCard
       p={p}
@@ -205,30 +280,72 @@ export default function AtlasPage({ query, schoolId: routeId }: { query: string;
         )
       : undefined
   const relax = () => change({ initialMax: homes.nextMax, pick: next?.id })
-  const min = budget.campusMax
   const matchText =
     params.has('initialMax') || params.has('rentMax')
       ? countLabel(fit, lang) + ' ' + c.fits
       : countLabel(n, lang) + c.l('房源', 'の物件', ' available')
-  const badges = (
-    <div className="at-active-tags">
-      {(routeId ? tags : tags.filter((k) => applied.includes(k))).map((k) => (
+  const chips = filterChips(
+    params,
+    { schools: schools.data ?? [], stations: stations.data ?? [] },
+    lang,
+    routeId,
+  )
+  // On a phone the top bar already names these.
+  const onBar = ['schoolId', 'to', 'rentMax', 'initialMax', 'tripMax', 'campusMax', 'moveIn', 'need']
+  const shownChips = narrow && !list ? chips.filter((x) => !onBar.includes(x.key)) : chips
+  const badges = shownChips.length > 0 && (
+    <div
+      className="at-active-tags"
+      role="group"
+      aria-label={c.l('已选条件', '選択中の条件', 'Active filters')}
+    >
+      {shownChips.map((x) => (
         <button
           type="button"
-          key={k}
-          aria-pressed={applied.includes(k)}
-          onClick={() =>
-            change({
-              tags: (applied.includes(k) ? applied.filter((x) => x !== k) : [...applied, k]).join(','),
-            })
-          }
+          key={x.key}
+          title={c.l('去掉这个条件', 'この条件を外す', 'Remove this filter')}
+          aria-label={c.l('去掉：', '外す：', 'Remove: ') + x.label}
+          onClick={() => change(x.clear)}
         >
-          {t(k)}
-          {applied.includes(k) && <X size={12} />}
+          {x.label}
+          <X size={12} />
         </button>
       ))}
     </div>
   )
+  const ideas =
+    result.data && n < 4
+      ? relaxations(pool, patched(params, {}, routeId), schools.data ?? [], (q) => readBudget(q)).slice(
+          0,
+          4,
+        )
+      : []
+  const relaxed = ideas.length > 0 && (
+    <div className="at-relax">
+      <h3>
+        {n
+          ? c.l('放宽一点，能多看几套', '条件を少し広げると', 'Loosen one thing to see more')
+          : c.l('改一条就有房', '1つ変えると見つかります', 'Change one thing and homes appear')}
+      </h3>
+      {ideas.map((r) => {
+        const text = relaxText(r, lang)
+        return (
+          <button type="button" key={text.name} onClick={() => change(relaxPatch(r))}>
+            <span>{text.name}</span>
+            <b>{text.more}</b>
+          </button>
+        )
+      })}
+    </div>
+  )
+  const sorts: Record<string, string> = {
+    recommended: t('recommended'),
+    rentAsc: t('cheapest'),
+    ...(target ? { tripAsc: c.l('通学最快', '通学が速い順', 'Shortest commute') } : {}),
+    walkAsc: t('closest'),
+    yearAsc: c.l('住一年平均最省', '1年平均が安い順', 'Lowest one-year average'),
+    newest: t('newest'),
+  }
   return (
     <div className={'at-layout' + (list ? ' at-list' : '') + (expanded ? ' at-full' : '')}>
       {!expanded && (
@@ -239,12 +356,28 @@ export default function AtlasPage({ query, schoolId: routeId }: { query: string;
           schools={schools.data || []}
           stations={stations.data || []}
           change={change}
+          count={count}
           list={list}
         />
       )}
       {waiting || !result.data || !schools.data || !stations.data ? (
         <div className="at-loader">
-          <Loading {...(schools.error ? schools : stations.error ? stations : result)} />
+          {schools.error || stations.error || result.error ? (
+            <Loading {...(schools.error ? schools : stations.error ? stations : result)} />
+          ) : (
+            <div className="at-skeleton" role="status" aria-label={t('loading')}>
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i}>
+                  <i />
+                  <span>
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
           {(schools.error || stations.error || result.error) && (
             <button className="at-plain" onClick={() => go('/rent?view=map', true)}>
               {t('reset')}
@@ -291,7 +424,7 @@ export default function AtlasPage({ query, schoolId: routeId }: { query: string;
                     >
                       {Object.entries(sorts).map(([v, name]) => (
                         <option value={v} key={v}>
-                          {t(name)}
+                          {name}
                         </option>
                       ))}
                     </select>
@@ -299,16 +432,7 @@ export default function AtlasPage({ query, schoolId: routeId }: { query: string;
                   </label>
                 </div>
                 <div className="at-meta">
-                  <span>
-                    {min !== undefined
-                      ? c.l(
-                          '步行到校约 ' + min + ' 分钟内有 ',
-                          '学校まで徒歩約' + min + '分以内 · ',
-                          'Within ~' + min + ' min · ',
-                        )
-                      : ''}
-                    {countLabel(n, lang)}
-                  </span>
+                  <span>{countLabel(n, lang)}</span>
                   {budget.initialMax !== undefined && (
                     <span>
                       {lang === 'en' ? ', ' : '，'}
@@ -325,27 +449,32 @@ export default function AtlasPage({ query, schoolId: routeId }: { query: string;
                     </span>
                   )}
                 </div>
-                {(routeId || applied.length > 0) && badges}
-                {list && n > 0 && budget.bounds && (
-                  <button type="button" className="at-plain" onClick={() => chooseArea()}>
-                    {c.l('清除地图区域', 'エリア解除', 'Remove area filter')} <X size={14} />
-                  </button>
+                {badges}
+                {result.data && <NewsBar rows={result.data} open={(id) => go('/rent/' + id)} />}
+                {(!narrow || list) && (
+                  <div className="at-tools">
+                    <SaveSearch params={params} schoolId={schoolId} chips={chips} homes={homes.fit} />
+                    {n > 1 && <DeckButton open={() => dealt(true)} />}
+                  </div>
+                )}
+                {lastHidden && (
+                  <HiddenBar
+                    p={lastHidden}
+                    close={() => setClosed(new Set([...closed, ...Object.keys(device.hidden)]))}
+                  />
                 )}
                 {!n ? (
                   <div className="at-no-homes">
                     <SlidersHorizontal />
                     <h3>{t('noMatch')}</h3>
-                    {budget.bounds && (
-                      <button className="at-plain" onClick={() => chooseArea()}>
-                        {c.l('清除地图区域', 'エリア解除', 'Remove area filter')}
-                      </button>
+                    {narrow && !list && (
+                      <SaveSearch params={params} schoolId={schoolId} chips={chips} homes={homes.fit} />
                     )}
-                    {min !== undefined && (
-                      <button className="at-plain" onClick={() => change({ campusMax: '' })}>
-                        {c.l('不限到校时间', '通学時間の制限を解除', 'Any campus walk')}
-                      </button>
-                    )}
-                    <button className="at-cta" onClick={() => go('/rent?view=map')}>
+                    {relaxed}
+                    <button
+                      className={ideas.length ? 'at-plain' : 'at-cta'}
+                      onClick={() => go('/rent?view=map')}
+                    >
                       {t('reset')}
                     </button>
                   </div>
@@ -353,7 +482,12 @@ export default function AtlasPage({ query, schoolId: routeId }: { query: string;
                   <>
                     {narrow && !list && current && (
                       <div className="at-single">
-                        {renderCard(current)}
+                        <CardStrip
+                          homes={homes.visible}
+                          current={current.id}
+                          select={select}
+                          render={renderCard}
+                        />
                         {bonus && (
                           <button type="button" className="at-bonus" onClick={relax}>
                             <Plus size={14} />
@@ -361,6 +495,10 @@ export default function AtlasPage({ query, schoolId: routeId }: { query: string;
                             <ChevronRight size={16} />
                           </button>
                         )}
+                        <div className="at-tools">
+                          <SaveSearch params={params} schoolId={schoolId} chips={chips} homes={homes.fit} />
+                          {n > 1 && <DeckButton open={() => dealt(true)} />}
+                        </div>
                       </div>
                     )}
                     {(!narrow || list) && (
@@ -396,6 +534,24 @@ export default function AtlasPage({ query, schoolId: routeId }: { query: string;
                       </div>
                     )}
                   </>
+                )}
+                {n > 0 && (!narrow || list) && relaxed}
+                {hiddenHere > 0 && (!narrow || list) && (
+                  <button
+                    type="button"
+                    className="at-hidden-count"
+                    onClick={() => {
+                      saveDevice({ hidden: {} })
+                      setClosed(new Set())
+                    }}
+                  >
+                    <EyeOff size={14} />
+                    {c.l(
+                      '已隐藏 ' + hiddenHere + ' 套 · 全部恢复',
+                      '非表示 ' + hiddenHere + '件・すべて戻す',
+                      hiddenHere + ' hidden · Restore all',
+                    )}
+                  </button>
                 )}
                 <div className="at-aux">
                   {n > 0 && (
@@ -437,6 +593,8 @@ export default function AtlasPage({ query, schoolId: routeId }: { query: string;
                       {
                         onSelect: select,
                         onArea: chooseArea,
+                        onPlaces: showShops,
+                        onDraw: (poly) => change({ poly: poly ? polyString(poly) : '', box: '' }),
                         onMode: (nextMode) => change({ price: nextMode }, true),
                         onExpand: () => change({ view: expanded ? 'map' : 'full' }, true),
                       },
@@ -455,6 +613,7 @@ export default function AtlasPage({ query, schoolId: routeId }: { query: string;
           )}
         </div>
       )}
+      {deck && <Deck homes={homes.visible} close={() => dealt(false)} />}
       {fees && <FeesPreview p={fees} close={() => show(undefined)} />}
     </div>
   )

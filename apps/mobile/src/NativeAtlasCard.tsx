@@ -1,22 +1,105 @@
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
-import { budgetGap, featureText, knownInitial, localized, yen, type Property } from '@iesora/shared'
+import { useState } from 'react'
+import { StyleSheet, useWindowDimensions } from 'react-native'
+import { Pressable, Text, View } from './native'
+import {
+  budgetGap,
+  confirmedText,
+  eligibility,
+  eligibleText,
+  knownInitial,
+  localized,
+  pick,
+  replyText,
+  tripText,
+  yen,
+  type Offer,
+  type Property,
+} from '@iesora/shared'
 import { Ionicons, Sheet, ui, useApp, useLoad, Wait } from './base'
-import { SaveHome, Tags } from './Browse'
+import { SaveHome } from './Browse'
 import { Costs } from './Detail'
-import { NativeAtlasPhoto } from './NativeAtlasPhoto'
+import { hideHome, useDevice } from './device'
+import { NativeGallery } from './NativeAtlasPhoto'
 import { atlasLabels, danger, green, muted, navy } from './NativeAtlasTexts'
 
+/** Can I rent it, when was it last confirmed, what does it save, how fast is the agent. */
+export function StatusPills({ p }: { p: Property & { offers?: Offer[] } }) {
+  const { lang, open } = useApp()
+  const { profile } = useDevice()
+  const [offers, show] = useState(false)
+  const l = pick(lang)
+  const seen = confirmedText(p, lang)
+  const can = profile && eligibility(profile, p)
+  const pill = (text: string, tone?: 'good' | 'ask' | 'old') => (
+    <Text
+      key={text}
+      numberOfLines={1}
+      style={[s.pill, tone === 'good' && s.good, tone === 'ask' && s.ask, tone === 'old' && s.old]}
+    >
+      {text}
+    </Text>
+  )
+  const reply = replyText(p.agent, lang)
+  return (
+    <View style={s.pills}>
+      {can && pill(eligibleText(can, lang), can.ok ? 'good' : 'ask')}
+      {pill(seen.text, seen.old ? 'old' : undefined)}
+      {(p.savings ?? 0) > 1 &&
+        pill(l('省钱 ' + p.savings + ' 星', '節約度' + p.savings, 'Savings ' + p.savings + '/3'), 'good')}
+      {!!reply && pill(reply)}
+      {p.offers && (
+        <Pressable accessibilityRole="button" onPress={() => show(true)}>
+          {pill(
+            l(
+              p.offers.length + ' 家中介都有',
+              p.offers.length + '社が掲載',
+              p.offers.length + ' agencies',
+            ) + ' ›',
+          )}
+        </Pressable>
+      )}
+      {offers && (
+        <Sheet
+          title={l('同一套房，不同中介', '同じ部屋を扱う会社', 'Same home, different agencies')}
+          close={() => show(false)}
+        >
+          {p.offers?.map((o) => (
+            <Pressable
+              key={o.id}
+              accessibilityRole="button"
+              style={ui.box}
+              onPress={() => {
+                show(false)
+                open({ ...p, id: o.id })
+              }}
+            >
+              <View style={ui.between}>
+                <Text style={ui.h3}>{o.company}</Text>
+                <Text style={ui.label}>
+                  {o.initial === undefined
+                    ? yen(o.monthly)
+                    : l('入住 ', '初期 ', 'Move-in ') + yen(o.initial)}
+                </Text>
+              </View>
+              {!!replyText(o, lang) && <Text style={ui.muted}>{replyText(o, lang)}</Text>}
+            </Pressable>
+          ))}
+        </Sheet>
+      )}
+    </View>
+  )
+}
 type Props = {
   p: Property
   ceiling?: number
-  stationId?: string
+  wanted: string[]
   picked: boolean
   showCosts: () => void
   toggle: () => void
   pin?: () => void
 }
 
-export function NativeAtlasCard({ p, stationId, ceiling, picked, toggle, showCosts, pin }: Props) {
+export function NativeAtlasCard({ p, wanted, ceiling, picked, toggle, showCosts, pin }: Props) {
   const { t, lang, open } = useApp()
   const { width, height } = useWindowDimensions()
   const narrow = width < 370 || (!pin && width > height && width < 885)
@@ -25,29 +108,17 @@ export function NativeAtlasCard({ p, stationId, ceiling, picked, toggle, showCos
   const gap = budgetGap(p, ceiling)
   const over = gap !== undefined && gap < 0
   const statusColor = initial === undefined ? muted : over ? danger : green
-  const stop = p.stations.find((s) => s.stationId === stationId) ?? p.stations[0]
+  const stop = p.stations.find((s) => wanted.includes(s.stationId)) ?? p.stations[0]
   const station = stop?.station
   const name = station ? localized(station, lang) : p.nearestStation
   const stationName = lang === 'zh' && !name.endsWith('站') ? name + '站' : name
-  const details = [
-    p.layout,
-    p.sizeSqm + ' m²',
-    p.floor + (lang === 'zh' ? ' 楼' : t('floorUnit')),
-    p.orientation && featureText(p.orientation, lang),
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  const details = p.layout + ' · ' + p.sizeSqm + ' m²'
   return (
     <View style={s.card}>
       <View style={[s.content, narrow && { gap: 10 }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={p.title}
-          onPress={() => open(p)}
-          style={[s.image, narrow && { width: '32%' }]}
-        >
-          <NativeAtlasPhoto p={p} />
-        </Pressable>
+        <View style={[s.image, narrow && { width: '32%' }]}>
+          <NativeGallery p={p} press={() => open(p)} />
+        </View>
         <View style={[ui.flex, s.info]}>
           <View style={ui.between}>
             <Pressable
@@ -59,6 +130,14 @@ export function NativeAtlasCard({ p, stationId, ceiling, picked, toggle, showCos
               <Text numberOfLines={1} style={s.title}>
                 {p.title}
               </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={pick(lang)('不要这套', '表示しない', 'Hide this home') + ' · ' + p.title}
+              hitSlop={7}
+              onPress={() => hideHome(p.id)}
+            >
+              <Ionicons name="eye-off-outline" size={18} color={muted} />
             </Pressable>
             <SaveHome p={p} inline />
           </View>
@@ -79,15 +158,22 @@ export function NativeAtlasCard({ p, stationId, ceiling, picked, toggle, showCos
                 </Text>
                 <Text style={s.walk}>{a.stationWalk(stop?.walkMin ?? p.walkMin)}</Text>
               </View>
-              {p.commute && (
-                <View style={s.inline}>
-                  <Ionicons name="walk-outline" size={13} color={green} />
-                  <Text style={[s.walk, { color: green, fontWeight: '700' }]}>
-                    {a.campusWalk(p.commute.walkMin)}
-                  </Text>
-                </View>
-              )}
             </View>
+            {[p.trip, p.trip2].map(
+              (trip, i) =>
+                trip && (
+                  <View style={s.inline} key={i}>
+                    <Ionicons
+                      name={trip.rail ? 'subway-outline' : 'walk-outline'}
+                      size={13}
+                      color={green}
+                    />
+                    <Text numberOfLines={1} style={[s.trip, ui.flex]}>
+                      {(i ? pick(lang)('第二所 ', '2校目 ', '2nd: ') : '') + tripText(trip, lang)}
+                    </Text>
+                  </View>
+                ),
+            )}
             <Text numberOfLines={1} adjustsFontSizeToFit style={s.meta}>
               <Text style={[s.price, narrow && { fontSize: 19 }]}>{yen(p.monthly)}</Text>
               {' / ' + t('month') + '  '}
@@ -107,6 +193,7 @@ export function NativeAtlasCard({ p, stationId, ceiling, picked, toggle, showCos
           </Pressable>
         </View>
       </View>
+      <StatusPills p={p} />
       <View style={ui.between}>
         <View style={[s.inline, ui.flex, { gap: 5 }]}>
           <Ionicons
@@ -145,7 +232,6 @@ export function NativeAtlasCard({ p, stationId, ceiling, picked, toggle, showCos
       </View>
       {pin && (
         <>
-          {p.tags.length > 0 && <Tags p={p} />}
           <View style={ui.between}>
             <Pressable
               accessibilityRole="button"
@@ -186,7 +272,7 @@ export function AtlasCosts({ p, close }: { p: Property; close: () => void }) {
 }
 
 const s = StyleSheet.create({
-  card: { gap: 14 },
+  card: { gap: 11 },
   content: { flexDirection: 'row', gap: 14, minHeight: 139 },
   image: {
     width: '38%',
@@ -217,4 +303,19 @@ const s = StyleSheet.create({
     borderRadius: 9,
   },
   link: { fontWeight: '600', color: green, fontSize: 13, lineHeight: 34 },
+  trip: { color: green, fontWeight: '700', fontSize: 12, lineHeight: 17 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  pill: {
+    fontSize: 11,
+    lineHeight: 16,
+    color: muted,
+    backgroundColor: '#f1f5f4',
+    borderRadius: 7,
+    overflow: 'hidden',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  good: { color: green, backgroundColor: '#e4f3ee' },
+  ask: { color: '#8a5a12', backgroundColor: '#fbf1de' },
+  old: { color: danger, backgroundColor: '#fbece8' },
 })

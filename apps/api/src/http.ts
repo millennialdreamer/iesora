@@ -135,7 +135,15 @@ export function baseApp() {
     }
     next()
   })
-  app.use(express.json({ limit: '512kb' }))
+  app.use(
+    express.json({
+      limit: '512kb',
+      // Webhook signatures cover the original bytes, not the parsed object.
+      verify: (req, _res, buf) => {
+        if (req.url?.startsWith('/api/v1/webhooks/')) (req as Request & { raw?: Buffer }).raw = buf
+      },
+    }),
+  )
   app.set('json replacer', function (this: Record<string, unknown>, key: string, value: unknown) {
     return this[key] instanceof Prisma.Decimal ? Number(value) : value
   })

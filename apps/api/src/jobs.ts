@@ -4,6 +4,8 @@ import { db } from './db.js'
 import { transaction, day, lock, notify } from './core.js'
 import { sendDue } from './inquiries.js'
 import { changeProperty } from './properties.js'
+import { alertFavorites, alertSearches, alertViewings } from './plans.js'
+import { refreshReplies } from './trust.js'
 import { previousMonth } from './ledger.js'
 
 export async function retireExpired(now = new Date()) {
@@ -35,5 +37,7 @@ export async function tick(now = new Date()) {
   const hidden = await retireExpired(now)
   const statements = await previousMonth(now)
   const reviews = await publishReviews(now)
-  return { sent, hidden, statements, reviews }
+  await refreshReplies(now)
+  const alerts = (await alertFavorites()) + (await alertSearches(now)) + (await alertViewings(now))
+  return { sent, hidden, statements, reviews, alerts }
 }

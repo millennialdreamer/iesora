@@ -12,6 +12,9 @@ export function atlasLabels(lang: Lang) {
     monthly: tr('月支出', '月額', 'Monthly'),
     initial: tr('入住', '初期費用', 'Move-in'),
     campus: tr('到校', '学校まで', 'Campus'),
+    trip: tr('通学', '通学', 'Commute'),
+    moveIn: tr('入住日', '入居日', 'Move-in day'),
+    who: tr('我能租的', '申込める物件', 'I can rent'),
     min: tr('分', '分', 'min'),
     monthlyMax: tr(
       '月支出上限（日元，含管理费）',

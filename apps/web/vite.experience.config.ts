@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
+import { css } from './darkTheme'
 const relative = (s: string) => fileURLToPath(new URL(s, import.meta.url))
 export default defineConfig({
   mode: 'experience',
@@ -9,6 +10,7 @@ export default defineConfig({
   envDir: false,
   publicDir: relative('public/'),
   plugins: [react()],
+  css,
   define: {
     'import.meta.env.IESORA_CARTOGRAPHY': JSON.stringify(
       readdirSync(relative('experience/maps'))

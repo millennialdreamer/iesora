@@ -47,5 +47,9 @@ export default function MapEmbed() {
       document.removeEventListener('message', receive)
     }
   }, [])
+  const dark = !!frame?.dark
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+  }, [dark])
   return <div className="am-embed">{frame && <AtlasMap frame={frame} emit={emit} />}</div>
 }

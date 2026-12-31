@@ -1,3 +1,4 @@
+import { SavedHomes } from '../Shared'
 import { SiteLink, sitePath } from '../sitePaths'
 import { useState } from 'react'
 import {
@@ -13,7 +14,6 @@ import {
 } from 'lucide-react'
 import { jstDate, operationKey, tokyoTime, type Property } from '@iesora/shared'
 import { Dialog, useShell, Empty, go } from '../state'
-import { Homes } from '../Home'
 import { PropertyView, Costs } from '../Detail'
 import { atlasCopy } from '../atlas/copy'
 import { homes, priceSheets, translation } from './catalog'
@@ -323,7 +323,7 @@ export function DevicePage({
           </SiteLink>
         </Empty>
       ) : saved ? (
-        <Homes items={liked} />
+        <SavedHomes homes={liked} />
       ) : (
         <div className="sample-entries">
           {entries.map((r) => {

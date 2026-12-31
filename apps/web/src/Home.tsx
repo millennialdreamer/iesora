@@ -1,11 +1,12 @@
-import { SiteLink } from './sitePaths'
-import { useState, type FormEvent } from 'react'
+import { siteAsset, SiteLink } from './sitePaths'
+import { lazy, Suspense, useState, type ComponentProps, type FormEvent } from 'react'
 import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
   ChevronRight,
   Clock3,
+  Compass,
   Heart,
   Home as House,
   MapPin,
@@ -13,35 +14,32 @@ import {
   Search,
   TrainFront,
   Wallet,
-  Footprints,
   GraduationCap,
   Newspaper,
 } from 'lucide-react'
 import {
   guideSlugs,
   guides,
+  countHomes,
   localized,
+  nextSearch,
+  schoolOf,
+  stopOf,
+  readBudget,
+  readFilter,
+  pick,
   type School,
   queryString,
-  roomArt,
-  atlasArt,
-  skyline,
   yen,
   type Property,
 } from '@iesora/shared'
 import { Loading, Section, useData, useShell, go } from './state'
 import { atlasCopy } from './atlas/copy'
+import { AreaGuide } from './Areas'
+import { NewsBar } from './atlas/Plans'
+import { useCover } from './atlas/Gallery'
 
-const skyUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(skyline())
-const cache = new Map<number, string>()
-export function roomUrl(art: number) {
-  let result = cache.get(art)
-  if (!result) {
-    result = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(roomArt(art))
-    cache.set(art, result)
-  }
-  return result
-}
+const HomeMap = lazy(() => import('./HomeMap'))
 export function FavoriteButton({ p }: { p: Property }) {
   const { user, t, favoriteIds, toggleFavorite } = useShell()
   if (user && user.role !== 'student') return null
@@ -84,53 +82,41 @@ export function Tags({ p, limit }: { p: Property; limit?: number }) {
   )
 }
 export function HomeCard({ p }: { p: Property }) {
-  const { t, api, lang } = useShell()
-  const art = p.photos.length === 0 ? atlasArt(p) : undefined
+  const { t, lang } = useShell()
+  const cover = useCover(p)
   return (
     <article className="homecard">
       <SiteLink href={'/rent/' + p.id}>
         <div className="room">
           <img
             loading="lazy"
-            src={
-              art
-                ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(art.svg)
-                : api.asset(p.photos[0]!.thumbnailUrl || p.photos[0]!.url)
-            }
+            src={cover.src}
+            onError={cover.onError}
             alt={p.title}
-            style={art?.kind === 'plan' ? { objectFit: 'contain' } : undefined}
+            style={cover.plan ? { objectFit: 'contain' } : undefined}
           />
-          {art && <small className="at-home-kind">{atlasCopy(lang)[art.kind]}</small>}
-          <span className="room-layout">
-            {p.layout} · {p.sizeSqm} m²
-          </span>
+          {cover.sample && <small className="at-home-kind">{cover.label}</small>}
         </div>
         <div className="cardbody">
-          <div className="cardtitle">
-            <h3>{p.title}</h3>
-            <span className="place">
-              <TrainFront size={15} />
-              {p.nearestStation}
-            </span>
-          </div>
-          <p className="small muted flex">
-            <Footprints size={14} />
-            {t('walk')} {p.walkMin} {t('minUnit')}
-            <span className="dot" /> {p.school}
-          </p>
           <div className="cardprice">
             <strong>{yen(p.monthly)}</strong>
             <span>/ {t('month')}</span>
             <span className="management">
-              {t('includeFee')} {yen(p.mgmtFee)}
+              {p.layout} · {p.sizeSqm} m²
             </span>
           </div>
+          <h3>{p.title}</h3>
+          <p className="small muted flex">
+            <TrainFront size={14} />
+            {stopOf(p, lang)} · {t('walk')} {p.walkMin} {t('minUnit')}
+            <span className="dot" /> {schoolOf(p, lang)}
+          </p>
           <p className="initial">
             {p.commute
               ? t('commute') + ' · ' + t('approx') + ' ' + p.commute.walkMin + ' ' + t('minUnit')
               : p.initialTotal != null
                 ? t(p.unconfirmedCount ? 'partial' : 'initial') + ' ' + yen(p.initialTotal)
-                : t('monthly') + ' ' + yen(p.monthly)}
+                : t('includeFee') + ' ' + yen(p.mgmtFee)}
           </p>
           <Tags p={p} limit={3} />
         </div>
@@ -178,33 +164,42 @@ export function SearchForm({
   )
 }
 
+function HomeGuide(props: Omit<ComponentProps<typeof AreaGuide>, 'schools'>) {
+  const all = useData('all-schools', (api) => api.all<School>('/schools?limit=50'))
+  const homes = useData('all-homes', (api) => api.all<Property>('/properties?mode=all&limit=50'))
+  if (!all.data) return null
+  return (
+    <AreaGuide
+      {...props}
+      schools={all.data}
+      count={
+        homes.data &&
+        ((patch) => {
+          const params = nextSearch(new URLSearchParams(), patch)
+          return countHomes(homes.data!, readFilter(params, all.data!), readBudget(params))
+        })
+      }
+    />
+  )
+}
 export function Home() {
   const { t, lang } = useShell()
   const resource = useData('home', (api) => api.properties({ sort: 'newest' }))
   const schools = useData('popular', (api) => api.get<{ items: School[] }>('/schools?limit=4'))
 
+  const homes = useData('all-homes', (api) => api.all<Property>('/properties?mode=all&limit=50'))
+  const [guiding, guide] = useState(false)
   const search = (q: string) => go('/rent?' + queryString({ q }))
   const feed = guides[lang]
   const icons = [Wallet, GraduationCap, MapPin]
+  const l = pick(lang)
   return (
     <>
-      <section className="hero">
-        <img className="sky" src={skyUrl} alt="" />
-        <div className="hero-content">
+      <section className="front">
+        <div className="front-text">
           <h1>{t('hero')}</h1>
-          <div className="at-home-search">
-            <SearchForm onSearch={search} />
-            <SiteLink
-              href="/rent"
-              className="at-map-link"
-              aria-label={atlasCopy(lang).find}
-              title={atlasCopy(lang).find}
-            >
-              <MapIcon size={19} />
-              <span>{atlasCopy(lang).find}</span>
-            </SiteLink>
-          </div>
-          <div className="popular">
+          <SearchForm onSearch={search} />
+          <div className="front-popular">
             <span>{t('popular')}</span>
             {schools.data?.items.map((s) => (
               <button key={s.id} onClick={() => go('/schools/' + s.id)}>
@@ -212,8 +207,40 @@ export function Home() {
               </button>
             ))}
           </div>
+          <div className="front-ways">
+            <SiteLink href="/rent" aria-label={atlasCopy(lang).find}>
+              <MapIcon size={19} />
+              {atlasCopy(lang).find}
+            </SiteLink>
+            <button type="button" onClick={() => guide(true)}>
+              <Compass size={19} />
+              {l(
+                '不知道住哪？帮我选一带',
+                'エリアが決まらない方へ',
+                'Not sure where to live? Let us suggest',
+              )}
+            </button>
+          </div>
         </div>
+        {homes.data ? (
+          <Suspense fallback={<div className="front-map" />}>
+            <HomeMap rows={homes.data} />
+          </Suspense>
+        ) : (
+          <div className="front-map" />
+        )}
       </section>
+      {guiding && (
+        <HomeGuide
+          apply={(patch) =>
+            go(
+              '/rent?' + queryString(Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== ''))),
+            )
+          }
+          close={() => guide(false)}
+        />
+      )}
+      {resource.data && <NewsBar rows={resource.data} open={(id) => go('/rent/' + id)} />}
       <Section
         title={t('fresh')}
         action={
@@ -225,6 +252,22 @@ export function Home() {
       >
         {resource.data ? <Homes items={resource.data.slice(0, 4)} /> : <Loading {...resource} />}
       </Section>
+      <section className="front-town">
+        <img src={siteAsset('/photos/town-01.webp')} alt="" loading="lazy" />
+        <div>
+          <h2>{l('先选街区，再选房间', '部屋の前に、街を選ぶ', 'Choose the area first')}</h2>
+          <p>
+            {l(
+              '告诉我们学校、预算和通学时间，给你三个合适的地方。',
+              '学校・予算・通学時間から、合う街を3つ提案します。',
+              'Tell us your school, budget and commute. We suggest three places that fit.',
+            )}
+          </p>
+          <button type="button" className="btn" onClick={() => guide(true)}>
+            {l('帮我选一带', '街を提案してもらう', 'Suggest areas')}
+          </button>
+        </div>
+      </section>
       <div className="feedgrid">
         <Section title={t('news')}>
           <div className="stories">
@@ -246,13 +289,11 @@ export function Home() {
           <div className="activity">
             {resource.data?.slice(4, 7).map((p) => (
               <SiteLink href={'/rent/' + p.id} key={p.id}>
-                <span className="newicon">
-                  <House size={17} />
-                </span>
+                <Thumb p={p} />
                 <span>
                   <b>{p.title}</b>
                   <span className="muted small flex">
-                    {p.school} · {p.layout} · {yen(p.monthly)}
+                    {schoolOf(p, lang)} · {p.layout} · {yen(p.monthly)}
                   </span>
                 </span>
                 <ArrowUpRight size={18} />
@@ -263,6 +304,10 @@ export function Home() {
       </div>
     </>
   )
+}
+function Thumb({ p }: { p: Property }) {
+  const cover = useCover(p)
+  return <img className="newicon" src={cover.src} onError={cover.onError} alt="" loading="lazy" />
 }
 export function Community() {
   const { t } = useShell()

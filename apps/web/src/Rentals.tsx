@@ -1,6 +1,15 @@
 import { SiteLink } from './sitePaths'
 import { ChevronRight, BadgeCheck, BookOpen, GraduationCap, ArrowRight } from 'lucide-react'
-import { guideSlugs, guides, localized, type School, type Agent, type Review } from '@iesora/shared'
+import {
+  creditNote,
+  noReviews,
+  guideSlugs,
+  guides,
+  localized,
+  type School,
+  type Agent,
+  type Review,
+} from '@iesora/shared'
 import { useData, useShell, Empty, Loading, go, Section } from './state'
 import { Homes, SearchForm } from './Home'
 export function Schools({ query }: { query: string }) {
@@ -63,7 +72,7 @@ export function Agents() {
   )
 }
 export function AgentProfile({ id }: { id: string }) {
-  const { t } = useShell()
+  const { t, lang } = useShell()
   const info = useData('agent/' + id, async (api) =>
     Promise.all([
       api.get<Agent>('/agents/' + id),
@@ -91,6 +100,8 @@ export function AgentProfile({ id }: { id: string }) {
           {t('credit')} {a.creditScore}　{t('rating')} {a.rating || '—'} ({a.reviewCount})　{t('deals')}{' '}
           {a.dealCount}
         </p>
+        <p className="small muted">{creditNote[lang]}</p>
+        {!reviews.length && <p className="note">{noReviews[lang]}</p>}
         {reviews.map((r) => (
           <p className="note" key={r.id}>
             {'★'.repeat(r.stars)} · {r.body}

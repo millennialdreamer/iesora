@@ -37,7 +37,7 @@ test('v1 schema, defaults, shared enums, fixtures and uuid primary keys', async 
   assert.equal(config.billing.enabled, false)
   assert.equal(config.followupDays, 7)
   assert.ok(!Object.values(config.features).some(Boolean))
-  const home = await db.property.findFirstOrThrow({ where: { art: 0 } })
+  const home = await db.property.findFirstOrThrow({ where: { art: 1 } })
   uuid.parse(home.id)
   assert.equal(sumCosts(await db.costItem.findMany({ where: { ownerId: home.id } })).total, 270300)
 })

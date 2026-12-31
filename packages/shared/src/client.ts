@@ -1,3 +1,7 @@
+import type { Rate } from './money.js'
+import type { RoommateInput, Roommates } from './trust.js'
+import type { Around } from './around.js'
+import type { Frequency, RateInput, SearchAlert, SharedBrief, SharedList } from './plans.js'
 import type {
   Breakdown,
   Channel,
@@ -217,6 +221,27 @@ export function createApi(
     properties: (filter: Filter = {}) => all<Property>('/properties?' + queryString(filter)),
     detail: (id: string) => get<PropertyDetail>('/properties/' + id),
     property: async (id: string) => (await get<PropertyDetail>('/properties/' + id)).property,
+    rate: () => get<Rate>('/rates/cny'),
+    roommates: () => get<Roommates>('/roommates'),
+    saveRoommate: (input: RoommateInput) => send<Roommates>('/roommates/me', 'PUT', input),
+    hello: (id: string, text: string) => post<Roommates>('/roommates/' + id + '/hello', { text }),
+    answerHello: (id: string, accept: boolean) =>
+      post<Roommates>('/roommates/' + id + '/answer', { accept }),
+    searches: async () => (await get<{ items: SearchAlert[] }>('/me/searches')).items,
+    saveSearch: (input: { name: string; query: string; frequency?: Frequency }) =>
+      post<SearchAlert>('/me/searches', input),
+    editSearch: (id: string, input: { name?: string; frequency?: Frequency }) =>
+      patch<SearchAlert>('/me/searches/' + id, input),
+    removeSearch: (id: string) => send('/me/searches/' + id, 'DELETE'),
+    lists: async () => (await get<{ items: SharedBrief[] }>('/me/lists')).items,
+    shareList: (title: string, propertyIds: string[]) =>
+      post<{ id: string }>('/me/lists', { title, propertyIds }),
+    editList: (id: string, title: string, propertyIds: string[]) =>
+      send<{ id: string }>('/me/lists/' + id, 'PUT', { title, propertyIds }),
+    removeList: (id: string) => send('/me/lists/' + id, 'DELETE'),
+    sharedList: (id: string) => get<SharedList>('/shared/' + id),
+    rateHome: (id: string, input: RateInput) => post<SharedList>('/shared/' + id + '/notes', input),
+    around: (id: string) => get<Around>('/properties/' + id + '/around'),
     costs: (id: string) => get<Breakdown>('/properties/' + id + '/costs'),
     favorite: (id: string, save: boolean) =>
       send<{ isFavorite: boolean }>('/properties/' + id + '/favorite', save ? 'PUT' : 'DELETE'),

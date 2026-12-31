@@ -23,7 +23,7 @@ python3 -m http.server 5178 --bind 127.0.0.1 --directory .local/pages-preview
 
 打开 [项目子路径](http://127.0.0.1:5178/iesora-campus/)。根路径版可以另开终端执行 `npm run experience:preview` 并访问 [5177](http://127.0.0.1:5177/)。预览只供开发检查。两个构建可分别发布，不需要给静态服务器设置数据库 URL。
 
-- [静态构建器](../scripts/experience-static.ts) 为房源详情、费用、学校、对比等生成 65 个可直接刷新和分享的 HTML 入口，并核对本地底图、授权声明、文件白名单与安全策略。公开构建不读取 `.env`，没有登录入口、账户 API 和后台。浏览器用本地存储保存收藏与模拟记录。
+- [静态构建器](../scripts/experience-static.ts) 为房源详情、费用、学校、对比等生成 101 个可直接刷新和分享的 HTML 入口，并核对本地底图、授权声明、文件白名单与安全策略。公开构建不读取 `.env`，没有登录入口、账户 API 和后台。浏览器用本地存储保存收藏与模拟记录。
 - 公开版地图在示例区域使用随站分发的 12 张重绘底图。高倍缩放、超出覆盖范围或本地图块不可用时尝试加载 OSM 在线细节，受访问网络影响。使用者打开站点会向托管方请求静态文件，在线地图也可能请求相应图块。模拟咨询和预约不提交服务器。
 - 克隆项目到自己的 GitHub Pages 时，若仓库名变化，修改 `package.json` 中 `experience:pages` 的 `--base` 和 `--outDir`、静态构建器的输出路径与断言，同步更换文档入口及二维码。根域名站点直接用根路径构建。
 - [GitHub Pages 使用范围](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) 适用于该静态演示。真实业务与交易使用独立的安全服务环境。

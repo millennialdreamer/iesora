@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Lang } from '@iesora/shared'
+import { polyString, railStop, readPoly, type Lang } from '@iesora/shared'
 import { homes, schools, stations, agents } from './catalog'
 import { comparison, compareUrl, readBox, boxString } from '../atlas/query'
 import { tabStorage } from '../tabStorage'
@@ -83,24 +83,48 @@ export function sharePath(path: string, query: string) {
   if (section !== 'rent' && section !== 'schools' && page !== '/') return '/'
   const base = section === 'schools' && schools.some((s) => s.id === id) ? '/schools/' + id : '/rent'
   const out = new URLSearchParams()
-  for (const k of ['rentMin', 'rentMax', 'sizeMin', 'sizeMax', 'walkMax', 'initialMax', 'campusMax']) {
+  // "need" comes from the visitor's own visa answers, so it never goes into a link.
+  for (const k of [
+    'rentMin',
+    'rentMax',
+    'sizeMin',
+    'sizeMax',
+    'walkMax',
+    'initialMax',
+    'campusMax',
+    'tripMax',
+    'transferMax',
+    'freshDays',
+    'saveMin',
+  ]) {
     const v = p.get(k)
     if (v && /^\d{1,8}(\.\d{1,2})?$/.test(v)) out.set(k, v)
   }
   for (const [k, places] of [
     ['schoolId', schools],
-    ['stationId', stations],
+    ['school2', schools],
     ['agentId', agents],
     ['pick', homes],
   ] as const) {
     const v = p.get(k)
     if (v && places.some((item) => item.id === v)) out.set(k, v)
   }
+  const stop = railStop(p.get('to'))
+  if (stop) out.set('to', stop.nameJa)
+  const stationIds = p
+    .get('stationId')
+    ?.split(',')
+    .filter((v) => stations.some((s) => s.id === v))
+  if (stationIds?.length) out.set('stationId', stationIds.join(','))
+  const poly = readPoly(p.get('poly'))
+  if (poly) out.set('poly', polyString(poly))
+  if (/^\d{4}-\d\d-\d\d$/.test(p.get('moveIn') ?? '')) out.set('moveIn', p.get('moveIn')!)
   for (const [k, choices] of Object.entries({
     layouts: homes.map((h) => h.layout),
+    prefer: homes.flatMap((h) => h.tags),
     tags: homes.flatMap((h) => h.tags),
     price: ['initial', 'monthly'],
-    sort: ['newest', 'rentAsc', 'walkAsc', 'recommended'],
+    sort: ['newest', 'rentAsc', 'walkAsc', 'tripAsc', 'yearAsc', 'recommended'],
     view: ['map', 'list', 'full'],
     mode: ['all'],
   })) {

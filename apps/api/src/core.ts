@@ -51,6 +51,7 @@ export const cardAgent = {
   rating: true,
   reviewCount: true,
   creditScore: true,
+  replyMinutes: true,
   dealCount: true,
 } as const
 export const brief = {
@@ -153,12 +154,12 @@ export async function notify(tx: Tx, userId: string, type: string, params: unkno
   // Preferences control external delivery only. The in-app inbox is durable.
   const recipient = await tx.user.findUnique({
     where: { id: userId },
-    select: { notify: true, status: true },
+    select: { notify: true, status: true, alertChannel: true },
   })
   if (recipient?.notify && recipient.status === 'active')
     afterCommit(tx, async () => {
       const { adapters } = await import('./services.js')
-      await adapters.push(userId, type)
+      await adapters.push(userId, type, recipient.alertChannel, params)
     })
   return n
 }

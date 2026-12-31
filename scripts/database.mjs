@@ -15,8 +15,10 @@ const port = process.env.IESORA_PG_PORT || '55439'
 if (!/^\d{4,5}$/.test(port) || Number(port) < 1024 || Number(port) > 65535)
   throw Error('Invalid local port')
 const cmd = process.argv[2]
+// macOS PostgreSQL aborts with "postmaster became multithreaded" when no usable locale is set
+const pgLocale = { ...process.env, LC_ALL: process.env.LC_ALL || 'C' }
 const run = (program, args, options = {}) => {
-  const result = spawnSync(program, args, { stdio: 'inherit', ...options })
+  const result = spawnSync(program, args, { stdio: 'inherit', env: pgLocale, ...options })
   if (result.error)
     throw new Error(
       'Cannot run ' + program + '. Add the PostgreSQL bin directory to PATH. ' + result.error.message,

@@ -13,6 +13,8 @@ import './statements.js'
 import './locale.js'
 import './leases.js'
 import './extras.js'
+import './plans.js'
+import './trust.js'
 import './share.js'
 export function createApp() {
   const app = baseApp()

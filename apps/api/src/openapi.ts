@@ -20,6 +20,19 @@ const ref = (name: string) => ({ $ref: '#/components/schemas/' + name })
 const json = (schema: Schema) => ({ 'application/json': { schema } })
 const schemaOf = (schema: Definition['schema']) =>
   zodToJsonSchema(schema, { target: 'openApi3', $refStrategy: 'none' }) as Schema
+const tripShape = object(
+  {
+    minutes: integer,
+    rail: object({
+      minutes: integer,
+      transfers: integer,
+      walkMin: integer,
+      legs: array(object({ line: str, from: str, to: str })),
+      estimated: bool,
+    }),
+  },
+  ['minutes'],
+)
 const nullable = (schema: Schema) => ({ ...schema, nullable: true })
 const properties = (name: string, only?: string[]) => {
   const model = Prisma.dmmf.datamodel.models.find((m) => m.name === name)
@@ -83,6 +96,7 @@ function responses(): Record<string, Schema> {
     'licenseNo',
     'rating',
     'creditScore',
+    'replyMinutes',
     'reviewCount',
     'dealCount',
   ])
@@ -115,6 +129,14 @@ function responses(): Record<string, Schema> {
   delete listing.i18nJson
   const pageKeys = { draft: dict({}), missingFields: array(str) }
   const costList = array(ref('CostItem'))
+  const searchAlert = object({
+    id: uuid,
+    name: str,
+    query: str,
+    frequency: str,
+    total: integer,
+    fresh: integer,
+  })
   return {
     ...pg,
     Success: object({ ok: bool }),
@@ -147,7 +169,7 @@ function responses(): Record<string, Schema> {
       'stationId',
       'walkMin',
     ]),
-    PropertyPhoto: object({ ...properties('PropertyPhoto'), url: str, thumbnailUrl: str }, [
+    PropertyPhoto: object({ ...properties('PropertyPhoto'), url: str, thumbnailUrl: str, stagedUrl: str }, [
       'fileKey',
       'sort',
     ]),
@@ -171,6 +193,10 @@ function responses(): Record<string, Schema> {
           stations: array(ref('PropertyStation')),
           photos: array(ref('PropertyPhoto')),
           commute: object({ meters: integer, walkMin: integer, estimated: bool }),
+          trip: tripShape,
+          trip2: tripShape,
+          yearAverage: integer,
+          savings: integer,
         },
         ['id', 'title', 'rent', 'mgmtFee', 'status'],
       ),
@@ -180,6 +206,83 @@ function responses(): Record<string, Schema> {
       agent: ref('Agent'),
       costs: ref('Costs'),
       isFavorite: bool,
+    }),
+    Around: object(
+      {
+        places: array(
+          object(
+            {
+              kind: str,
+              name: str,
+              lat: { type: 'number' },
+              lng: { type: 'number' },
+              walkMin: integer,
+              allDay: bool,
+            },
+            ['kind', 'name', 'lat', 'lng', 'walkMin'],
+          ),
+        ),
+        flood: { ...integer, minimum: 0, maximum: 6 },
+      },
+      ['places'],
+    ),
+    Rate: object({ cny: { type: 'number' }, date: str }),
+    Roommates: object({
+      school: nullable(str),
+      verified: bool,
+      mine: nullable(ref('RoommateCard')),
+      items: array(ref('RoommateCard')),
+    }),
+    RoommateCard: object({
+      id: uuid,
+      nickname: str,
+      budgetMax: integer,
+      moveIn: nullable(str),
+      area: str,
+      habits: array(str),
+      about: str,
+      contact: nullable(str),
+      active: bool,
+      hello: nullable(str),
+      text: nullable(str),
+    }),
+    SearchAlert: searchAlert,
+    SearchAlerts: object({ items: array(ref('SearchAlert')) }),
+    AlertChannel: object({
+      channel: str,
+      available: array(str),
+      hasEmail: bool,
+      line: object({ linked: bool, addUrl: nullable(str), code: nullable(str) }),
+    }),
+    SharedRef: object({ id: uuid }),
+    SharedBriefs: object({
+      items: array(
+        object({
+          id: uuid,
+          title: str,
+          updatedAt: date,
+          homes: integer,
+          people: integer,
+          propertyIds: array(uuid),
+        }),
+      ),
+    }),
+    SharedList: object({
+      id: uuid,
+      title: str,
+      owner: str,
+      updatedAt: date,
+      items: array(object({ id: uuid, title: str, property: nullable(ref('Property')) })),
+      notes: array(
+        object({
+          id: uuid,
+          propertyId: uuid,
+          author: str,
+          stars: integer,
+          text: nullable(str),
+          updatedAt: date,
+        }),
+      ),
     }),
     Costs: object({ items: costList, total: integer, unconfirmed: costList }),
     Facets: object({ areas: dict(integer), layouts: dict(integer), tags: dict(integer) }),

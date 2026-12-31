@@ -55,7 +55,7 @@ export const enums = {
   ReportStatus: ['open', 'investigating', 'resolved', 'dismissed'],
   ReportTarget: ['agent', 'property', 'inquiry', 'message', 'user'],
   ReportReason: ['bypass', 'fake_listing', 'fraud', 'harassment', 'other'],
-  AlertType: ['outcome_mismatch', 'bypass_reported', 'leased_without_deal'],
+  AlertType: ['outcome_mismatch', 'bypass_reported', 'leased_without_deal', 'suspicious_listing'],
   AlertStatus: ['open', 'resolved'],
   MessageType: ['text', 'image'],
   FilePurpose: ['avatar', 'property', 'chat', 'contract', 'evidence', 'license'],

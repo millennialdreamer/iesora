@@ -2,6 +2,7 @@ import { tabStorage } from './tabStorage'
 import { useEffect, useState } from 'react'
 import { commute, makeFrame, localized, type School, type Property } from '@iesora/shared'
 import { useShell, useData } from './state'
+import { useDark } from './theme'
 import AtlasMap from './atlas/AtlasMap'
 import { comparison } from './atlas/query'
 import { atlasCopy } from './atlas/copy'
@@ -22,6 +23,7 @@ export default function PropertyMap({
   embedded?: boolean
 }) {
   const { lang } = useShell()
+  const dark = useDark()
   const c = atlasCopy(lang)
   const [expanded, expand] = useState(false)
   const [picked, select] = useState<string>()
@@ -42,6 +44,7 @@ export default function PropertyMap({
       mode,
       expanded,
       detail: list.length === 1,
+      dark,
     },
     lang,
   )

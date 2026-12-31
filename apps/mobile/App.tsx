@@ -3,15 +3,14 @@ import {
   ActivityIndicator,
   BackHandler,
   RefreshControl,
-  Pressable,
-  Text,
-  View,
-  ScrollView,
   KeyboardAvoidingView,
   Platform,
   StatusBar,
+  useColorScheme,
 } from 'react-native'
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
+import { Pressable, Text, View, ScrollView, SafeAreaView, Dark } from './src/native'
+import { useDevice } from './src/device'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
 import {
   createApi,
   translator,
@@ -39,7 +38,7 @@ import {
 } from './src/base'
 import { Home, Schools } from './src/Browse'
 import { NativeAtlas, AtlasTabs, type AtlasView } from './src/NativeAtlas'
-import { schoolSearch, type RentalSearch } from './src/NativeAtlasFilters'
+import { schoolSearch } from './src/NativeAtlasFilters'
 import { Login, Profile } from './src/Auth'
 import { Detail } from './src/Detail'
 import { Messages } from './src/Messages'
@@ -62,7 +61,10 @@ function Root() {
       return { tab: 'rentals' }
     return { tab: 'home' }
   })
-  const [rentalSearch, setRentalSearch] = useState<RentalSearch>()
+  const { theme } = useDevice()
+  const system = useColorScheme()
+  const dark = (theme ?? system) === 'dark'
+  const [rentalSearch, setRentalSearch] = useState<string>()
   const [atlasView, setAtlasView] = useState<AtlasView>('map')
   const [compare, setCompare] = useState<string[]>([])
   const [selected, focus] = useState<string>()
@@ -216,7 +218,9 @@ function Root() {
     focus(undefined)
     if (next.tab === 'rentals') {
       if (next.id) setRentalSearch(schoolSearch(rentalSearch, next.id))
-      else if (next.q !== undefined) setRentalSearch({ filter: { q: next.q.trim() }, budget: {} })
+      else if (next.q !== undefined)
+        setRentalSearch(next.q.trim() ? 'wish=' + encodeURIComponent(next.q.trim()) : '')
+      else if (next.query !== undefined) setRentalSearch(next.query)
       setAtlasView('map')
     }
     navigate(next)
@@ -273,141 +277,152 @@ function Root() {
     ['me', 'person-outline'],
   ] as const
   return (
-    <State.Provider value={ctx}>
-      <SafeAreaView style={ui.screen}>
-        <StatusBar barStyle="dark-content" />
-        {(!atlas || !!selected) && (
-          <View style={[ui.between, { paddingHorizontal: 18, paddingVertical: 9 }]}>
-            {selected ? (
-              <Button mode="link" action={() => focus(undefined)} icon="arrow-back" label={t('back')} />
-            ) : (
-              <Pressable accessibilityRole="button" style={ui.row} onPress={() => go({ tab: 'home' })}>
-                <Ionicons name="home" size={24} color={color.orange} />
-                <Text style={ui.h2}>住晴 Iesora</Text>
-              </Pressable>
-            )}
-            <View style={ui.row}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('lang')}
-                hitSlop={9}
-                onPress={() => showLang(true)}
-              >
-                <Ionicons name="globe-outline" size={22} color={color.ink} />
-              </Pressable>
-              {ready && (
-                <Button
-                  key={user?.id ?? 'guest'}
-                  label={user ? user.nickname.slice(0, 6) : t('signIn')}
-                  mode="soft"
-                  action={() => (user ? go({ tab: 'me' }) : showLogin(true))}
+    <Dark.Provider value={dark}>
+      <State.Provider value={ctx}>
+        <SafeAreaView style={ui.screen}>
+          <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
+          {(!atlas || !!selected) && (
+            <View style={[ui.between, { paddingHorizontal: 18, paddingVertical: 9 }]}>
+              {selected ? (
+                <Button mode="link" action={() => focus(undefined)} icon="arrow-back" label={t('back')} />
+              ) : (
+                <Pressable accessibilityRole="button" style={ui.row} onPress={() => go({ tab: 'home' })}>
+                  <Ionicons name="home" size={24} color={color.orange} />
+                  <Text style={ui.h2}>住晴 Iesora</Text>
+                </Pressable>
+              )}
+              <View style={ui.row}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('lang')}
+                  hitSlop={9}
+                  onPress={() => showLang(true)}
+                >
+                  <Ionicons name="globe-outline" size={22} color={color.ink} />
+                </Pressable>
+                {ready && (
+                  <Button
+                    key={user?.id ?? 'guest'}
+                    label={user ? user.nickname.slice(0, 6) : t('signIn')}
+                    mode="soft"
+                    action={() => (user ? go({ tab: 'me' }) : showLogin(true))}
+                  />
+                )}
+              </View>
+            </View>
+          )}
+          {!ready ? (
+            <ActivityIndicator />
+          ) : (
+            <KeyboardAvoidingView style={ui.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+              {atlas ? (
+                <View style={selected ? { display: 'none' } : ui.flex}>
+                  <NativeAtlas
+                    current={rentalSearch}
+                    change={setRentalSearch}
+                    view={atlasView}
+                    setView={setAtlasView}
+                    compare={compare}
+                    setCompare={setCompare}
+                    showLanguage={() => showLang(true)}
+                  />
+                </View>
+              ) : (
+                <ScrollView
+                  style={selected ? { display: 'none' } : ui.flex}
+                  key={
+                    route.tab + '-' + route.q + '-' + route.sub + '-' + route.id + '-' + (user?.id || '')
+                  }
+                  contentContainerStyle={ui.body}
+                  keyboardShouldPersistTaps="handled"
+                  refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}
+                >
+                  {route.tab === 'home' ? (
+                    <Home />
+                  ) : route.tab === 'schools' ? (
+                    <Schools />
+                  ) : route.tab === 'me' ? (
+                    <Account />
+                  ) : route.tab === 'manage' && staff ? (
+                    <Workspace />
+                  ) : (
+                    <Messages />
+                  )}
+                </ScrollView>
+              )}
+              {selected && (
+                <Focused
+                  id={selected}
+                  schoolId={
+                    atlas
+                      ? (new URLSearchParams(rentalSearch ?? '').get('schoolId') ?? undefined)
+                      : undefined
+                  }
                 />
               )}
-            </View>
-          </View>
-        )}
-        {!ready ? (
-          <ActivityIndicator />
-        ) : (
-          <KeyboardAvoidingView style={ui.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-            {atlas ? (
-              <View style={selected ? { display: 'none' } : ui.flex}>
-                <NativeAtlas
-                  current={rentalSearch}
-                  change={setRentalSearch}
-                  view={atlasView}
-                  setView={setAtlasView}
-                  compare={compare}
-                  setCompare={setCompare}
-                  showLanguage={() => showLang(true)}
-                />
-              </View>
-            ) : (
-              <ScrollView
-                style={selected ? { display: 'none' } : ui.flex}
-                key={route.tab + '-' + route.q + '-' + route.sub + '-' + route.id + '-' + (user?.id || '')}
-                contentContainerStyle={ui.body}
-                keyboardShouldPersistTaps="handled"
-                refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}
-              >
-                {route.tab === 'home' ? (
-                  <Home />
-                ) : route.tab === 'schools' ? (
-                  <Schools />
-                ) : route.tab === 'me' ? (
-                  <Account />
-                ) : route.tab === 'manage' && staff ? (
-                  <Workspace />
-                ) : (
-                  <Messages />
-                )}
-              </ScrollView>
-            )}
-            {selected && (
-              <Focused id={selected} schoolId={atlas ? rentalSearch?.filter.schoolId : undefined} />
-            )}
-          </KeyboardAvoidingView>
-        )}
-        {!!notice && (
-          <Text accessibilityLiveRegion="polite" style={[ui.toast, { margin: 10 }]}>
-            {notice}
-          </Text>
-        )}
-        {!selected && atlas && atlasView !== 'full' && <AtlasTabs />}
-        {!selected && !atlas && (
-          <View style={[ui.between, ui.line, { gap: 1, paddingTop: 9, paddingBottom: 7 }]}>
-            {nav.map(([k, name]) => (
-              <Pressable
-                key={k}
-                accessibilityRole="tab"
-                aria-selected={k === route.tab}
-                onPress={() => go({ tab: k })}
-                style={{ flex: 1, alignItems: 'center', gap: 4 }}
-              >
-                <Ionicons name={name} size={21} color={route.tab === k ? color.deep : color.muted} />
-                <Text
-                  style={{
-                    color: route.tab === k ? color.deep : color.muted,
-                    fontSize: lang === 'en' ? 10 : 12,
-                    fontWeight: '600',
-                  }}
+            </KeyboardAvoidingView>
+          )}
+          {!!notice && (
+            <Text accessibilityLiveRegion="polite" style={[ui.toast, { margin: 10 }]}>
+              {notice}
+            </Text>
+          )}
+          {!selected && atlas && atlasView !== 'full' && <AtlasTabs />}
+          {!selected && !atlas && (
+            <View style={[ui.between, ui.line, { gap: 1, paddingTop: 9, paddingBottom: 7 }]}>
+              {nav.map(([k, name]) => (
+                <Pressable
+                  key={k}
+                  accessibilityRole="tab"
+                  aria-selected={k === route.tab}
+                  onPress={() => go({ tab: k })}
+                  style={{ flex: 1, alignItems: 'center', gap: 4 }}
                 >
-                  {t(k)}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
-        {user && !user.onboarded && (
-          <Sheet title={t('onboarding')} close={() => ctx.signOut()}>
-            <Profile first person={user} />
-          </Sheet>
-        )}
-        {auth && <Login close={() => showLogin(false)} />}
-        {locale && (
-          <Sheet title={t('lang')} close={() => showLang(false)}>
-            {(Object.keys(languages) as Lang[]).map((k) => (
-              <Chip
-                key={k}
-                label={languages[k]}
-                selected={k === lang}
-                action={() => {
-                  choose(k)
-                  showLang(false)
-                  if (user)
-                    api
-                      .saveProfile({ locale: k })
-                      .then((u) => {
-                        if (currentToken.current === token) setUser(u)
-                      })
-                      .catch((e) => toast(errorMessage(e, k)))
-                }}
-              />
-            ))}
-          </Sheet>
-        )}
-      </SafeAreaView>
-    </State.Provider>
+                  <Ionicons name={name} size={21} color={route.tab === k ? color.deep : color.muted} />
+                  <Text
+                    style={{
+                      color: route.tab === k ? color.deep : color.muted,
+                      fontSize: lang === 'en' ? 10 : 12,
+                      fontWeight: '600',
+                    }}
+                  >
+                    {t(k)}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+          {user && !user.onboarded && (
+            <Sheet title={t('onboarding')} close={() => ctx.signOut()}>
+              <Profile first person={user} />
+            </Sheet>
+          )}
+          {auth && <Login close={() => showLogin(false)} />}
+          {locale && (
+            <Sheet title={t('lang')} close={() => showLang(false)}>
+              {(Object.keys(languages) as Lang[]).map((k) => (
+                <Chip
+                  key={k}
+                  label={languages[k]}
+                  selected={k === lang}
+                  action={() => {
+                    choose(k)
+                    showLang(false)
+                    if (user)
+                      api
+                        .saveProfile({ locale: k })
+                        .then((u) => {
+                          if (currentToken.current === token) setUser(u)
+                        })
+                        .catch((e) => toast(errorMessage(e, k)))
+                  }}
+                />
+              ))}
+            </Sheet>
+          )}
+        </SafeAreaView>
+      </State.Provider>
+    </Dark.Provider>
   )
 }
 function Focused({ id, schoolId }: { id: string; schoolId?: string }) {

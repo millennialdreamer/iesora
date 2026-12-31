@@ -1,6 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, MessageCircle, ShieldCheck, Send } from 'lucide-react'
-import { noticeLabel, tokyoTime, type Message, type Thread, type Notice } from '@iesora/shared'
+import { ArrowLeft, Languages, MessageCircle, ShieldCheck, Send } from 'lucide-react'
+import {
+  noticeLabel,
+  noticePath,
+  noticeText,
+  phrases,
+  pick,
+  tokyoTime,
+  type Message,
+  type Thread,
+  type Notice,
+} from '@iesora/shared'
+import { canTranslate, languageOf, translate } from './translator'
 import { useAction, useData, useShell, Loading, Empty, go } from './state'
 import { Action, FileField, PrivateFile, RecordsList, ReportAction } from './Controls'
 export function Messages({ id }: { id: string }) {
@@ -60,7 +71,7 @@ export function Messages({ id }: { id: string }) {
   )
 }
 function Chat({ id, inquiryId }: { id: string; inquiryId: string }) {
-  const { api, user, t, toast, update } = useShell()
+  const { lang, api, user, t, toast, update } = useShell()
   const [messages, set] = useState<Message[]>([])
   const [body, write] = useState('')
   const { pending, run } = useAction()
@@ -105,7 +116,7 @@ function Chat({ id, inquiryId }: { id: string; inquiryId: string }) {
       <div className="scroll-messages" aria-live="polite">
         {messages.map((m) => (
           <div className={'bubble' + (m.senderId === user?.id ? ' mine' : '')} key={m.id}>
-            {m.fileKey ? <PrivateFile fileKey={m.fileKey} image /> : <p>{m.body}</p>}
+            {m.fileKey ? <PrivateFile fileKey={m.fileKey} image /> : <Said text={m.body ?? ''} />}
             <small>
               {tokyoTime(m.createdAt)}{' '}
               {m.senderId !== user?.id && <ReportAction targetType="message" targetId={m.id} />}
@@ -114,6 +125,19 @@ function Chat({ id, inquiryId }: { id: string; inquiryId: string }) {
         ))}
         <div ref={end} />
       </div>
+      {user?.role === 'student' && (
+        <div
+          className="phrases"
+          role="group"
+          aria-label={pick(lang)('常用问题', 'よく使う質問', 'Common questions')}
+        >
+          {phrases(lang).map((q) => (
+            <button type="button" key={q.show} onClick={() => write(q.send)}>
+              {q.show}
+            </button>
+          ))}
+        </div>
+      )}
       <form
         className="flex"
         onSubmit={(e) => {
@@ -124,7 +148,8 @@ function Chat({ id, inquiryId }: { id: string; inquiryId: string }) {
           })
         }}
       >
-        <input
+        <textarea
+          rows={body.includes('\n') ? 3 : 1}
           maxLength={4000}
           value={body}
           onChange={(e) => write(e.target.value)}
@@ -132,6 +157,26 @@ function Chat({ id, inquiryId }: { id: string; inquiryId: string }) {
           aria-label={t('messages')}
           placeholder={t('question')}
         />
+        {canTranslate() && body.trim() && languageOf(body) !== (user?.role === 'agent' ? 'zh' : 'ja') && (
+          <button
+            type="button"
+            className="soft"
+            disabled={pending}
+            onClick={() =>
+              void run(async () => {
+                const other = user?.role === 'agent' ? 'zh' : 'ja'
+                write((await translate(body, other, languageOf(body))) + '\n（' + body + '）')
+              })
+            }
+          >
+            <Languages size={16} />
+            {pick(lang)(
+              '加上日文',
+              user?.role === 'agent' ? '中国語を付ける' : '日本語を付ける',
+              'Add translation',
+            )}
+          </button>
+        )}
         <button className="btn" disabled={pending || !body.trim()}>
           <Send size={16} />
           {t('send')}
@@ -146,6 +191,36 @@ function Chat({ id, inquiryId }: { id: string; inquiryId: string }) {
         {user?.role === 'student' && <ReportAction targetType="inquiry" targetId={inquiryId} />}
       </div>
     </section>
+  )
+}
+function Said({ text }: { text: string }) {
+  const { lang, toast } = useShell()
+  const [other, show] = useState<string>()
+  const from = languageOf(text)
+  return (
+    <>
+      <p>{text}</p>
+      {other && <p className="said">{other}</p>}
+      {canTranslate() && from !== lang && !other && (
+        <button
+          type="button"
+          className="link"
+          onClick={() =>
+            void translate(text, lang, from).then(show, () =>
+              toast(
+                pick(lang)(
+                  '这台设备暂时翻不了',
+                  'この端末では翻訳できません',
+                  'This device cannot translate it',
+                ),
+              ),
+            )
+          }
+        >
+          {pick(lang)('翻译', '翻訳', 'Translate')}
+        </button>
+      )}
+    </>
   )
 }
 export function Notifications() {
@@ -163,32 +238,34 @@ export function Notifications() {
           const dest =
             n.type === 'followup'
               ? '/me/inquiries'
-              : p.threadId
-                ? '/messages/' + p.threadId
-                : p.applicationId
-                  ? partner
-                    ? '/partner/applications'
-                    : '/me/leases/' + p.applicationId
-                  : p.statementId
-                    ? '/partner/statements/' + p.statementId
-                    : p.viewingId
-                      ? (partner ? '/partner' : '/me') + '/viewings'
-                      : p.reportId
-                        ? '/me/reports'
-                        : n.type.startsWith('agent.')
-                          ? '/agent/apply'
-                          : n.type.startsWith('property.')
-                            ? '/partner/properties'
-                            : partner
-                              ? '/partner/inquiries'
-                              : '/me/inquiries'
+              : noticePath(n)
+                ? noticePath(n)!
+                : p.threadId
+                  ? '/messages/' + p.threadId
+                  : p.applicationId
+                    ? partner
+                      ? '/partner/applications'
+                      : '/me/leases/' + p.applicationId
+                    : p.statementId
+                      ? '/partner/statements/' + p.statementId
+                      : p.viewingId
+                        ? (partner ? '/partner' : '/me') + '/viewings'
+                        : p.reportId
+                          ? '/me/reports'
+                          : n.type.startsWith('agent.')
+                            ? '/agent/apply'
+                            : n.type.startsWith('property.')
+                              ? '/partner/properties'
+                              : partner
+                                ? '/partner/inquiries'
+                                : '/me/inquiries'
           return (
             <>
               <div className="head">
                 <b>{noticeLabel(n.type, lang)}</b>
                 {!n.readAt && <span className="tag">{t('unread')}</span>}
               </div>
-              <p>{p.title || p.reason || p.result || p.month}</p>
+              <p>{noticeText(n, lang) ?? (p.title || p.reason || p.result || p.month)}</p>
               <div className="head">
                 <small>{tokyoTime(n.createdAt)}</small>
                 <button

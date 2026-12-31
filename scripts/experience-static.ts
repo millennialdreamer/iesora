@@ -53,7 +53,12 @@ const expected = new Set([
   'index.html',
   'icon.svg',
   'licenses.txt',
-  'atlas-campus.svg',
+  'rooms/empty.webp',
+  'rooms/staged.webp',
+  ...readdirSync(resolve('apps/web/public/photos')).map((name) => {
+    assert.match(name, /^(room|kitchen|bath|building|town)-\d\d(-s)?\.webp$/)
+    return 'photos/' + name
+  }),
   ...[...paths.keys()].map((s) => s + '/index.html'),
 ])
 const mapRoot = resolve('apps/web/experience/maps')

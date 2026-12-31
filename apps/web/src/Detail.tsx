@@ -17,7 +17,8 @@ import {
   TrainFront,
 } from 'lucide-react'
 import {
-  atlasArt,
+  costNote,
+  splitCosts,
   localized,
   featureText,
   jstDate,
@@ -27,9 +28,19 @@ import {
   type Breakdown,
   type Property,
   type Viewing,
+  fakeHelp,
+  pick,
+  replyText,
+  schoolOf,
 } from '@iesora/shared'
 import { atlasCopy } from './atlas/copy'
-import { go, useShell, useAction, useData, Section, Dialog, Loading } from './state'
+import { Gallery, PhotoViewer } from './atlas/Gallery'
+import { markSeen } from './device'
+import { MoneyPlan } from './Money'
+import { HomeNotes } from './Notes'
+import { FloorPlan } from './FloorPlan'
+import { Surroundings } from './Surroundings'
+import { go, recall, useShell, useAction, useData, Section, Dialog, Loading } from './state'
 import { FavoriteButton, Tags } from './Home'
 import { ContactFields, readContact, readSlots, SlotFields, textOf, ReportAction } from './Controls'
 const PropertyMap = lazy(() => import('./PropertyMap'))
@@ -48,15 +59,28 @@ export function MapOnly({ id }: { id: string }) {
   )
 }
 export function Costs({ fees }: { fees: Breakdown }) {
-  const { t } = useShell()
+  const { t, lang } = useShell()
+  const rent = fees.items.find((x) => x.code === 'firstRent')?.amount ?? undefined
   return (
     <div className="costs">
+      {fees.items.length > 0 && (
+        <ul className="cost-split">
+          {splitCosts(fees, lang).map((x) => (
+            <li key={x.key} data-part={x.key} style={{ flexGrow: x.amount }}>
+              <span>{x.title}</span>
+              <b>{yen(x.amount)}</b>
+              <small>{x.hint}</small>
+            </li>
+          ))}
+        </ul>
+      )}
       <dl>
         {fees.items.map((item, i) => (
           <div className="kv" key={i}>
             <dt>
               {item.label ?? t(item.code)} {item.months != null && <small>× {item.months}</small>}{' '}
-              {item.refundable && <small className="tag">{t('refundable')}</small>}
+              {item.refundable && item.amount !== 0 && <small className="tag">{t('refundable')}</small>}
+              <span className="cost-note">{costNote(item, rent, lang)}</span>
             </dt>
             <dd>
               {item.amount != null && yen(item.amount)}{' '}
@@ -249,6 +273,17 @@ export function ApplyPage({ id }: { id: string }) {
     </div>
   )
 }
+function BackLine() {
+  const { t } = useShell()
+  return (
+    <div className="backline">
+      <SiteLink className="link" href={safeReturnTo(tabStorage.getItem('iesora.browse') || '/rent')}>
+        <ArrowLeft size={18} />
+        {t('back')}
+      </SiteLink>
+    </div>
+  )
+}
 export function Detail({ id }: { id: string }) {
   const [dialog, show] = useState<'inquiry' | 'viewing'>()
   const { user, requireTenant, t } = useShell()
@@ -273,7 +308,41 @@ export function Detail({ id }: { id: string }) {
     })
     return () => nodes.forEach((n) => n.remove())
   }, [p])
-  if (!info.data || !p) return <Loading {...info} />
+  if (!info.data || !p) {
+    const known = recall(id)
+    return known && !info.error ? (
+      <>
+        <BackLine />
+        <div className="details" aria-busy="true">
+          <div className="detailmain">
+            <div className="featureimage">
+              <Gallery p={known} large />
+            </div>
+            <div className="heading">
+              <h1>{known.title}</h1>
+              <p className="at-skeleton-lines" role="status" aria-label={t('loading')}>
+                <i />
+                <i />
+                <i />
+              </p>
+            </div>
+          </div>
+          <aside className="booking">
+            <div className="bookingcard">
+              <div className="price">
+                <strong>{yen(known.monthly)}</strong>
+                <span>
+                  / {t('month')} · {t('includeFee')}
+                </span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </>
+    ) : (
+      <Loading {...info} />
+    )
+  }
   return (
     <>
       <PropertyView
@@ -314,15 +383,11 @@ export function PropertyView({
 }) {
   const { t, lang, user, api, login } = useShell(),
     { pending, run } = useAction()
-  const [photo, setPhoto] = useState(0)
+  const [zoom, setZoom] = useState<number>()
   const [translation, set] = useState<{ lang: string; text: string }>()
   const translated = translation?.lang === lang
   const list = useMemo(() => [p], [p])
-  const art = useMemo(() => (!p.photos.length ? atlasArt(p) : undefined), [p])
-  const illustration = useMemo(
-    () => art && 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(art.svg),
-    [art],
-  )
+  useEffect(() => markSeen(p.id), [p.id])
   const copy = atlasCopy(lang)
   const agent = p.agent,
     staff = user && user.role !== 'student'
@@ -336,42 +401,13 @@ export function PropertyView({
   ] as const
   return (
     <>
-      <div className="backline">
-        <SiteLink className="link" href={safeReturnTo(tabStorage.getItem('iesora.browse') || '/rent')}>
-          <ArrowLeft size={18} />
-          {t('back')}
-        </SiteLink>
-        <span className="small muted">{art && copy[art.kind]}</span>
-      </div>
+      <BackLine />
       <div className="details">
         <div className="detailmain">
           <div className="featureimage">
-            <img
-              src={p.photos[photo] ? api.asset(p.photos[photo].url) : illustration}
-              alt={p.title}
-              style={
-                art?.kind === 'plan' || p.photos[photo]?.kind === 'floorplan'
-                  ? { objectFit: 'contain' }
-                  : undefined
-              }
-            />
+            <Gallery p={p} large open={setZoom} />
             <FavoriteButton p={p} />
           </div>
-          {p.photos.length > 1 && (
-            <div className="chips">
-              {p.photos.map((f, i) => (
-                <button
-                  type="button"
-                  className="chip"
-                  key={f.fileKey}
-                  aria-pressed={photo === i}
-                  onClick={() => setPhoto(i)}
-                >
-                  {f.kind === 'floorplan' ? t('floorplan') : t('photos')} {i + 1}
-                </button>
-              ))}
-            </div>
-          )}
           <div className="heading">
             <div className="at-detail-title">
               <h1>{p.title}</h1>
@@ -405,7 +441,7 @@ export function PropertyView({
               {p.firstSchoolId && (
                 <SiteLink className="link" href={'/schools/' + p.firstSchoolId}>
                   <GraduationCap size={18} />
-                  {p.firstSchool ? localized(p.firstSchool, lang) : p.school}
+                  {schoolOf(p, lang)}
                 </SiteLink>
               )}
             </div>
@@ -451,6 +487,7 @@ export function PropertyView({
                 )}
               </SiteLink>
               {agent.licenseNo && <small>{agent.licenseNo}</small>}
+              {replyText(agent, lang) && <p className="reply">{replyText(agent, lang)}</p>}
               <dl className="agentstats">
                 <div>
                   <dt>{t('credit')}</dt>
@@ -470,6 +507,13 @@ export function PropertyView({
             </div>
             {!staff && (
               <div className="bookrow">
+                <p className="bookprice">
+                  <b>{yen(p.monthly)}</b>
+                  <small>
+                    {copy.total}{' '}
+                    {fees.items.length && !fees.unconfirmed.length ? yen(fees.total) : t('askAgent')}
+                  </small>
+                </p>
                 <button className="btn" onClick={() => contact('inquiry')}>
                   <MessageCircle size={18} />
                   {t('inquire')}
@@ -480,11 +524,21 @@ export function PropertyView({
                 </button>
               </div>
             )}
+            {!staff && (
+              <p className="private">
+                {pick(lang)(
+                  '中介看不到你的电话和邮箱，除非你自己写。',
+                  '電話番号やメールは、自分で書かない限り不動産会社に見えません。',
+                  'The agent cannot see your phone or email unless you share it.',
+                )}
+              </p>
+            )}
           </div>
         </aside>
         <div className="detailmore">
           <Section title={t('fees')}>
             <Costs fees={fees} />
+            <MoneyPlan p={p} fees={fees} />
             {afterFees}
           </Section>
           <Section
@@ -523,9 +577,25 @@ export function PropertyView({
               </Suspense>
             </Section>
           </div>
+          <FloorPlan p={p} />
+          <Surroundings p={p} />
+          {!staff && <HomeNotes p={p} />}
+          <details className="notes">
+            <summary>
+              <b>
+                {pick(lang)('发现这套是假的怎么办', '虚偽の物件を見つけたら', 'If this listing is fake')}
+              </b>
+            </summary>
+            <ol className="steps">
+              {fakeHelp(lang).map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ol>
+          </details>
           {reporting}
         </div>
       </div>
+      {zoom !== undefined && <PhotoViewer p={p} start={zoom} close={() => setZoom(undefined)} />}
     </>
   )
 }

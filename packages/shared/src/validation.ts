@@ -1,3 +1,4 @@
+import { roomKeys } from './floor.js'
 import { money, layouts } from './rentalMath.js'
 export * from './rentalMath.js'
 import { z } from 'zod'
@@ -87,6 +88,61 @@ export const profileInput = z
   .partial()
   .strict()
 export const preferences = z.object({ notify: z.boolean(), privacy: z.boolean() }).partial().strict()
+export const alertChannels = ['app', 'email', 'line'] as const
+export const channelInput = z.object({ channel: z.enum(alertChannels) }).strict()
+export const frequencies = ['instant', 'daily', 'weekly', 'off'] as const
+export const searchSaveInput = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    query: z.string().max(1200),
+    frequency: z.enum(frequencies).default('daily'),
+  })
+  .strict()
+export const searchEditInput = z
+  .object({ name: z.string().trim().min(1).max(80), frequency: z.enum(frequencies) })
+  .partial()
+  .strict()
+export const sharedListInput = z
+  .object({
+    title: z.string().trim().min(1).max(60),
+    propertyIds: z.array(uuid).min(1).max(20),
+  })
+  .strict()
+export const roommateHabits = [
+  'quiet',
+  'early',
+  'late',
+  'cook',
+  'nosmoke',
+  'pet',
+  'clean',
+  'guests',
+] as const
+export const roommateInput = z
+  .object({
+    budgetMax: z.number().int().min(10000).max(500000),
+    moveIn: dateOnly.nullable(),
+    area: z.string().trim().min(1).max(60),
+    habits: z.array(z.enum(roommateHabits)).max(8),
+    about: z.string().trim().max(300),
+    contact: z.string().trim().min(2).max(80),
+    active: z.boolean(),
+  })
+  .strict()
+export const recordingInput = z
+  .object({ url: z.string().trim().url().max(500).startsWith('https://') })
+  .strict()
+export const helloInput = z.object({ text: z.string().trim().min(1).max(200) }).strict()
+export const helloReply = z.object({ accept: z.boolean() }).strict()
+export const sharedNoteInput = z
+  .object({
+    propertyId: uuid,
+    author: z.string().trim().min(1).max(20),
+    authorKey: uuid,
+    stars: z.number().int().min(1).max(5),
+    text: z.string().trim().max(300).optional(),
+  })
+  .strict()
 export const fileInput = z
   .object({
     purpose: z.enum(E.FilePurpose),
@@ -117,8 +173,22 @@ const arrayQuery = <T extends z.ZodTypeAny>(type: T) =>
 export const filters = searchInput
   .extend({
     area: text(100).optional(),
-    stationId: uuid.optional(),
+    stationId: z
+      .string()
+      .max(400)
+      .refine((v) => v.split(',').every((x) => uuid.safeParse(x).success), '车站编号无效')
+      .optional(),
     schoolId: uuid.optional(),
+    school2: uuid.optional(),
+    to: text(40).optional(),
+    prefer: arrayQuery(z.enum(E.PropertyTag)),
+    need: arrayQuery(z.enum(E.PropertyTag)),
+    tripMax: z.coerce.number().int().min(1).max(240).optional(),
+    transferMax: z.coerce.number().int().min(0).max(5).optional(),
+    moveIn: dateOnly.optional(),
+    freshDays: z.coerce.number().int().min(0).max(365).optional(),
+    saveMin: z.coerce.number().int().min(1).max(3).optional(),
+    poly: z.string().max(1600).optional(),
     agentId: uuid.optional(),
     layouts: arrayQuery(z.enum(layouts)),
     tags: arrayQuery(z.enum(E.PropertyTag)),
@@ -127,7 +197,9 @@ export const filters = searchInput
     sizeMin: z.coerce.number().nonnegative().optional(),
     sizeMax: z.coerce.number().nonnegative().optional(),
     walkMax: z.coerce.number().int().min(1).max(60).optional(),
-    sort: z.enum(['recommended', 'newest', 'rentAsc', 'walkAsc']).default('recommended'),
+    sort: z
+      .enum(['recommended', 'newest', 'rentAsc', 'walkAsc', 'tripAsc', 'yearAsc'])
+      .default('recommended'),
     mode: z.enum(['walk', 'all', 'nearby', 'train', 'walking', 'list', 'map']).optional(),
   })
   .strict()
@@ -193,7 +265,13 @@ export const listingInput = z
     photos: z
       .array(
         z
-          .object({ fileKey: uuid, kind: z.enum(E.PhotoKind), sort: z.number().int().min(0).optional() })
+          .object({
+            fileKey: uuid,
+            kind: z.enum(E.PhotoKind),
+            sort: z.number().int().min(0).optional(),
+            room: z.enum(roomKeys).nullish(),
+            stagedKey: uuid.nullish(),
+          })
           .strict(),
       )
       .max(30)

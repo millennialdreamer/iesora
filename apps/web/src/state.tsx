@@ -8,6 +8,8 @@ import {
   useCallback,
   useSyncExternalStore,
   type ReactNode,
+  type RefObject,
+  type TouchEvent,
 } from 'react'
 import { X, LoaderCircle } from 'lucide-react'
 import {
@@ -62,6 +64,23 @@ const listen = (cb: () => void) => {
 }
 export const usePath = () =>
   useSyncExternalStore(listen, () => appPath(location.pathname) + location.search)
+/** Opens a home from its card. Where the browser can, the photo grows into the detail page. */
+export function visit(link: Element, path: string) {
+  const photo = link.closest('[data-card], .homecard')?.querySelector<HTMLElement>('.gal, .room')
+  const start = (document as { startViewTransition?: (f: () => void) => unknown }).startViewTransition
+  if (!photo || !start || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return go(path)
+  photo.style.setProperty('view-transition-name', 'home-photo')
+  start.call(document, () => {
+    photo.style.removeProperty('view-transition-name')
+    go(path)
+  })
+}
+// Homes already seen in a list open at once; the full record replaces them when it arrives.
+const known = new Map<string, Property>()
+export const remember = (list: readonly Property[]) => {
+  for (const p of list) known.set(p.id, p)
+}
+export const recall = (id: string) => known.get(id)
 export const go = (path: string, replace = false) => {
   if (!path.startsWith('/') || path.startsWith('//')) return
   history[replace ? 'replaceState' : 'pushState']({}, '', sitePath(path))
@@ -143,6 +162,26 @@ export function Empty({ children }: { children?: ReactNode }) {
   const { t } = useShell()
   return <div className="empty">{children || t('none')}</div>
 }
+/** On a phone, drag the title bar down to put the sheet away. */
+function usePullDown(ref: RefObject<HTMLDialogElement | null>, close: () => void) {
+  const from = useRef<number>(undefined)
+  const shift = (y: number) => ref.current?.style.setProperty('translate', y ? '0 ' + y + 'px' : '')
+  return {
+    onTouchStart: (e: TouchEvent) => {
+      from.current = innerWidth < 700 && e.touches.length === 1 ? e.touches[0]!.clientY : undefined
+    },
+    onTouchMove: (e: TouchEvent) => {
+      if (from.current !== undefined) shift(Math.max(0, e.touches[0]!.clientY - from.current))
+    },
+    onTouchEnd: (e: TouchEvent) => {
+      const far = from.current !== undefined && e.changedTouches[0]!.clientY - from.current > 90
+      from.current = undefined
+      shift(0)
+      if (far) close()
+    },
+    onTouchCancel: () => shift(0),
+  }
+}
 export function Dialog({
   title,
   close,
@@ -156,6 +195,7 @@ export function Dialog({
 }) {
   const { t, notice } = useShell()
   const ref = useRef<HTMLDialogElement>(null)
+  const pull = usePullDown(ref, close)
   useEffect(() => {
     const d = ref.current!
     if (d.showModal) d.showModal()
@@ -177,7 +217,8 @@ export function Dialog({
         close()
       }}
     >
-      <div className="dialog-title">
+      <div className="dialog-title" {...pull}>
+        <i className="grip" aria-hidden="true" />
         <h2>{title}</h2>
         <button type="button" className="icon" aria-label={t('close')} onClick={close}>
           <X size={20} />

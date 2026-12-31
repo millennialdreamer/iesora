@@ -7,8 +7,53 @@ import { calculateItems, jstDate } from '@iesora/shared'
 import { db } from '../src/db.js'
 import { rows, descriptions } from './rooms.js'
 
-import { transport, schools, fixtureTags, fixtureFees } from './places.js'
+import {
+  fixtureDates,
+  fixtureFees,
+  fixtureTags,
+  homePoint,
+  moreSchools,
+  schools,
+  schoolSites,
+  stationPoint,
+  transport,
+} from './places.js'
 
+type Db = Omit<typeof db, '$transaction' | '$connect' | '$disconnect' | '$on' | '$extends' | '$use'>
+/** Real campus and station points, fresh demo dates and the wider school list. Safe to run again. */
+async function refreshPlaces(tx: Db) {
+  for (const [i, row] of rows.entries()) {
+    await tx.station.updateMany({ where: { nameJa: transport[i]!.split('|')[0] }, data: stationPoint(i) })
+    const dates = fixtureDates(i)
+    await tx.property.updateMany({
+      where: { title: row[0], addressFull: { contains: '虚构示例' } },
+      data: {
+        ...homePoint(i),
+        art: i + 1,
+        availabilityConfirmedAt: dates.availabilityConfirmedAt,
+        availableFrom: dates.availableFrom ? new Date(dates.availableFrom) : null,
+      },
+    })
+  }
+  for (const [nameZh, [lat, lng, city]] of Object.entries(schoolSites))
+    await tx.school.updateMany({ where: { nameZh }, data: { lat, lng, city } })
+  for (const [nameZh, nameJa, nameKana, nameEn, aliases, lat, lng, city, type] of moreSchools)
+    if (!(await tx.school.findFirst({ where: { nameJa } })))
+      await tx.school.create({
+        data: {
+          nameZh,
+          nameJa,
+          nameKana,
+          nameEn,
+          aliases: aliases.split(','),
+          lat,
+          lng,
+          city,
+          type,
+          prefecture: '東京都',
+        },
+      })
+}
 async function main() {
   if (process.env.NODE_ENV === 'production' || process.env.DEMO_AUTH !== 'true')
     throw Error('Local seed disabled.')
@@ -17,7 +62,7 @@ async function main() {
   await db.$transaction(
     async (tx) => {
       await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(7139256)`
-      if (await tx.setting.findUnique({ where: { key: 'fixtureV1' } })) return
+      if (await tx.setting.findUnique({ where: { key: 'fixtureV1' } })) return refreshPlaces(tx)
       const ids: string[] = []
       for (const [email, nickname, role] of [
         ['student', '小晴', 'student'],
@@ -86,7 +131,7 @@ async function main() {
       const start = Date.now()
       for (const [
         i,
-        [title, area, school, nameZh, lat, lng, walkMin, sizeSqm, layout, rent, mgmtFee, builtYear],
+        [title, area, school, nameZh, , , walkMin, sizeSqm, layout, rent, mgmtFee, builtYear],
       ] of rows.entries()) {
         const [nameJa, nameKana, alias, line] = transport[i]!.split('|') as [string, string, string, string]
         const station = await tx.station.create({
@@ -96,8 +141,7 @@ async function main() {
             nameZh,
             aliases: [alias],
             lines: [line],
-            lat: lat + 0.001,
-            lng: lng - 0.001,
+            ...stationPoint(i),
           },
         })
         const city = area.match(/^.+?[区市]/)?.[0] ?? area
@@ -112,9 +156,9 @@ async function main() {
               aliases: aliases.split(','),
               type: 'university',
               prefecture: '東京都',
-              city,
-              lat: lat + 0.004,
-              lng: lng - 0.004,
+              lat: schoolSites[school]![0],
+              lng: schoolSites[school]![1],
+              city: schoolSites[school]![2],
               nearestStationId: station.id,
             },
           })
@@ -132,8 +176,7 @@ async function main() {
             city,
             addressPublic,
             addressFull: addressPublic + ' 1-2-3（虚构示例）',
-            lat,
-            lng,
+            ...homePoint(i),
             layout,
             sizeSqm,
             firstSchoolId: campus.get(school),
@@ -147,7 +190,7 @@ async function main() {
             tags,
             description: ja,
             i18nJson: { ja, zh, en },
-            art: i,
+            art: i + 1,
             status: 'published',
             publishedAt,
             createdAt: publishedAt,
@@ -216,6 +259,7 @@ async function main() {
             },
           })
       }
+      await refreshPlaces(tx)
       await tx.setting.create({ data: { key: 'fixtureV1', value: true } })
     },
     { timeout: 40000 },

@@ -1,8 +1,20 @@
-import { siteAsset } from '../sitePaths'
 import { useState } from 'react'
 import type L from 'leaflet'
-import { Footprints, GraduationCap, TrainFront, X, ChevronRight } from 'lucide-react'
-import { placePins, yen, type AtlasFrame, type MapPoint, type MapRect } from '@iesora/shared'
+import {
+  ChevronRight,
+  Footprints,
+  GraduationCap,
+  Heart,
+  Hospital,
+  Pill,
+  ShieldCheck,
+  ShoppingBasket,
+  Store,
+  TrainFront,
+  WashingMachine,
+  X,
+} from 'lucide-react'
+import { kindText, placePins, yen, type PlaceKind, type AtlasFrame, type MapRect } from '@iesora/shared'
 type Frame = AtlasFrame
 type Home = Frame['homes'][number]
 type Props = {
@@ -12,6 +24,14 @@ type Props = {
   explore: (points: Home[]) => void
   detail: boolean
   areaPrompt: boolean
+}
+const shopIcons: Record<PlaceKind, typeof Store> = {
+  convenience: Store,
+  supermarket: ShoppingBasket,
+  pharmacy: Pill,
+  laundry: WashingMachine,
+  hospital: Hospital,
+  police: ShieldCheck,
 }
 const overlaps = (a: MapRect, b: MapRect, gap = 4) =>
   a.x < b.x + b.w + gap && a.x + a.w + gap > b.x && a.y < b.y + b.h + gap && a.y + a.h + gap > b.y
@@ -29,12 +49,11 @@ export function AtlasPins({ frame, view, select, explore, detail, areaPrompt }: 
     map,
     size: { x: w, y: h },
   } = view
-  const narrow = w < 560,
-    compact = h < 285
-  const project = (s: MapPoint) => map.latLngToContainerPoint(s)
+  const narrow = w < 560
+  const project = (s: { lat: number; lng: number }) => map.latLngToContainerPoint(s)
   const inside = (p: L.Point) => p.x >= 0 && p.y >= 0 && p.x <= w && p.y <= h
   const occupied: MapRect[] = [
-    { x: 8, y: 6, w: school && !detail ? (narrow ? 239 : 328) : narrow ? 155 : 206, h: narrow ? 43 : 66 },
+    { x: 8, y: 6, w: detail ? (narrow ? 90 : 110) : narrow ? 300 : 405, h: narrow ? 43 : 66 },
     { x: w - (narrow ? 54 : 70), y: 0, w: 68, h: narrow ? 55 : 72 },
     { x: w - (narrow ? 53 : 74), y: h - (narrow ? 74 : 206), w: 74, h: narrow ? 74 : 206 },
     { x: 0, y: h - 25, w, h: 25 },
@@ -43,7 +62,7 @@ export function AtlasPins({ frame, view, select, explore, detail, areaPrompt }: 
     occupied.push(
       narrow
         ? { x: 10, y: h - 48, w: Math.min(w - 78, zh ? 176 : 195), h: 25 }
-        : { x: Math.max(0, w - 236), y: h - 49, w: 228, h: 27 },
+        : { x: 8, y: h - 64, w: 236, h: 32 },
     )
   if (areaPrompt) occupied.push({ x: w / 2 - 90, y: narrow ? 50 : w < 880 ? 67 : 6, w: 180, h: 46 })
   const free = (r: MapRect) =>
@@ -55,7 +74,6 @@ export function AtlasPins({ frame, view, select, explore, detail, areaPrompt }: 
   const anchor = school && project(school)
   const shown = !!anchor && inside(anchor)
   let campus: MapRect | undefined
-  let tower = false
   if (anchor && shown && school) {
     const cw = Math.min(
       w - 16,
@@ -77,10 +95,8 @@ export function AtlasPins({ frame, view, select, explore, detail, areaPrompt }: 
             x: Math.max(6, Math.min(w - cw - 6, sx)),
             y: Math.min(h - ch - 26, Math.max(52, top.y)),
           }
-    const th = compact ? 0 : narrow ? 49 : 76
-    tower = th > 0 && display === top && free({ ...display, y: display.y - th, h: th })
     campus = display
-    occupied.push(tower ? { ...display, y: display.y - th, h: ch + th } : display)
+    occupied.push(display)
   }
   // Keep the actual station dot visible. Text is optional if space runs out.
   const places = frame.station ? [frame.station, ...frame.stations] : frame.stations
@@ -122,7 +138,8 @@ export function AtlasPins({ frame, view, select, explore, detail, areaPrompt }: 
     const wide =
       (label.startsWith('¥') ? Math.ceil(label.length * font * 0.555) : extent(label, font)) +
       extent(suffix, narrow ? 10 : 11) +
-      (narrow ? 9 : 22)
+      (narrow ? 9 : 22) +
+      (p.saved ? 15 : 0)
     return {
       p,
       id: p.id,
@@ -161,7 +178,18 @@ export function AtlasPins({ frame, view, select, explore, detail, areaPrompt }: 
       b = anchor
     if (a.distanceTo(b) > 12) line = { a, b }
     const min = selectedAnchor.p.minutes
-    time = zh ? '步行估算 ' + min + ' 分钟' : ja ? '徒歩約 ' + min + ' 分' : '~' + min + ' min walk'
+    const rail = selectedAnchor.p.changes !== undefined
+    time = rail
+      ? zh
+        ? '坐车约 ' + min + ' 分钟'
+        : ja
+          ? '電車約 ' + min + ' 分'
+          : '~' + min + ' min by train'
+      : zh
+        ? '步行估算 ' + min + ' 分钟'
+        : ja
+          ? '徒歩約 ' + min + ' 分'
+          : '~' + min + ' min walk'
     const tw = extent(time, narrow ? 11.5 : 14) + (narrow ? 32 : 41),
       th = narrow ? 25 : 32
     for (const dy of narrow
@@ -230,6 +258,30 @@ export function AtlasPins({ frame, view, select, explore, detail, areaPrompt }: 
         </i>
       </span>
     )
+  })
+  const shops = (frame.places ?? []).flatMap((s, i) => {
+    const p = project(s),
+      r = narrow ? 10 : 12
+    const rect = { x: p.x - r, y: p.y - r, w: 2 * r, h: 2 * r }
+    if (!inside(p) || occupied.some((o) => overlaps(o, rect, 0))) return []
+    occupied.push(rect)
+    const Icon = shopIcons[s.kind]
+    const title =
+      (s.name || kindText(s.kind, lang)) +
+      ' · ' +
+      (zh ? '走 ' + s.walkMin + ' 分' : ja ? '徒歩' + s.walkMin + '分' : s.walkMin + ' min')
+    return [
+      <span
+        key={i}
+        className={'am-shop ' + s.kind}
+        role="img"
+        aria-label={title}
+        title={title}
+        style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}
+      >
+        <Icon />
+      </span>,
+    ]
   })
   const group = cluster?.flatMap((id) => byId.get(id)?.p ?? []) ?? []
   const clustered = group.length > 1
@@ -304,13 +356,13 @@ export function AtlasPins({ frame, view, select, explore, detail, areaPrompt }: 
           )}
         </svg>
         {stationMarks}
+        {shops}
         {campus && school && (
           <div
             className="am-campus"
             style={{ left: campus.x, top: campus.y, width: campus.w, height: campus.h }}
             title={school.name}
           >
-            {tower && <img src={siteAsset('/atlas-campus.svg')} alt="" />}
             <GraduationCap size={narrow ? 15 : 18} />
             <b>{school.name}</b>
           </div>
@@ -320,7 +372,11 @@ export function AtlasPins({ frame, view, select, explore, detail, areaPrompt }: 
             className="am-walk"
             style={{ left: duration.x, top: duration.y, width: duration.w, height: duration.h }}
           >
-            <Footprints size={narrow ? 13 : 16} />
+            {selectedAnchor?.p.changes !== undefined ? (
+              <TrainFront size={narrow ? 13 : 16} />
+            ) : (
+              <Footprints size={narrow ? 13 : 16} />
+            )}
             {time}
           </span>
         )}
@@ -329,7 +385,9 @@ export function AtlasPins({ frame, view, select, explore, detail, areaPrompt }: 
           const many = ids.length > 1
           const content = (
             <>
+              {a.p.fresh && !a.p.seen && !many && <b>{zh ? '新' : ja ? '新着' : 'New'}</b>}
               <span>
+                {a.p.saved && <Heart size={12} fill="currentColor" />}
                 {a.label}
                 <em>{suffix}</em>
               </span>
@@ -338,7 +396,11 @@ export function AtlasPins({ frame, view, select, explore, detail, areaPrompt }: 
             </>
           )
           const props = {
-            className: 'am-pin' + (id === selected ? ' is-picked' : '') + (a.extra ? ' extra' : ''),
+            className:
+              'am-pin' +
+              (id === selected ? ' is-picked' : '') +
+              (a.extra ? ' extra' : '') +
+              (a.p.seen ? ' seen' : ''),
             style: { left: rect.x, top: rect.y, width: rect.w, height: rect.h },
             title: label,
           }

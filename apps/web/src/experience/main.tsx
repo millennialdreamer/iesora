@@ -9,8 +9,8 @@ import {
   NotebookText,
   Share2,
 } from 'lucide-react'
-import { languages, translator, type Lang } from '@iesora/shared'
-import { Context, Empty, go, usePath, useShell, type Shell } from '../state'
+import { creditNote, noReviews, languages, translator, type Lang } from '@iesora/shared'
+import { Context, Empty, visit, usePath, useShell, type Shell } from '../state'
 import { tabStorage } from '../tabStorage'
 import { atlasCopy } from '../atlas/copy'
 import { AtlasCompare } from '../atlas/AtlasCompare'
@@ -23,6 +23,8 @@ import { DevicePage, FeeView, Listing, ShareSheet } from './interactions'
 import '../styles.css'
 import '../v1.css'
 import '../atlas/atlas.css'
+import '../finder.css'
+import { ThemeButton, useTheme } from '../theme'
 import './experience.css'
 
 const noop = () => {}
@@ -100,6 +102,7 @@ function Header({
             {history}
           </SiteLink>
           <Language />
+          <ThemeButton />
           {shareButton}
         </div>
       </div>
@@ -107,6 +110,7 @@ function Header({
         <div className="sample-phone-bar">
           {home}
           <Language />
+          <ThemeButton />
           {detail && shareButton}
         </div>
       )}
@@ -223,7 +227,7 @@ export function Experience() {
       )
         return
       e.preventDefault()
-      go(appPath(a.pathname) + a.search)
+      visit(a, appPath(a.pathname) + a.search)
     }
     document.addEventListener('click', handle)
     return () => {
@@ -231,6 +235,7 @@ export function Experience() {
       clearTimeout(timer.current)
     }
   }, [])
+  useTheme()
   useEffect(() => {
     if (atlas && page !== '/') tabStorage.setItem('iesora.browse', page + (query ? '?' + query : ''))
     share(false)
@@ -272,6 +277,8 @@ export function Experience() {
       <p>
         {t('credit')} {agent.creditScore}　{t('deals')} {agent.dealCount}
       </p>
+      <p className="small muted">{creditNote[lang]}</p>
+      {!agent.reviewCount && <p className="note">{noReviews[lang]}</p>}
       <Homes items={homes.filter((h) => h.agentId === agent.id)} />
     </div>
   ) : page === '/guide/initial-costs' || page === '/rental-statement' ? (

@@ -320,3 +320,29 @@ body.sample-site {
     padding-inline: 3px;
   }
 }
+@media (max-width: 760px) {
+  .sample-site .sample-phone-bar :is(.at-brand, .at-brand b, label, button) {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .sample-site .sample-header .sample-phone-bar {
+    gap: 10px;
+  }
+}
+@media (max-width: 440px) {
+  /* The word mark gives way before the language and share buttons do. */
+  .sample-site .sample-phone-bar .at-brand {
+    font-size: 0;
+  }
+}
+
+.sample-site .at-desktopbar .at-guide {
+  background: none;
+  color: inherit;
+  padding: 0;
+  border-radius: 0;
+}
+/* The online street tiles only fill in around the drawn map, so they take its quiet look. */
+.leaflet-tile-pane .leaflet-tile {
+  filter: saturate(0.28) contrast(0.72) brightness(1.13);
+}

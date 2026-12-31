@@ -1,19 +1,34 @@
 // Only these pure, fictional fixtures are shared with the seeder. Never query a running API.
 import { descriptions, rows } from '../../../api/prisma/rooms'
-import { fixtureFees, fixtureTags, schools as schoolInfo, transport } from '../../../api/prisma/places'
+import {
+  fixtureDates,
+  fixtureFees,
+  fixtureTags,
+  homePoint,
+  moreSchools,
+  schools as schoolInfo,
+  schoolSites,
+  stationPoint,
+  transport,
+} from '../../../api/prisma/places'
+import surroundings from './around.json'
 import {
   calculateItems,
   sumCosts,
-  commute,
+  cardMoney,
+  findPlaces,
+  matchHomes,
+  nearSchool,
+  readFilter,
   queryString,
   type Agent,
+  type Around,
   type Breakdown,
   type Client,
   type Lang,
   type Property,
   type School,
   type Station,
-  type Place,
 } from '@iesora/shared'
 
 // Public IDs deliberately have no relationship to any database row.
@@ -41,13 +56,12 @@ export const stations: Station[] = rows.map((r, i) => {
     nameZh: r[3],
     aliases: [alias],
     lines: [line],
-    lat: r[4] + 0.001,
-    lng: r[5] - 0.001,
+    ...stationPoint(i),
   }
 })
 export const schools: School[] = Object.entries(schoolInfo).map(([nameZh, str], i) => {
   const [nameJa, nameKana, nameEn, aliases] = str.split('|') as [string, string, string, string]
-  const row = rows.find((x) => x[2] === nameZh)!
+  const [lat, lng, city] = schoolSites[nameZh]!
   return {
     id: key(3, i),
     nameJa,
@@ -56,33 +70,47 @@ export const schools: School[] = Object.entries(schoolInfo).map(([nameZh, str], 
     nameEn,
     aliases: aliases.split(','),
     prefecture,
-    city: cityOf(row[1]),
+    city,
     type: 'university',
-    lat: row[4] + 0.004,
-    lng: row[5] - 0.004,
+    lat,
+    lng,
     propertyCount: 0,
-  }
+  } as School
 })
+moreSchools.forEach(([nameZh, nameJa, nameKana, nameEn, aliases, lat, lng, city, type], i) =>
+  schools.push({
+    id: key(3, 100 + i),
+    nameZh,
+    nameJa,
+    nameKana,
+    nameEn,
+    aliases: aliases.split(','),
+    prefecture,
+    city,
+    type,
+    lat,
+    lng,
+    propertyCount: 0,
+  }),
+)
 export const priceSheets = new Map<string, Breakdown>()
 export function translation(p: Property, lang: Lang) {
-  const [ja, zh, en] = descriptions[p.art % descriptions.length]!
+  const [ja, zh, en] = descriptions[(p.art - 1) % descriptions.length]!
   return { ja, zh, en }[lang]
 }
 export const homes: Property[] = rows.map(
-  (
-    [title, area, school, nearestStation, lat, lng, walkMin, sizeSqm, layout, rent, mgmtFee, builtYear],
-    art,
-  ) => {
+  ([title, area, school, nearestStation, , , walkMin, sizeSqm, layout, rent, mgmtFee, builtYear], art) => {
     const id = key(1, art),
       station = stations[art]!,
       firstSchool = schools.find((s) => s.nameZh === school)!,
       agent = agents[art % 3]!
     const fees = sumCosts(calculateItems(rent, fixtureFees(art, rent, mgmtFee)))
     priceSheets.set(id, fees)
-    const createdAt = new Date(Date.UTC(2026, 0, 1) - 60000 * art).toISOString()
+    const dates = fixtureDates(art)
+    const createdAt = new Date(Date.now() - (0.5 + art) * 80000000).toISOString()
     return {
       id,
-      art,
+      art: art + 1,
       title,
       agent,
       agentId: agent.id,
@@ -95,8 +123,7 @@ export const homes: Property[] = rows.map(
       prefecture,
       city: cityOf(area),
       addressPublic: prefecture + area,
-      lat,
-      lng,
+      ...homePoint(art),
       buildingName: null,
       layout,
       sizeSqm,
@@ -113,70 +140,20 @@ export const homes: Property[] = rows.map(
       sourceLocale: 'ja',
       status: 'published',
       photos: [],
-      initialTotal: fees.total,
-      unconfirmedCount: fees.unconfirmed.length,
-      availableFrom: null,
+      ...cardMoney({ rent, mgmtFee }, fees.items),
+      availableFrom: dates.availableFrom,
       viewCount: 0,
       createdAt,
       updatedAt: createdAt,
       publishedAt: createdAt,
-      availabilityConfirmedAt: createdAt,
+      availabilityConfirmedAt: dates.availabilityConfirmedAt.toISOString(),
     }
   },
 )
-function nearby(h: Property, s: School) {
-  return h.firstSchoolId === s.id || commute(h, s).meters <= 5000
-}
-for (const s of schools) s.propertyCount = homes.filter((h) => nearby(h, s)).length
+for (const s of schools) s.propertyCount = homes.filter((h) => nearSchool(h, s)).length
 schools.sort((a, b) => b.propertyCount - a.propertyCount)
-const norm = (s: string) =>
-  s
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[\s・]/g, '')
-    .replace(/[ァ-ヶ]/g, (x) => String.fromCharCode(x.charCodeAt(0) - 96))
-const match = (q: string, parts: (string | null | undefined)[]) =>
-  !q || parts.some((v) => v && norm(v).includes(q))
-const named = (p: Place & { nameEn?: string | null }, q: string) =>
-  match(q, [p.nameJa, p.nameZh, p.nameKana, p.nameEn, ...p.aliases])
-export function search(params: URLSearchParams, schoolId = params.get('schoolId')) {
-  const school = schools.find((s) => s.id === schoolId)
-  const q = norm(params.get('q') || ''),
-    area = norm(params.get('area') || '')
-  const num = (key: string, fallback: number) => {
-    const raw = params.get(key)
-    return raw && Number.isFinite(+raw) ? +raw : fallback
-  }
-  const tags = params.get('tags')?.split(',').filter(Boolean) ?? []
-  const layouts = params.get('layouts')?.split(',').filter(Boolean) ?? []
-  const station = params.get('stationId'),
-    agent = params.get('agentId'),
-    sort = params.get('sort')
-  const found = homes
-    .filter(
-      (p) =>
-        (!school || params.get('mode') === 'all' || nearby(p, school)) &&
-        (!agent || agent === p.agentId) &&
-        (!layouts.length || layouts.includes(p.layout)) &&
-        tags.every((tag) => p.tags.some((t) => t === tag)) &&
-        p.monthly >= num('rentMin', 0) &&
-        p.monthly <= num('rentMax', Infinity) &&
-        p.sizeSqm >= num('sizeMin', 0) &&
-        p.sizeSqm <= num('sizeMax', Infinity) &&
-        p.stations.some(
-          (s) => (!station || station === s.stationId) && s.walkMin <= num('walkMax', Infinity),
-        ) &&
-        match(area, [p.city, p.prefecture, p.addressPublic]) &&
-        (match(q, [p.title, p.city, p.prefecture, p.addressPublic, p.layout]) ||
-          p.stations.some((s) => named(s.station, q) || match(q, s.station.lines)) ||
-          !!(p.firstSchool && named(p.firstSchool, q))),
-    )
-    .map((p) => ({ ...p, commute: school ? commute(p, school) : undefined }))
-  if (sort === 'rentAsc') found.sort((a, b) => a.monthly - b.monthly)
-  else if (sort === 'walkAsc') found.sort((a, b) => a.walkMin - b.walkMin)
-  else if (school && (!sort || sort === 'recommended'))
-    found.sort((a, b) => a.commute!.meters - b.commute!.meters)
-  return found
+export function search(params: URLSearchParams, schoolId?: string) {
+  return matchHomes(homes, readFilter(params, schools, schoolId))
 }
 function required<T>(v: T | undefined): T {
   if (!v) throw Error('Unknown sample')
@@ -184,12 +161,14 @@ function required<T>(v: T | undefined): T {
 }
 // This client is intentionally read-only. Every other method is absent, including auth and writes.
 const catalog = {
+  // The offline demo carries one dated reference rate.
+  rate: () => Promise.resolve({ cny: 0.041, date: '2026-12-31' }),
   async all<T>(path: string) {
     const [route = '', query = ''] = path.split('?')
     const params = new URLSearchParams(query),
-      q = norm(params.get('q') || '')
-    if (route === '/schools') return schools.filter((s) => named(s, q)) as T[]
-    if (route === '/stations') return stations.filter((s) => named(s, q) || match(q, s.lines)) as T[]
+      q = params.get('q') || ''
+    if (route === '/schools') return (q ? findPlaces(schools, q) : schools) as T[]
+    if (route === '/stations') return (q ? findPlaces(stations, q) : stations) as T[]
     if (route === '/agents') return agents as T[]
     const campus = route.match(/^\/schools\/([^/]+)\/properties$/)?.[1]
     if (route === '/properties' || campus) return search(params, campus) as T[]
@@ -203,9 +182,12 @@ const catalog = {
   async properties(filter = {}) {
     return search(new URLSearchParams(queryString(filter)))
   },
+  async around(id: string) {
+    return required((surroundings as Around[])[homes.findIndex((h) => h.id === id)])
+  },
   async costs(id: string) {
     return required(priceSheets.get(id))
   },
   asset: () => '',
-} satisfies Pick<Client, 'all' | 'get' | 'properties' | 'costs' | 'asset'>
+} satisfies Pick<Client, 'rate' | 'all' | 'get' | 'properties' | 'costs' | 'around' | 'asset'>
 export const sampleApi = catalog as unknown as Client

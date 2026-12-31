@@ -1,0 +1,156 @@
+import type L from 'leaflet'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import '@maplibre/maplibre-gl-leaflet'
+import * as Leaflet from 'leaflet'
+import type { Map as GlMap, StyleSpecification } from 'maplibre-gl'
+
+type Look = { dark: boolean; lang: string }
+type Layer = StyleSpecification['layers'][number]
+const source = import.meta.env.VITE_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/positron'
+export const credit =
+  '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>'
+
+const day = {
+  land: '#f4f3ef',
+  town: '#efede8',
+  green: '#cfe2c6',
+  water: '#bfd9e4',
+  building: '#e7e4dc',
+  edge: '#dcd8cf',
+  minor: '#ffffff',
+  major: '#ffffff',
+  casing: '#dcd7cb',
+  rail: '#8fa0a8',
+  gap: '#f4f3ef',
+  text: '#53646b',
+  place: '#26414b',
+  halo: '#f8f7f4',
+}
+const night: typeof day = {
+  land: '#192120',
+  town: '#1c2524',
+  green: '#1d3029',
+  water: '#122c36',
+  building: '#222c2b',
+  edge: '#2b3635',
+  minor: '#2c3736',
+  major: '#3a4746',
+  casing: '#192120',
+  rail: '#5a6a6c',
+  gap: '#192120',
+  text: '#94a5a4',
+  place: '#cfdbd8',
+  halo: '#151c1b',
+}
+/** A quiet street map: prices stay the loudest thing on it. Names follow the signs people see in Japan. */
+export function quiet(style: StyleSpecification, { dark, lang }: Look): StyleSpecification {
+  const c = dark ? night : day
+  const name = (lang === 'en'
+    ? ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']]
+    : ['coalesce', ['get', 'name:ja'], ['get', 'name']]) as unknown as string
+  const paint = (x: Layer, key: string, value: unknown) => {
+    x.paint = { ...x.paint, [key]: value } as never
+  }
+  const layers = structuredClone(style.layers).filter(
+    (x) => !/shield|highway-name-(path|minor)|subtle|_transit|waterway_line_label/.test(x.id),
+  )
+  for (const x of layers) {
+    const id = x.id
+    if (id === 'background') paint(x, 'background-color', c.land)
+    else if (id === 'park' || id === 'landcover_wood') paint(x, 'fill-color', c.green)
+    else if (id === 'water') paint(x, 'fill-color', c.water)
+    else if (id === 'waterway') paint(x, 'line-color', c.water)
+    else if (id === 'landuse_residential') paint(x, 'fill-color', c.town)
+    else if (id === 'building') {
+      paint(x, 'fill-color', c.building)
+      paint(x, 'fill-outline-color', c.edge)
+    } else if (/^railway/.test(id)) {
+      paint(x, 'line-color', /dash/.test(id) ? c.gap : c.rail)
+      const wide = !/dash/.test(id)
+      if (!/service/.test(id)) x.minzoom = 10
+      paint(x, 'line-width', [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        10,
+        wide ? 1 : 0.4,
+        14,
+        wide ? 3 : 1.6,
+        18,
+        wide ? 6 : 4,
+      ])
+    } else if (/casing/.test(id)) paint(x, 'line-color', c.casing)
+    else if (/_inner/.test(id)) paint(x, 'line-color', c.major)
+    else if (/^highway_(minor|path)/.test(id)) paint(x, 'line-color', c.minor)
+    else if (/pier/.test(id)) paint(x, x.type === 'fill' ? 'fill-color' : 'line-color', c.land)
+    else if (/aeroway/.test(id)) paint(x, x.type === 'fill' ? 'fill-color' : 'line-color', c.town)
+    else if (/boundary/.test(id)) paint(x, 'line-color', c.edge)
+    if (id === 'highway-name-major') x.minzoom = 14.4
+    if (x.type === 'symbol') {
+      if (x.layout?.['text-field']) x.layout['text-field'] = name
+      paint(x, 'text-color', /^label/.test(id) ? c.place : c.text)
+      paint(x, 'text-halo-color', c.halo)
+      paint(x, 'text-halo-width', 1.4)
+    }
+  }
+  layers.push({
+    id: 'station-names',
+    type: 'symbol',
+    source: 'openmaptiles',
+    'source-layer': 'poi',
+    minzoom: 13.2,
+    filter: ['all', ['==', ['get', 'class'], 'railway'], ['==', ['get', 'subclass'], 'station']],
+    layout: {
+      'text-field': name,
+      'text-font': ['Noto Sans Regular'],
+      'text-size': 11.5,
+      'text-padding': 8,
+    },
+    paint: { 'text-color': c.text, 'text-halo-color': c.halo, 'text-halo-width': 1.5 },
+  } as Layer)
+  return { ...style, layers }
+}
+let download: Promise<StyleSpecification> | undefined
+const getStyle = () =>
+  (download ??= fetch(source)
+    .then((r) => {
+      if (!r.ok) throw Error('Map style ' + r.status)
+      return r.json() as Promise<StyleSpecification>
+    })
+    .catch((e: unknown) => {
+      download = undefined
+      throw e
+    }))
+export const canDraw = () => {
+  if (typeof WebGL2RenderingContext === 'undefined') return false
+  try {
+    return !!document.createElement('canvas').getContext('webgl2')
+  } catch {
+    return false
+  }
+}
+export async function addStreets(map: L.Map, look: Look, ready: () => void, alive: () => boolean) {
+  const style = await getStyle()
+  if (!alive()) return
+  const pane = map.createPane('streets')
+  pane.style.zIndex = '180'
+  pane.style.pointerEvents = 'none'
+  const layer = Leaflet.maplibreGL({
+    style: quiet(style, look),
+    pane: 'streets',
+    interactive: false,
+    attributionControl: false,
+    fadeDuration: 0,
+  } as Parameters<typeof Leaflet.maplibreGL>[0])
+  layer.addTo(map)
+  map.attributionControl?.addAttribution(credit)
+  const gl = layer.getMaplibreMap() as unknown as GlMap
+  gl.once('load', ready)
+  return {
+    look: (next: Look) => gl.setStyle(quiet(style, next)),
+    remove: () => {
+      map.attributionControl?.removeAttribution(credit)
+      layer.remove()
+    },
+  }
+}

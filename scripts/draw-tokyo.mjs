@@ -98,7 +98,7 @@ for (const name of sources) {
           continue
         placed.push({ x, y, name })
         labels.push(
-          `<text transform="translate(${x} ${y}) rotate(${angle})" font-size="${layer === 'place' ? 31 : 23}" stroke="#ffffff" stroke-opacity=".77" stroke-width="5" paint-order="stroke" fill="${layer === 'place' ? '#596c6c' : '#777c74'}" text-anchor="middle">${esc(name)}</text>`,
+          `<text transform="translate(${x} ${y}) rotate(${angle})" font-size="${layer === 'place' ? 31 : 23}" stroke="#ffffff" stroke-opacity=".77" stroke-width="5" paint-order="stroke" fill="${layer === 'place' ? '#26414b' : '#7d8a8c'}" text-anchor="middle">${esc(name)}</text>`,
         )
         continue
       }
@@ -140,12 +140,12 @@ for (const name of sources) {
       ? `<path fill="none" stroke="${color}" stroke-width="${width * scale}" d="${lines[key]}" ${more}/>`
       : ''
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${W}" viewBox="0 0 4096 4096" stroke-linecap="round" stroke-linejoin="round">
- <rect width="4096" height="4096" fill="#eeeee9"/>${fill('commercial', '#ebe6e3')}${fill('campus', '#e3e8df')}${fill('park', '#c5dfc9')}
- ${fill('water', '#abd5e5')}${stroke('river', '#add7e6', 9)}
- ${stroke('lane', '#fafaf7', 2.6)}${stroke('street', '#ffffff', 4.4)}
- ${stroke('main', '#d3d6cf', 9)}${stroke('major', '#d2cfc1', 12)}
- ${stroke('main', '#fffffb', 6.4)}${stroke('major', '#fff4d2', 9.2)}
- ${stroke('rail', '#a2abb0', 4.6)}${stroke('rail', '#ffffff', 2.2, 'stroke-dasharray="' + 7 * scale + ' ' + 7 * scale + '"')}
+ <rect width="4096" height="4096" fill="#f4f3ef"/>${fill('commercial', '#efede8')}${fill('campus', '#e9ebe2')}${fill('park', '#cfe2c6')}
+ ${fill('water', '#bfd9e4')}${stroke('river', '#bfd9e4', 9)}
+ ${stroke('lane', '#fbfaf8', 2.6)}${stroke('street', '#ffffff', 4.4)}
+ ${stroke('main', '#dcd7cb', 9)}${stroke('major', '#dcd7cb', 12)}
+ ${stroke('main', '#ffffff', 6.4)}${stroke('major', '#ffffff', 9.2)}
+ ${stroke('rail', '#8fa0a8', 4.6)}${stroke('rail', '#ffffff', 2.2, 'stroke-dasharray="' + 7 * scale + ' ' + 7 * scale + '"')}
  <g font-family="Hiragino Sans, Noto Sans CJK JP, sans-serif">${labels.join('')}</g></svg>`
   const info = await sharp(Buffer.from(svg)).webp({ quality: 83, effort: 4 }).toFile(file)
   if (check) {

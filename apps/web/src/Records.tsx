@@ -1,5 +1,13 @@
 import { useState } from 'react'
-import { tokyoTime, yen, type Viewing, type Inquiry, type Application } from '@iesora/shared'
+import {
+  localTime,
+  pick,
+  tokyoTime,
+  yen,
+  type Viewing,
+  type Inquiry,
+  type Application,
+} from '@iesora/shared'
 import { useShell, go } from './state'
 import {
   Action,
@@ -237,7 +245,7 @@ export function Inquiries({ side = 'me' }: { side?: 'me' | 'partner' | 'admin' }
   )
 }
 export function Viewings({ partner = false }: { partner?: boolean }) {
-  const { t, api } = useShell()
+  const { t, api, lang } = useShell()
   return (
     <RecordsList<Viewing> path={partner ? '/partner/viewings' : '/me/viewings'}>
       {(v) => {
@@ -256,7 +264,12 @@ export function Viewings({ partner = false }: { partner?: boolean }) {
             </p>
             {(v.confirmedSlot ? [v.confirmedSlot] : v.candidateSlots).map((slot, i) => (
               <div className="head" key={i}>
-                <b>{slotText(slot)}</b>
+                <b>
+                  {slotText(slot)}
+                  {!partner && localTime(slot.startAt, lang) && (
+                    <small>{localTime(slot.startAt, lang)}</small>
+                  )}
+                </b>
                 {confirm ? (
                   <ConfirmAction
                     title={t('confirm')}
@@ -287,7 +300,36 @@ export function Viewings({ partner = false }: { partner?: boolean }) {
               </p>
             )}
             {v.note && <p>{v.note}</p>}
+            {!partner && v.mode === 'online' && v.status === 'confirmed' && v.meetingPlace && (
+              <p className="muted">
+                {pick(lang)(
+                  '把上面的链接发给家人，可以一起看。',
+                  '上のリンクを家族に送れば一緒に見られます。',
+                  'Send the link above to family and they can join.',
+                )}
+              </p>
+            )}
+            {v.recordingUrl && (
+              <a className="soft fit" href={v.recordingUrl} target="_blank" rel="noreferrer">
+                {pick(lang)('看录像', '録画を見る', 'Watch the recording')}
+              </a>
+            )}
             <div className="actions">
+              {partner && ['confirmed', 'completed'].includes(v.status) && (
+                <ConfirmAction
+                  title={pick(lang)('留下录像', '録画を共有', 'Add recording')}
+                  work={(fd) => api.post(prefix + '/recording', { url: textOf(fd, 'url') })}
+                >
+                  <label>
+                    {pick(lang)(
+                      '录像链接（https 开头）',
+                      '録画のリンク（https）',
+                      'Recording link (https)',
+                    )}
+                    <input name="url" type="url" required pattern="https://.*" maxLength={500} />
+                  </label>
+                </ConfirmAction>
+              )}
               {confirm && (
                 <ConfirmAction
                   title={t('propose')}

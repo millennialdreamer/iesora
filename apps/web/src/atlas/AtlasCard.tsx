@@ -1,45 +1,53 @@
 import { SiteLink } from '../sitePaths'
-import { useMemo, useState } from 'react'
 import {
   ChevronRight,
   CircleCheck,
   CircleAlert,
+  CircleHelp,
+  Star,
   CirclePlus,
+  Clock3,
+  EyeOff,
   Footprints,
   MapPin,
   TrainFront,
   CheckCircle2,
+  Undo2,
 } from 'lucide-react'
 import {
-  atlasArt,
   budgetGap,
-  featureText,
+  confirmedText,
+  eligibility,
+  eligibleText,
   knownInitial,
+  legText,
   localized,
+  pick,
+  tripText,
   yen,
+  type Lang,
   type Property,
+  type Offer,
+  replyText,
 } from '@iesora/shared'
 import { useShell, useData, Dialog, Loading } from '../state'
 import { FavoriteButton } from '../Home'
 import { Costs } from '../Detail'
+import { saveDevice, useDeviceStore, type HideReason } from '../device'
+import { Gallery, useCover } from './Gallery'
 import { atlasCopy } from './copy'
 export function PreviewArt({ p }: { p: Property }) {
-  const { lang, api } = useShell()
-  const [failed, setFailed] = useState<string>()
-  const image = p.photos[0]
-  const src = image && api.asset(image.thumbnailUrl || image.url)
-  const art = useMemo(() => (src && failed !== src ? undefined : atlasArt(p)), [p, src, failed])
-  const c = atlasCopy(lang)
+  const cover = useCover(p)
   return (
     <div className="at-art">
       <img
         alt={p.title}
         loading="lazy"
-        onError={art ? undefined : () => setFailed(src)}
-        style={art?.kind === 'plan' ? { objectFit: 'contain' } : undefined}
-        src={art ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(art.svg) : src}
+        onError={cover.onError}
+        style={cover.plan ? { objectFit: 'contain' } : undefined}
+        src={cover.src}
       />
-      {art && <span>{c[art.kind]}</span>}
+      {cover.sample && <span>{cover.label}</span>}
     </div>
   )
 }
@@ -56,6 +64,123 @@ type CardProps = {
   showFees: () => void
   list: boolean
 }
+const reasons: HideReason[] = ['price', 'far', 'old', 'small', 'other']
+export const reasonText = (r: HideReason, lang: Lang) => {
+  const l = pick(lang)
+  return {
+    price: l('太贵', '高い', 'Too expensive'),
+    far: l('太远', '遠い', 'Too far'),
+    old: l('太旧', '古い', 'Too old'),
+    small: l('太小', '狭い', 'Too small'),
+    other: l('就是不喜欢', 'その他', 'Not for me'),
+  }[r]
+}
+/** One tap hides the home. The reason is optional and can be added while the undo bar is showing. */
+export function HideButton({ p }: { p: Property }) {
+  const { lang } = useShell()
+  const text = pick(lang)('不要这套', '表示しない', 'Hide this home')
+  return (
+    <button
+      type="button"
+      className="at-add at-hide"
+      title={text}
+      aria-label={text + ' · ' + p.title}
+      onClick={() => saveDevice((d) => ({ hidden: { ...d.hidden, [p.id]: 'other' } }))}
+    >
+      <EyeOff />
+    </button>
+  )
+}
+export function HiddenBar({ p, close }: { p: Property; close: () => void }) {
+  const { lang } = useShell()
+  const l = pick(lang)
+  const { hidden } = useDeviceStore()
+  return (
+    <div className="at-hidden" role="status">
+      <p>
+        {l('已隐藏', '非表示にしました', 'Hidden')} <b>{p.title}</b>
+      </p>
+      <div>
+        {reasons.map((r) => (
+          <button
+            type="button"
+            key={r}
+            aria-pressed={hidden[p.id] === r && r !== 'other'}
+            onClick={() => {
+              saveDevice((d) => ({ hidden: { ...d.hidden, [p.id]: r } }))
+              close()
+            }}
+          >
+            {reasonText(r, lang)}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        className="at-undo"
+        onClick={() => {
+          saveDevice((d) => {
+            const next = { ...d.hidden }
+            delete next[p.id]
+            return { hidden: next }
+          })
+          close()
+        }}
+      >
+        <Undo2 size={15} /> {l('撤回', '元に戻す', 'Undo')}
+      </button>
+    </div>
+  )
+}
+export function StatusPills({ p }: { p: Property & { offers?: Offer[] } }) {
+  const { lang } = useShell()
+  const { profile } = useDeviceStore()
+  const seen = confirmedText(p, lang)
+  const can = profile && eligibility(profile, p)
+  return (
+    <div className="at-pills">
+      {can && (
+        <span className={can.ok ? 'good' : 'ask'} title={eligibleText(can, lang)}>
+          {can.ok ? <CircleCheck /> : <CircleHelp />}
+          {eligibleText(can, lang)}
+        </span>
+      )}
+      <span className={seen.old ? 'old' : ''}>
+        <Clock3 />
+        {seen.text}
+      </span>
+      {(p.savings ?? 0) > 1 && (
+        <span className="good">
+          <Star />
+          {pick(lang)('省钱 ' + p.savings + ' 星', '節約度' + p.savings, 'Savings ' + p.savings + '/3')}
+        </span>
+      )}
+      {replyText(p.agent, lang) && <span>{replyText(p.agent, lang)}</span>}
+      {p.offers && (
+        <details className="at-offers">
+          <summary>
+            {pick(lang)(
+              p.offers.length + ' 家中介都有',
+              p.offers.length + '社が掲載',
+              p.offers.length + ' agencies',
+            )}
+          </summary>
+          {p.offers.map((o) => (
+            <SiteLink key={o.id} href={'/rent/' + o.id}>
+              {o.company}
+              <b>
+                {o.initial === undefined
+                  ? yen(o.monthly)
+                  : pick(lang)('入住 ', '初期 ', 'Move-in ') + yen(o.initial)}
+              </b>
+              <small>{replyText(o, lang)}</small>
+            </SiteLink>
+          ))}
+        </details>
+      )}
+    </div>
+  )
+}
 export function AtlasCard({
   p,
   active,
@@ -70,10 +195,12 @@ export function AtlasCard({
   list,
 }: CardProps) {
   const { lang, t } = useShell()
+  const { seen } = useDeviceStore()
   const c = atlasCopy(lang),
     total = knownInitial(p),
     gap = budgetGap(p, ceiling)
-  const station = p.stations.find((s) => s.stationId === stationId) ?? p.stations[0]
+  const wanted = stationId?.split(',') ?? []
+  const station = p.stations.find((s) => wanted.includes(s.stationId)) ?? p.stations[0]
   const minutes = station?.walkMin ?? p.walkMin
   const stop = station?.station ? localized(station.station, lang) : p.nearestStation
   const walk = c.l(
@@ -81,19 +208,14 @@ export function AtlasCard({
     stop + '駅 徒歩' + minutes + '分',
     stop + ' · ' + minutes + ' min',
   )
-  const commute = p.commute?.walkMin
   const href = '/rent/' + p.id
   const buttonTitle = compare ? c.compareOff : c.compareOn
-  const floor = lang === 'zh' ? p.floor + ' 楼' : p.floor + (lang === 'ja' ? '階' : 'F')
-  const facts = [
-    p.layout,
-    p.sizeSqm + ' m²',
-    floor,
-    p.orientation ? featureText(p.orientation, lang) : null,
-  ].filter(Boolean)
+  const viewed = seen.includes(p.id)
   return (
     <article
-      className={'at-card' + (active ? ' chosen' : '') + (preview ? ' preview' : '')}
+      className={
+        'at-card' + (active ? ' chosen' : '') + (preview ? ' preview' : '') + (viewed ? ' viewed' : '')
+      }
       data-card={p.id}
       onMouseEnter={() => {
         if (!list) hover(p.id)
@@ -104,13 +226,13 @@ export function AtlasCard({
       }}
     >
       <div className="at-card-body">
-        <SiteLink href={href} aria-label={c.more + ' · ' + p.title} className="at-photo">
-          <PreviewArt p={p} />
-        </SiteLink>
+        <Gallery p={p} href={href} />
         <div className="at-card-content">
           <div className="at-card-head">
             <h3>
-              <SiteLink href={href}>{p.title}</SiteLink>
+              <SiteLink href={href} aria-label={c.more + ' · ' + p.title}>
+                {p.title}
+              </SiteLink>
             </h3>
             <button
               type="button"
@@ -121,30 +243,9 @@ export function AtlasCard({
               onClick={add}
             >
               {compare ? <CheckCircle2 /> : <CirclePlus />}
-              <span>{c.compare}</span>
             </button>
+            <HideButton p={p} />
             <FavoriteButton p={p} />
-          </div>
-          <div className="at-facts">
-            {facts.map((s, i) => (
-              <span key={i}>{s}</span>
-            ))}
-          </div>
-          <div className="at-transport">
-            <span>
-              <TrainFront />
-              {walk}
-            </span>
-            {commute !== undefined && (
-              <b>
-                <Footprints />
-                {c.l(
-                  '到校约 ' + commute + ' 分',
-                  '学校まで約' + commute + '分',
-                  '~' + commute + ' min to campus',
-                )}
-              </b>
-            )}
           </div>
           <div className="at-rent">
             <strong>{yen(p.monthly)}</strong> / {t('month')} <span>{c.mgmt}</span>
@@ -166,6 +267,24 @@ export function AtlasCard({
               </>
             )}
           </div>
+          <div className="at-transport">
+            {p.trip && (
+              <b title={p.trip.rail ? legText(p.trip.rail, lang) : undefined}>
+                {p.trip.rail ? <TrainFront /> : <Footprints />}
+                {tripText(p.trip, lang)}
+              </b>
+            )}
+            {p.trip2 && (
+              <b title={p.trip2.rail ? legText(p.trip2.rail, lang) : undefined}>
+                <TrainFront />
+                {c.l('第二所 ', '2校目 ', '2nd: ') + tripText(p.trip2, lang)}
+              </b>
+            )}
+            <span>
+              {walk} · {p.layout} · {p.sizeSqm} m²
+            </span>
+          </div>
+          <StatusPills p={p} />
         </div>
       </div>
       {(active || list) && (
@@ -191,17 +310,6 @@ export function AtlasCard({
             <ChevronRight size={16} />
           </button>
         </div>
-      )}
-      {!active && !list && (
-        <button
-          className="at-locate"
-          type="button"
-          onClick={choose}
-          aria-label={c.recentre + ' · ' + p.title}
-          title={c.recentre}
-        >
-          <MapPin size={15} />
-        </button>
       )}
     </article>
   )

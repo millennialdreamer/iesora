@@ -1,19 +1,27 @@
+import { around } from './around.js'
 import { z } from 'zod'
 import { Prisma, type Property, type PropertyStatus } from '@prisma/client'
 import {
   calculateItems,
-  commute,
+  cardMoney,
   empty,
   enums,
   extractInput,
   filters,
+  findPlaces,
+  foldText,
   hideInput,
   listingInput,
+  matchHomes,
+  nearSchool,
   page,
+  readFilter,
   schoolInput,
   searchInput,
   sumCosts,
   type CostInput,
+  type Property as SharedProperty,
+  type School,
 } from '@iesora/shared'
 import { db } from './db.js'
 import { route } from './http.js'
@@ -36,6 +44,7 @@ import {
   type Tx,
 } from './core.js'
 import { owned, publicUrl } from './files.js'
+import { raise, suspicions } from './trust.js'
 import { adapters } from './services.js'
 
 export const live = {
@@ -66,6 +75,7 @@ export function project(row: Listing, privileged = false) {
       ...p,
       url: publicUrl(p.fileKey),
       thumbnailUrl: publicUrl(p.fileKey, 400),
+      ...(p.stagedKey ? { stagedUrl: publicUrl(p.stagedKey) } : {}),
     })),
   }
 }
@@ -114,27 +124,6 @@ export async function setCosts(
   await tx.costItem.deleteMany({ where: { ownerType, ownerId } })
   await tx.costItem.createMany({ data })
 }
-const normalize = (s: string) =>
-  s
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[\s・]/g, '')
-    .replace(/[ァ-ヶ]/g, (x) => String.fromCharCode(x.charCodeAt(0) - 96))
-function match(q: string, parts: (string | null | undefined)[]) {
-  return !q || parts.some((s) => s && normalize(s).includes(q))
-}
-function hasName(
-  r: { nameJa: string; nameZh: string; nameKana: string; aliases: string[]; nameEn?: string | null },
-  q: string,
-) {
-  return match(q, [r.nameJa, r.nameZh, r.nameKana, r.nameEn, ...r.aliases])
-}
-function near(
-  p: { firstSchoolId: string | null; lat: number; lng: number },
-  s: { id: string; lat: number; lng: number },
-) {
-  return p.firstSchoolId === s.id || commute(p, s).meters <= 5000
-}
 route(
   'get',
   '/stations',
@@ -142,13 +131,12 @@ route(
   '按日中名称、读音和别名查车站',
   searchInput,
   async ({ input }) => {
-    const q = normalize(input.q ?? '')
-    return paginate(
-      (await db.station.findMany({ orderBy: { nameJa: 'asc' } })).filter(
-        (s) => hasName(s, q) || match(q, s.lines),
-      ),
-      input,
-    )
+    const all = await db.station.findMany({ orderBy: { nameJa: 'asc' } })
+    const line = foldText(input.q ?? '')
+    if (!line) return paginate(all, input)
+    const named = findPlaces(all, input.q!)
+    const served = all.filter((s) => !named.includes(s) && s.lines.some((l) => foldText(l).includes(line)))
+    return paginate([...named, ...served], input)
   },
   'Station[]',
 )
@@ -160,11 +148,10 @@ async function schoolList(input: z.output<typeof schoolInput>, id?: string) {
     }),
     db.property.findMany({ where: live, select: { lat: true, lng: true, firstSchoolId: true } }),
   ])
-  const q = normalize(input.q ?? '')
-  return schools
-    .filter((s) => hasName(s, q))
-    .map((s) => ({ ...s, propertyCount: homes.filter((p) => near(p, s)).length }))
+  const counted = schools
+    .map((s) => ({ ...s, propertyCount: homes.filter((p) => nearSchool(p, s)).length }))
     .sort((a, b) => b.propertyCount - a.propertyCount)
+  return foldText(input.q ?? '') ? findPlaces(counted, input.q!) : counted
 }
 route(
   'get',
@@ -185,67 +172,37 @@ route(
   'School',
 )
 export async function listings(input: z.output<typeof filters>) {
-  const school = input.schoolId
-    ? found(await db.school.findUnique({ where: { id: input.schoolId } }))
-    : null
-  const q = normalize(input.q ?? ''),
-    area = normalize(input.area ?? '')
+  const wanted = [input.schoolId, input.school2].filter((id): id is string => !!id)
+  const schools = await db.school.findMany({ where: { id: { in: wanted } } })
+  for (const id of wanted) found(schools.find((s) => s.id === id))
   const data = await db.property.findMany({
-    where: {
-      ...live,
-      agentId: input.agentId,
-      layout: input.layouts ? { in: input.layouts } : undefined,
-      tags: input.tags ? { hasEvery: input.tags } : undefined,
-      sizeSqm: { gte: input.sizeMin, lte: input.sizeMax },
-      stations: { some: { stationId: input.stationId, walkMin: { lte: input.walkMax } } },
-    },
+    where: { ...live, agentId: input.agentId },
     include: withListing,
     orderBy: [{ publishedAt: 'desc' }, { id: 'asc' }],
   })
-  const results = data
-    .filter((p) => {
-      if (p.rent + p.mgmtFee < (input.rentMin ?? 0) || p.rent + p.mgmtFee > (input.rentMax ?? Infinity))
-        return false
-      if (!match(area, [p.city, p.prefecture, p.addressPublic])) return false
-      if (school && input.mode !== 'all' && !near(p, school)) return false
-      return (
-        !q ||
-        match(q, [p.title, p.city, p.prefecture, p.addressPublic, p.layout]) ||
-        p.stations.some((s) => hasName(s.station, q)) ||
-        !!(p.firstSchool && hasName(p.firstSchool, q))
-      )
-    })
-    .map((row) => ({ ...project(row), commute: school ? commute(row, school) : undefined }))
-  if (input.sort === 'rentAsc') results.sort((a, b) => a.monthly - b.monthly)
-  else if (input.sort === 'walkAsc') results.sort((a, b) => a.walkMin - b.walkMin)
-  else if (school && input.sort === 'recommended')
-    results.sort((a, b) => a.commute!.meters - b.commute!.meters)
-  return results
+  const values: Record<string, unknown> = input
+  const filter = readFilter(
+    { get: (key) => (values[key] == null ? null : String(values[key])) },
+    schools as unknown as School[],
+  )
+  // Prisma dates are compared as the strings the clients receive.
+  const rows = JSON.parse(
+    JSON.stringify(await cardCosts(data.map((row) => project(row)))),
+  ) as SharedProperty[]
+  return matchHomes(rows, filter)
 }
-async function cardCosts<T extends { id: string }>(result: {
-  items: T[]
-  total: number
-  nextCursor: string | null
-}) {
+/** Money shown on cards comes from the same breakdown as the detail page. */
+export async function cardCosts<T extends { id: string; rent: number; mgmtFee: number }>(homes: T[]) {
   const rows = await db.costItem.findMany({
-    where: { ownerType: 'property', ownerId: { in: result.items.map((p) => p.id) } },
-    select: { ownerId: true, confirmed: true, amount: true },
+    where: { ownerType: 'property', ownerId: { in: homes.map((p) => p.id) } },
+    select: { ownerId: true, code: true, confirmed: true, amount: true, refundable: true },
   })
   const groups = new Map<string, typeof rows>()
-  for (const item of rows) {
-    const entries = groups.get(item.ownerId) ?? []
-    entries.push(item)
-    groups.set(item.ownerId, entries)
-  }
-  return {
-    ...result,
-    items: result.items.map((p) => {
-      const items = groups.get(p.id)
-      if (!items) return p
-      const { total, unconfirmed } = sumCosts(items)
-      return { ...p, initialTotal: total, unconfirmedCount: unconfirmed.length }
-    }),
-  }
+  for (const item of rows) groups.set(item.ownerId, [...(groups.get(item.ownerId) ?? []), item])
+  return homes.map((p) => {
+    const items = groups.get(p.id)
+    return items ? { ...p, ...cardMoney(p, items) } : p
+  })
 }
 route(
   'get',
@@ -253,7 +210,7 @@ route(
   'public',
   '按月租含管理费筛选房源',
   filters,
-  async ({ input }) => cardCosts(paginate(await listings(input), input)),
+  async ({ input }) => paginate(await listings(input), input),
   'Property[]',
 )
 route(
@@ -262,7 +219,7 @@ route(
   'public',
   '学校周边与估算通勤',
   filters,
-  async ({ input, id }) => cardCosts(paginate(await listings({ ...input, schoolId: id }), input)),
+  async ({ input, id }) => paginate(await listings({ ...input, schoolId: id }), input),
   'Property[]',
 )
 route(
@@ -331,10 +288,8 @@ route(
         where: { userId_propertyId: { userId: viewer.id, propertyId: id } },
       }))
     // Use the same breakdown as the detail page so both map clients see the same totals.
-    const { items, total, unconfirmed } = info.costs
-    const property = items.length
-      ? { ...info.property, initialTotal: total, unconfirmedCount: unconfirmed.length }
-      : info.property
+    const { items } = info.costs
+    const property = items.length ? { ...info.property, ...cardMoney(info.property, items) } : info.property
     return { ...info, property, isFavorite }
   },
   'PropertyDetail',
@@ -353,6 +308,20 @@ route(
 )
 route(
   'get',
+  '/properties/:id/around',
+  'public',
+  '周边店铺、医院、派出所和官方洪水浸水深度',
+  empty,
+  async ({ id }) => {
+    const home = found(
+      await db.property.findFirst({ where: { id, ...live }, select: { lat: true, lng: true } }),
+    )
+    return around(home.lat, home.lng)
+  },
+  'Around',
+)
+route(
+  'get',
   '/me/favorites',
   'login',
   '已收藏的在架房源',
@@ -363,12 +332,7 @@ route(
       include: { property: { include: withListing } },
       orderBy: newest,
     })
-    return cardCosts(
-      paginate(
-        list.map((v) => project(v.property)),
-        input,
-      ),
-    )
+    return paginate(await cardCosts(list.map((v) => project(v.property))), input)
   },
   'Property[]',
 )
@@ -382,8 +346,12 @@ for (const method of ['put', 'delete'] as const)
     async ({ user, id }) => {
       const pair = { userId: user.id, propertyId: id }
       if (method === 'put') {
-        found(await db.property.findFirst({ where: { id, ...live } }))
-        await db.favorite.upsert({ where: { userId_propertyId: pair }, create: pair, update: {} })
+        const p = found(await db.property.findFirst({ where: { id, ...live } }))
+        await db.favorite.upsert({
+          where: { userId_propertyId: pair },
+          create: { ...pair, monthly: p.rent + p.mgmtFee },
+          update: {},
+        })
       } else await db.favorite.deleteMany({ where: pair })
       return { isFavorite: method === 'put' }
     },
@@ -402,8 +370,8 @@ export const propertyEdges = {
   in_review: ['published', 'rejected'],
   rejected: ['in_review'],
   published: ['hidden', 'rented', 'in_review'],
-  hidden: ['published'],
-  rented: ['published'],
+  hidden: ['published', 'in_review'],
+  rented: ['published', 'in_review'],
 }
 export async function changeProperty(
   tx: Tx,
@@ -439,7 +407,7 @@ export async function saveListing(tx: Tx, userId: string, agentId: string, d: Ed
     await owned(
       tx,
       userId,
-      photos.map((a) => a.fileKey),
+      photos.flatMap((a) => (a.stagedKey ? [a.fileKey, a.stagedKey] : [a.fileKey])),
       'property',
       true,
     )
@@ -466,8 +434,8 @@ export async function saveListing(tx: Tx, userId: string, agentId: string, d: Ed
       orderBy: { sort: 'asc' },
     })
     mustReview ||=
-      JSON.stringify(current.map((x) => [x.fileKey, x.kind, x.sort])) !==
-      JSON.stringify(photos.map((x, i) => [x.fileKey, x.kind, x.sort ?? i]))
+      JSON.stringify(current.map((x) => [x.fileKey, x.kind, x.sort, x.stagedKey])) !==
+      JSON.stringify(photos.map((x, i) => [x.fileKey, x.kind, x.sort ?? i, x.stagedKey ?? null]))
   }
   if (prior && mustReview)
     conflict(!['hidden', 'rented'].includes(prior.status), '请先重新上架或复制为草稿再编辑关键字段')
@@ -577,7 +545,15 @@ for (const action of ['submit', 'republish', 'confirm-available', 'delete'] as c
               ['hidden', 'rented'].includes(p.status) && !p.needsReview,
               '改过关键字段，请先重新审核',
             )
-          const status = action === 'delete' ? 'deleted' : action === 'submit' ? 'in_review' : 'published'
+          const marks = action === 'delete' ? [] : await suspicions(tx, p)
+          if (marks.length) await raise(tx, p, marks)
+          // A doubtful listing never goes straight back online: a person looks first.
+          const status =
+            action === 'delete'
+              ? 'deleted'
+              : action === 'submit' || marks.length
+                ? 'in_review'
+                : 'published'
           await changeProperty(
             tx,
             p,
@@ -661,7 +637,7 @@ route(
       const size = text.match(/([\d.]+)\s*(?:平米|m2|平方)/i)
       const walk = text.match(/(?:徒歩|步行)\s*(\d{1,2})\s*分/)
       const station = (await db.station.findMany()).find((s) =>
-        [s.nameJa, s.nameZh, s.nameKana, ...s.aliases].some((x) => normalize(text).includes(normalize(x))),
+        [s.nameJa, s.nameZh, s.nameKana, ...s.aliases].some((x) => foldText(text).includes(foldText(x))),
       )
       const title = text.match(/(?:标题|物件名|房源名)[:\s]*([^\n,， ]{1,80})/)?.[1]
       if (title) rules.title = title

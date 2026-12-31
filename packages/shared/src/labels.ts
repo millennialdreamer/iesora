@@ -109,6 +109,7 @@ export const v1Labels = {
     ja: '外部取引の報告',
     en: 'Off-platform report',
   },
+  suspicious_listing: { zh: '可疑房源', ja: '要確認の物件', en: 'Suspicious listing' },
   leased_without_deal: {
     zh: '已租但无成交记录',
     ja: '成約記録なし',
@@ -189,6 +190,9 @@ export const v1Labels = {
     ja: 'メッセージ',
     en: 'Messages',
   },
+  prepare: { zh: '入住准备', ja: '入居準備', en: 'Getting ready' },
+  roommates: { zh: '找室友', ja: 'ルームメイト', en: 'Roommates' },
+  searches: { zh: '新房提醒', ja: '新着通知', en: 'New home alerts' },
   notifications: {
     zh: '通知',
     ja: 'お知らせ',

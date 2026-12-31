@@ -15,6 +15,7 @@ import {
   type Statement,
   type StatementDetail,
   type Inquiry,
+  suspicionText,
 } from '@iesora/shared'
 import { useData, useShell, Loading, Empty, useAction } from './state'
 import {
@@ -31,7 +32,7 @@ import {
 import { Applications, Inquiries, Viewings } from './Records'
 import { ListingEditor } from './ListingEditor'
 import { ContractPanel } from './Lease'
-import { roomUrl } from './Home'
+import { useCover } from './atlas/Gallery'
 const partnerTabs = [
   ['', 'overview'],
   ['properties', 'inventory'],
@@ -203,7 +204,7 @@ function Overview({ admin }: { admin: boolean }) {
   )
 }
 function Inventory({ admin }: { admin: boolean }) {
-  const { t, api } = useShell()
+  const { lang, t, api } = useShell()
   const [status, pick] = useState('')
   const src = (admin ? '/admin' : '/partner') + '/properties' + (status ? '?status=' + status : '')
   return (
@@ -240,14 +241,7 @@ function Inventory({ admin }: { admin: boolean }) {
             <>
               <div className="head">
                 <div className="flex">
-                  <img
-                    className="list-thumb"
-                    alt=""
-                    src={p.photos.length ? api.asset(p.photos[0]!.thumbnailUrl) : roomUrl(p.art)}
-                    onError={(e) => {
-                      e.currentTarget.hidden = true
-                    }}
-                  />
+                  <Thumb p={p} />
                   <div>
                     <a href={'/rent/' + p.id}>
                       <h3>
@@ -272,6 +266,11 @@ function Inventory({ admin }: { admin: boolean }) {
                 </div>
               )}
               {p.rejectReason && <p className="note">{p.rejectReason}</p>}
+              {suspicionText(p.suspicion, lang).map((x) => (
+                <p className="note" key={x}>
+                  {x}
+                </p>
+              ))}
               {admin ? (
                 p.status === 'in_review' && (
                   <div className="actions">
@@ -612,7 +611,7 @@ function Moderation({ tab }: { tab: string }) {
               {r.agent?.company} · {r.inquiry?.propertySnapshot.title} {r.inquiry?.no}
             </p>
             <small>{tokyoTime(r.createdAt)}</small>
-            <p>{r.note || r.result || r.adminNote}</p>
+            <p>{suspicionText(r.note, lang).join(' · ') || r.note || r.result || r.adminNote}</p>
             <div className="actions">
               {tab === 'claims' && r.status === 'pending' ? (
                 <>
@@ -708,4 +707,8 @@ function Rules() {
       </button>
     </form>
   )
+}
+function Thumb({ p }: { p: Property }) {
+  const cover = useCover(p)
+  return <img className="list-thumb" alt="" src={cover.src} onError={cover.onError} />
 }

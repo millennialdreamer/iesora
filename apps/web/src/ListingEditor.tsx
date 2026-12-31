@@ -8,6 +8,10 @@ import {
   type ListingInput,
   type Station,
   type School,
+  pick,
+  roomKeys,
+  roomName,
+  type RoomKey,
 } from '@iesora/shared'
 import { useShell, go, useAction, useData, Loading } from './state'
 import { FileField, PrivateFile, textOf } from './Controls'
@@ -145,6 +149,8 @@ function ListingForm({
   const { api, t, toast, lang } = useShell(),
     { run, pending } = useAction()
   const [photos, set] = useState(d.photos ?? [])
+  const patchPhoto = (i: number, patch: Partial<(typeof photos)[number]>) =>
+    set((all) => all.map((x, n) => (n === i ? { ...x, ...patch } : x)))
   const [stops, select] = useState(
     d.stations?.length ? d.stations : [{ stationId: '', line: '', walkMin: 5 }],
   )
@@ -195,7 +201,13 @@ function ListingForm({
               walkMin,
               sort,
             })),
-            photos: photos.map(({ fileKey, kind }, sort) => ({ fileKey, kind, sort })),
+            photos: photos.map(({ fileKey, kind, room, stagedKey }, sort) => ({
+              fileKey,
+              kind,
+              sort,
+              room: room as RoomKey | null | undefined,
+              stagedKey,
+            })),
             costItems: readCosts(f),
           }
           const checked = listingInput.safeParse(values)
@@ -350,13 +362,44 @@ function ListingForm({
           />
         ))}
       </div>
-      <div className="chips">
+      <div className="chips photo-edit">
         {photos.map((p, i) => (
           <div key={p.fileKey}>
             <PrivateFile fileKey={p.fileKey} image />
             <button type="button" className="link" onClick={() => set(photos.filter((_, n) => n !== i))}>
               × {t(p.kind === 'photo' ? 'photos' : 'floorplan')}
             </button>
+            {p.kind === 'photo' && (
+              <>
+                <select
+                  aria-label={pick(lang)('这张拍的是哪里', '写真の部屋', 'Which room is this')}
+                  value={p.room ?? ''}
+                  onChange={(e) => patchPhoto(i, { room: (e.target.value || null) as RoomKey | null })}
+                >
+                  <option value="">{pick(lang)('哪个房间', '部屋を選ぶ', 'Which room')}</option>
+                  {roomKeys.map((k) => (
+                    <option key={k} value={k}>
+                      {roomName(k, lang)}
+                    </option>
+                  ))}
+                </select>
+                {p.stagedKey ? (
+                  <button type="button" className="link" onClick={() => patchPhoto(i, { stagedKey: null })}>
+                    × {pick(lang)('摆家具的 AI 图', '家具配置のAI画像', 'AI furnished image')}
+                  </button>
+                ) : (
+                  <FileField
+                    purpose="property"
+                    label={pick(lang)(
+                      '加摆家具的 AI 图',
+                      '家具配置のAI画像を追加',
+                      'Add AI furnished image',
+                    )}
+                    onReady={(stagedKey) => patchPhoto(i, { stagedKey })}
+                  />
+                )}
+              </>
+            )}
           </div>
         ))}
       </div>

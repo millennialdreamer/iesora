@@ -259,6 +259,8 @@ test('Tokyo boundary, scheduled last-month generation once and 14-day availabili
   const next = period(monthOf()).lt
   assert.ok(await previousMonth(next))
   assert.equal(await previousMonth(next), 0)
+  // Demo listings were confirmed on different days. Start the 14-day clock together.
+  await db.property.updateMany({ data: { availabilityConfirmedAt: new Date() } })
   assert.equal(await retireExpired(new Date(Date.now() + 13 * day)), 0)
   await post('/properties/' + id + '/confirm-available', {}, a)
   assert.equal(await retireExpired(new Date(Date.now() + 14 * day + 1000)), 20)

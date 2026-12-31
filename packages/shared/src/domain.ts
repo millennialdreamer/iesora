@@ -1,4 +1,5 @@
 import { enums } from './enums.js'
+import type { RailTrip } from './rail.js'
 import type { CostInput } from './validation.js'
 export const languages = { zh: '简体中文', ja: '日本語', en: 'English' } as const
 export type Lang = keyof typeof languages
@@ -24,6 +25,8 @@ export type Agent = Identified & {
   licenseNo: string
   rating: number
   creditScore: number
+  /** Median minutes to a first answer; null until there are enough inquiries to be fair. */
+  replyMinutes?: number | null
   dealCount: number
   reviewCount: number
   activeListings: number
@@ -126,8 +129,22 @@ export type Property = Row & {
     url: string
     thumbnailUrl: string
     sort: number
+    /** Which room it shows, when the agent said so. */
+    room?: string | null
+    /** The same empty room with furniture added by AI. */
+    stagedKey?: string | null
+    stagedUrl?: string
   }[]
   commute?: { meters: number; walkMin: number; estimated: true }
+  /** Quickest estimated door-to-door trip to the chosen school, and to a second one if picked. */
+  trip?: { minutes: number; rail?: RailTrip }
+  trip2?: { minutes: number; rail?: RailTrip }
+  /** Average real monthly spend over the first year, deposit excluded. */
+  yearAverage?: number
+  /** How many big one-off charges this home skips, 0 to 3. */
+  /** Set for the platform team only. */
+  suspicion?: string | null
+  savings?: number
   initialTotal?: number
   unconfirmedCount?: number
 }
@@ -145,9 +162,26 @@ export type Filter = {
   walkMax?: number
   layouts?: string[]
   tags?: Tag[]
-  sort?: 'recommended' | 'rentAsc' | 'walkAsc' | 'newest'
+  sort?: 'recommended' | 'rentAsc' | 'walkAsc' | 'newest' | 'tripAsc' | 'yearAsc'
+  school2?: string
+  to?: string
+  prefer?: Tag[]
+  need?: Tag[]
+  tripMax?: number
+  transferMax?: number
+  moveIn?: string
+  freshDays?: number
+  saveMin?: number
+  poly?: string
   limit?: number
   cursor?: string
+}
+/** Where alerts go. `line.code` is present only right after asking for one. */
+export type AlertWay = {
+  channel: string
+  available: string[]
+  hasEmail: boolean
+  line: { linked: boolean; addUrl: string | null; code: string | null }
 }
 export type Brief = Pick<Property, 'id' | 'title' | 'rent' | 'mgmtFee' | 'art' | 'layout' | 'status'>
 export type Parties = { property: Brief; agent: Agent; student: { id: string; nickname: string } }
@@ -185,6 +219,8 @@ export type Viewing = Row &
     contactValue: string
     note: string | null
     meetingPlace: string | null
+    /** A link the agent leaves after an online viewing. */
+    recordingUrl: string | null
     status: Values<'ViewingStatus'>
     cancelReason: string | null
   }
@@ -296,4 +332,11 @@ export function localized(s: School | Station, lang: Lang) {
       ? ('nameEn' in s ? s.nameEn : s.aliases[0]) || s.nameJa
       : s.nameJa
 }
+/** The nearest station and the school in the reader's language. */
+export const stopOf = (
+  p: Pick<Property, 'nearestStation'> & Partial<Pick<Property, 'stations'>>,
+  lang: Lang,
+) => (p.stations?.[0]?.station ? localized(p.stations[0].station, lang) : p.nearestStation)
+export const schoolOf = (p: Pick<Property, 'firstSchool' | 'school'>, lang: Lang) =>
+  p.firstSchool ? localized(p.firstSchool, lang) : p.school
 export const guideSlugs = ['initial-costs', 'online-viewing', 'walk-the-route']

@@ -421,6 +421,66 @@ export function statusLabel(status: string, lang: Lang) {
   return common[status]?.[lang === 'zh' ? 0 : lang === 'ja' ? 1 : 2] ?? featureText(status, lang)
 }
 
+/** Alerts written as a full sentence; other notices keep their short label. */
+export function noticeText(n: { type: string; params: Record<string, string> }, lang: Lang) {
+  const p = n.params
+  const l = (zh: string, ja: string, en: string) => (lang === 'zh' ? zh : lang === 'ja' ? ja : en)
+  const money = (v?: string) => '¥' + Number(v ?? 0).toLocaleString('en-US')
+  return (
+    {
+      'search.new': l(
+        '「' + p.title + '」有 ' + p.count + ' 套新房：' + p.homes,
+        '「' + p.title + '」に新着' + p.count + '件：' + p.homes,
+        p.count + ' new for “' + p.title + '”: ' + p.homes,
+      ),
+      'favorite.price': l(
+        p.title + '降价了：每月 ' + money(p.from) + ' → ' + money(p.to),
+        p.title + 'が値下げ：月額 ' + money(p.from) + ' → ' + money(p.to),
+        p.title + ' got cheaper: ' + money(p.from) + ' → ' + money(p.to) + ' a month',
+      ),
+      'favorite.applied': l(
+        p.title + '已有人申请，想要就尽快问中介',
+        p.title + 'に申込みが入りました',
+        'Someone applied for ' + p.title,
+      ),
+      'favorite.gone': l(
+        p.title + '已下架',
+        p.title + 'は掲載終了しました',
+        p.title + ' is no longer listed',
+      ),
+      'favorite.back': l(
+        p.title + '又可以申请了',
+        p.title + 'が再び募集中です',
+        p.title + ' is available again',
+      ),
+      'list.note': l(
+        p.author + '给' + p.title + '打了分',
+        p.author + 'さんが' + p.title + 'を評価しました',
+        p.author + ' rated ' + p.title,
+      ),
+      'roommate.hello': l(
+        p.title + '想和你合租，去看看',
+        p.title + 'さんからルームシェアの声がけ',
+        p.title + ' would like to share a home with you',
+      ),
+      'roommate.accepted': l(
+        p.title + '答应了，可以看到联系方式了',
+        p.title + 'さんが承諾しました。連絡先を確認できます',
+        p.title + ' said yes. You can see their contact now',
+      ),
+      'viewing.recording': l(
+        '中介留下了看房录像',
+        '内見の録画が届きました',
+        'The viewing recording is ready',
+      ),
+      'viewing.note': l(
+        '看完' + p.title + '了吗？趁记得，写几句',
+        p.title + 'の内見メモを残しましょう',
+        'Just saw ' + p.title + '? Jot it down while it is fresh',
+      ),
+    } as Record<string, string>
+  )[n.type]
+}
 export function noticeLabel(type: string, lang: Lang) {
   const t = translator(lang)
   const [topic, action] = type.split('.')
@@ -436,7 +496,12 @@ export function noticeLabel(type: string, lang: Lang) {
     report: t('reports'),
     contract: t('contract'),
     claim: t('claims'),
+    search: lang === 'zh' ? '新房提醒' : lang === 'ja' ? '新着通知' : 'New homes',
+    favorite: t('favorites'),
+    list: lang === 'zh' ? '共享清单' : lang === 'ja' ? '共有リスト' : 'Shared list',
   }
+  if (topic === 'roommate') return lang === 'zh' ? '找室友' : lang === 'ja' ? 'ルームメイト' : 'Roommates'
+  if (['search', 'favorite', 'list'].includes(topic!)) return label[topic!]!
   return [label[topic!] || t('notification'), action ? statusLabel(action, lang) : '']
     .filter(Boolean)
     .join(' · ')

@@ -1,6 +1,11 @@
 import { useState } from 'react'
-import { Text, View, Switch, Image } from 'react-native'
+import { Switch, Image, Linking } from 'react-native'
+import { Text, View, ScrollView } from './native'
 import {
+  creditNote,
+  localTime,
+  pick,
+  noReviews,
   statusLabel,
   tokyoTime,
   yen,
@@ -17,6 +22,11 @@ import { Command, List, Select, SelectFile, Submit, useTimes, timeRange } from '
 import { Profile } from './Auth'
 import { Card } from './Browse'
 import { Notifications } from './Messages'
+import { Alerts } from './NativePlans'
+import { copyOut } from './HomeLife'
+import { JourneyLine, Prepare, Roommates } from './Prepare'
+import { SavedHomes, SharedHomes } from './Together'
+import { saveDevice, useDevice } from './device'
 import { Lease, MobileContract } from './Lease'
 import { Staff } from './Staff'
 
@@ -24,13 +34,22 @@ export function Account() {
   const { user, route, api, lang, t, login, signOut, navigate } = useApp()
   const tab = route.sub ?? ''
   if (tab === 'agents') return <AgentInfo id={route.id} />
-  if (!user) return <Button label={t('login')} action={login} />
+  if (!user)
+    return (
+      <>
+        <Button label={t('login')} action={login} />
+        <Look />
+      </>
+    )
   const items: Label[] =
     user.role === 'student'
       ? [
           'inquiries',
           'viewings',
           'favorites',
+          'searches',
+          'prepare',
+          'roommates',
           'leases',
           'reports',
           'notifications',
@@ -40,33 +59,49 @@ export function Account() {
           'agents',
         ]
       : ['notifications', 'profile', 'settings', 'reports']
+  const chips = [...items]
+    .sort((x, y) => Number(y === tab) - Number(x === tab))
+    .map((k) => (
+      <Chip key={k} label={t(k)} selected={tab === k} action={() => navigate({ tab: 'me', sub: k })} />
+    ))
   return (
     <>
       <View style={ui.between}>
         <Text style={ui.h1}>{user.nickname}</Text>
         <Button mode="link" label={t('logout')} action={signOut} />
       </View>
-      <View style={ui.row}>
-        {items.map((k) => (
-          <Chip key={k} label={t(k)} selected={tab === k} action={() => navigate({ tab: 'me', sub: k })} />
-        ))}
-      </View>
+      {tab ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flexGrow: 0 }}
+          contentContainerStyle={{ gap: 8 }}
+        >
+          <Chip label={'‹ ' + t('me')} action={() => navigate({ tab: 'me' })} />
+          {chips}
+        </ScrollView>
+      ) : (
+        <View style={ui.row}>{chips}</View>
+      )}
       {!tab ? (
-        <View style={ui.box}>
-          {user.avatarUrl && (
-            <Image
-              style={{ width: 55, height: 55, borderRadius: 28 }}
-              source={{ uri: api.asset(user.avatarUrl) }}
+        <>
+          {user.role === 'student' && <JourneyLine />}
+          <View style={ui.box}>
+            {user.avatarUrl && (
+              <Image
+                style={{ width: 55, height: 55, borderRadius: 28 }}
+                source={{ uri: api.asset(user.avatarUrl) }}
+              />
+            )}
+            <Text style={ui.text}>{user.email || user.phone}</Text>
+            <Button mode="soft" label={t('messages')} action={() => navigate({ tab: 'messages' })} />
+            <Button
+              mode="soft"
+              label={t('notifications')}
+              action={() => navigate({ tab: 'me', sub: 'notifications' })}
             />
-          )}
-          <Text style={ui.text}>{user.email || user.phone}</Text>
-          <Button mode="soft" label={t('messages')} action={() => navigate({ tab: 'messages' })} />
-          <Button
-            mode="soft"
-            label={t('notifications')}
-            action={() => navigate({ tab: 'me', sub: 'notifications' })}
-          />
-        </View>
+          </View>
+        </>
       ) : tab === 'inquiries' ? (
         <Inquiries />
       ) : tab === 'viewings' ? (
@@ -78,7 +113,15 @@ export function Account() {
       ) : tab === 'notifications' ? (
         <Notifications />
       ) : tab === 'favorites' ? (
-        <List<Property> path="/me/favorites">{(p) => <Card p={p} />}</List>
+        <SavedHomes />
+      ) : tab === 'searches' ? (
+        <Alerts />
+      ) : tab === 'prepare' ? (
+        <Prepare />
+      ) : tab === 'roommates' ? (
+        <Roommates />
+      ) : tab === 'shared' && route.id ? (
+        <SharedHomes id={route.id} />
       ) : tab === 'agentApply' ? (
         <ApplyAgent />
       ) : tab === 'reports' ? (
@@ -99,7 +142,7 @@ export function Account() {
   )
 }
 function AgentInfo({ id }: { id?: string }) {
-  const { t, navigate } = useApp()
+  const { t, lang, navigate } = useApp()
   const details = useLoad('agents' + id, (api) =>
     id ? api.get<Agent>('/agents/' + id) : Promise.resolve(null),
   )
@@ -112,6 +155,8 @@ function AgentInfo({ id }: { id?: string }) {
         <Pair label={t('deals')} value={String(a.dealCount)} />
         <Pair label={t('rating')} value={String(a.rating || '—')} />
         <Pair label={t('credit')} value={String(a.creditScore)} />
+        <Text style={ui.muted}>{creditNote[lang]}</Text>
+        {!a.reviewCount && <Text style={ui.note}>{noReviews[lang]}</Text>}
         <Button label={t('agents')} mode="link" action={() => navigate({ tab: 'me', sub: 'agents' })} />
         <List<Property> path={'/properties?agentId=' + id}>{(p) => <Card p={p} />}</List>
       </>
@@ -138,6 +183,28 @@ function AgentInfo({ id }: { id?: string }) {
     </>
   )
 }
+/** Day, night, or whatever the phone is set to. */
+export function Look() {
+  const { lang } = useApp()
+  const { theme } = useDevice()
+  const l = pick(lang)
+  return (
+    <View style={ui.tight}>
+      <Text style={ui.label}>{l('外观', '表示', 'Appearance')}</Text>
+      <View style={ui.row}>
+        {(
+          [
+            [undefined, l('跟随手机', '端末に合わせる', 'Match phone')],
+            ['light', l('白天', 'ライト', 'Light')],
+            ['dark', l('夜间', 'ダーク', 'Dark')],
+          ] as const
+        ).map(([v, name]) => (
+          <Chip key={name} label={name} selected={theme === v} action={() => saveDevice({ theme: v })} />
+        ))}
+      </View>
+    </View>
+  )
+}
 function Preferences() {
   const { api, t, signOut, refresh } = useApp(),
     { run } = useWork()
@@ -145,6 +212,7 @@ function Preferences() {
   if (!p.data) return <Wait {...p} />
   return (
     <View style={ui.box}>
+      <Look />
       {(['notify', 'privacy'] as const).map((k) => (
         <View key={k} style={ui.between}>
           <Text style={ui.label}>{t(k === 'notify' ? 'notifyPref' : 'privacyPref')}</Text>
@@ -392,6 +460,7 @@ function ViewingRow({ v, partner }: { v: Viewing; partner: boolean }) {
   const { t, api, lang } = useApp()
   const times = useTimes()
   const [place, set] = useState('')
+  const [link, setLink] = useState('')
   const path = '/partner/viewings/' + v.id
   const choices = v.confirmedSlot ? [v.confirmedSlot] : v.candidateSlots
   return (
@@ -403,10 +472,52 @@ function ViewingRow({ v, partner }: { v: Viewing; partner: boolean }) {
         {partner ? v.student.nickname : v.agent.company} · {t(v.mode)} · {t(v.contactMethod)}{' '}
         {v.contactValue}
       </Text>
-      {v.meetingPlace && <Text style={ui.note}>{v.meetingPlace}</Text>}
+      {v.meetingPlace && (
+        <Text selectable style={ui.note}>
+          {v.meetingPlace}
+        </Text>
+      )}
+      {!partner && v.status === 'confirmed' && v.mode === 'online' && !!v.meetingPlace && (
+        <Button
+          mode="soft"
+          icon="people-outline"
+          label={pick(lang)('叫家人一起看', '家族も一緒に見る', 'Invite family')}
+          action={() =>
+            void copyOut(
+              v.property.title +
+                '\n' +
+                (v.confirmedSlot ? timeRange(v.confirmedSlot) + '\n' : '') +
+                v.meetingPlace,
+            )
+          }
+        />
+      )}
+      {!!v.recordingUrl && (
+        <Button
+          mode="soft"
+          icon="play-circle-outline"
+          label={pick(lang)('看录像', '録画を見る', 'Watch the recording')}
+          action={() => void Linking.openURL(v.recordingUrl!)}
+        />
+      )}
+      {partner && ['confirmed', 'completed'].includes(v.status) && (
+        <Command
+          label={pick(lang)('留下录像', '録画を共有', 'Add recording')}
+          work={() => api.post(path + '/recording', { url: link.trim() })}
+        >
+          <Field
+            label={pick(lang)('录像链接（https 开头）', '録画のリンク（https）', 'Recording link (https)')}
+            value={link}
+            onChangeText={setLink}
+          />
+        </Command>
+      )}
       {choices.map((s, i) => (
         <View style={ui.stack} key={i}>
           <Text style={ui.label}>{timeRange(s)}</Text>
+          {!partner && !!localTime(s.startAt, lang) && (
+            <Text style={ui.muted}>{localTime(s.startAt, lang)}</Text>
+          )}
           {partner && v.status === 'requested' && (
             <Command
               label={t('confirm')}

@@ -1,4 +1,4 @@
-import { localized, yen, type Lang, type Property, type School } from './domain.js'
+import { localized, stopOf, yen, type Lang, type Property, type School } from './domain.js'
 import { knownInitial } from './atlasBudget.js'
 import { commute } from './validation.js'
 
@@ -14,7 +14,8 @@ type Home = Pick<
   | 'unconfirmedCount'
   | 'nearestStation'
   | 'walkMin'
->
+> &
+  Partial<Pick<Property, 'stations'>>
 const line = (value: string) => value.replace(/\s+/g, ' ').trim()
 const labels = (lang: Lang) => (zh: string, ja: string, en: string) =>
   lang === 'zh' ? zh : lang === 'ja' ? ja : en
@@ -97,7 +98,7 @@ export function comparisonText(items: Home[], school: School | undefined, lang: 
     )
     const min = school ? commute(p, school).walkMin : undefined
     lines.push(
-      line(p.nearestStation) +
+      line(stopOf(p, lang)) +
         ' · ' +
         t(
           '到站步行 ' + p.walkMin + ' 分钟',

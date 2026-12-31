@@ -1,9 +1,25 @@
 import { useState } from 'react'
-import { View, Text, Pressable, TextInput } from 'react-native'
+import { Image } from 'react-native'
+import { View, Text, Pressable, TextInput, useDark } from './native'
+import { AtlasBridge } from './AtlasBridge'
+import { MAP } from './session'
 import { NativeAtlasPhoto } from './NativeAtlasPhoto'
-import { guides, localized, type School, yen, type Property } from '@iesora/shared'
-import { useApp, useLoad, ui, Ionicons, Button, Art, Wait, Sheet, color } from './base'
-import { atlasLabels, green, muted } from './NativeAtlasTexts'
+import {
+  guides,
+  innerTokyo,
+  localized,
+  type School,
+  yen,
+  type Property,
+  nextSearch,
+  pick,
+  schoolOf,
+  stopOf,
+} from '@iesora/shared'
+import { useApp, useLoad, ui, Ionicons, Button, Wait, Sheet, color } from './base'
+import { atlasLabels, muted } from './NativeAtlasTexts'
+import { AreaGuide } from './Areas'
+import { NewsBar } from './NativePlans'
 
 export function SaveHome({ p, inline = false }: { p: Property; inline?: boolean }) {
   const { t, user, favorites, toggle } = useApp()
@@ -30,7 +46,7 @@ export function SaveHome({ p, inline = false }: { p: Property; inline?: boolean 
     >
       <Ionicons
         name={saved ? 'heart' : 'heart-outline'}
-        color={saved ? color.orange : inline ? muted : color.ink}
+        color={saved ? '#d9533a' : inline ? muted : color.ink}
         size={inline ? 19 : 20}
       />
     </Pressable>
@@ -42,7 +58,7 @@ export function Tags({ p }: { p: Property }) {
     <View style={ui.row}>
       {p.tags.map((tag) => (
         <Text
-          style={[ui.tag, tag === 'noKeyMoney' && { color: color.deep, backgroundColor: '#fff1e7' }]}
+          style={[ui.tag, tag === 'noKeyMoney' && { color: color.deep, backgroundColor: '#e7f5ef' }]}
           key={tag}
         >
           {t(tag)}
@@ -52,7 +68,7 @@ export function Tags({ p }: { p: Property }) {
   )
 }
 export function Card({ p, compact = false }: { p: Property; compact?: boolean }) {
-  const { t, open } = useApp()
+  const { lang, t, open } = useApp()
   return (
     <View style={compact ? { width: '48%' } : { width: '100%' }}>
       <Pressable
@@ -61,47 +77,31 @@ export function Card({ p, compact = false }: { p: Property; compact?: boolean })
         onPress={() => open(p)}
         style={({ pressed }) => [ui.tight, pressed && { opacity: 0.85 }]}
       >
-        <View style={[ui.img, compact && { aspectRatio: 1.22 }]}>
+        <View style={[ui.img, compact && { aspectRatio: 1.12 }]}>
           <NativeAtlasPhoto p={p} />
-          <View
-            style={{
-              position: 'absolute',
-              top: 9,
-              left: 8,
-              borderRadius: 7,
-              paddingVertical: 4,
-              paddingHorizontal: 7,
-              backgroundColor: '#14324be0',
-            }}
-          >
-            <Text style={{ fontSize: 12, fontWeight: '600', color: 'white' }}>
-              {p.layout} · {p.sizeSqm} m²
-            </Text>
-          </View>
         </View>
-        <Text style={[ui.h3, { marginTop: 5 }]}>{p.title}</Text>
-        <Text style={ui.muted}>
-          <Ionicons name="train-outline" size={14} /> {p.nearestStation} · {t('walk')} {p.walkMin}{' '}
-          {t('minUnit')}
+        <Text style={[ui.muted, { marginTop: 4 }]} numberOfLines={1}>
+          <Text style={[ui.price, compact && { fontSize: 18 }]}>{yen(p.monthly)}</Text> / {t('month')}
+        </Text>
+        <Text style={[ui.text, { fontWeight: '500' }]} numberOfLines={1}>
+          {p.title}
+        </Text>
+        <Text style={ui.muted} numberOfLines={1}>
+          {p.layout} · {p.sizeSqm} m² · {t('walk')} {p.walkMin} {t('minUnit')}
+        </Text>
+        <Text style={ui.muted} numberOfLines={1}>
+          <Ionicons name="train-outline" size={13} /> {stopOf(p, lang)}
+          {!compact && ' · ' + schoolOf(p, lang)}
         </Text>
         {!compact && (
-          <Text style={ui.muted}>
-            <Ionicons name="school-outline" size={15} /> {p.school}
+          <Text style={[ui.muted, { color: color.ink }]}>
+            {p.commute
+              ? t('commute') + ' · ' + t('approx') + p.commute.walkMin + t('minUnit')
+              : p.initialTotal != null
+                ? t(p.unconfirmedCount ? 'partial' : 'initial') + ' ' + yen(p.initialTotal)
+                : t('monthly') + ' ' + yen(p.monthly)}
           </Text>
         )}
-        <Text style={ui.muted}>
-          <Text style={[ui.price, compact && { fontSize: 19 }]}>{yen(p.monthly)}</Text> / {t('month')}
-        </Text>
-        <Text style={ui.muted}>
-          {t('includeFee')} {yen(p.mgmtFee)}
-        </Text>
-        <Text style={[ui.muted, { color: color.ink }]}>
-          {p.commute
-            ? t('commute') + ' · ' + t('approx') + p.commute.walkMin + t('minUnit')
-            : p.initialTotal != null
-              ? t(p.unconfirmedCount ? 'partial' : 'initial') + ' ' + yen(p.initialTotal)
-              : t('monthly') + ' ' + yen(p.monthly)}
-        </Text>
         {!compact && <Tags p={p} />}
       </Pressable>
       <SaveHome p={p} />
@@ -122,7 +122,15 @@ function Search({
     <View
       style={[
         ui.between,
-        { borderRadius: 14, backgroundColor: 'white', padding: 6, paddingLeft: 11, gap: 6 },
+        {
+          borderRadius: 26,
+          borderWidth: 1,
+          borderColor: color.line,
+          backgroundColor: 'white',
+          padding: 5,
+          paddingLeft: 15,
+          gap: 7,
+        },
       ]}
     >
       <Ionicons name="search-outline" size={18} color={color.muted} />
@@ -140,56 +148,113 @@ function Search({
     </View>
   )
 }
+/** The live map on the first page, with a photo of the home being looked at. */
+function HomeMap({ rows }: { rows: Property[] }) {
+  const { lang, t, navigate, open } = useApp()
+  const dark = useDark()
+  const [id, select] = useState<string>()
+  const home = rows.find((p) => p.id === id) ?? rows[0]
+  const all = () => navigate({ tab: 'rentals' })
+  return (
+    <View style={{ borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: color.line }}>
+      <View style={{ height: 300 }}>
+        <AtlasBridge
+          properties={rows}
+          selected={home?.id}
+          budget={{}}
+          mode="monthly"
+          expanded={false}
+          detail
+          dark={dark}
+          start={innerTokyo}
+          onSelect={select}
+          onMode={() => {}}
+          onArea={() => {}}
+          onExpand={all}
+          onList={all}
+        />
+      </View>
+      {home && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={home.title + ' · ' + yen(home.monthly)}
+          onPress={() => open(home)}
+          style={{ flexDirection: 'row', backgroundColor: 'white' }}
+        >
+          <View style={{ width: 112, height: 88 }}>
+            <NativeAtlasPhoto p={home} />
+          </View>
+          <View style={[ui.flex, { paddingHorizontal: 13, justifyContent: 'center' }]}>
+            <Text style={ui.muted}>
+              <Text style={[ui.price, { fontSize: 18 }]}>{yen(home.monthly)}</Text> / {t('month')}
+            </Text>
+            <Text style={ui.muted} numberOfLines={1}>
+              {home.title} · {home.layout} · {home.sizeSqm} m²
+            </Text>
+            <Text style={ui.muted} numberOfLines={1}>
+              {stopOf(home, lang)} · {t('walk')} {home.walkMin} {t('minUnit')}
+            </Text>
+          </View>
+        </Pressable>
+      )}
+      <Pressable
+        accessibilityRole="button"
+        onPress={all}
+        style={({ pressed }) => [
+          ui.between,
+          { padding: 14, borderTopWidth: 1, borderColor: color.line, opacity: pressed ? 0.7 : 1 },
+        ]}
+      >
+        <Ionicons name="map-outline" color={color.deep} size={20} />
+        <Text style={[ui.label, ui.flex]}>{atlasLabels(lang).browse}</Text>
+        <Ionicons name="chevron-forward" color={color.muted} size={18} />
+      </Pressable>
+    </View>
+  )
+}
 export function Home() {
   const { lang, t, navigate, open } = useApp()
   const resource = useLoad('home', (api) => api.properties({ sort: 'newest' }))
   const schools = useLoad('popular', (api) => api.get<{ items: School[] }>('/schools?limit=3'))
   const [q, change] = useState('')
+  const [asking, ask] = useState(false)
   const [story, setStory] = useState<number>()
   const go = (q: string) => navigate({ tab: 'rentals', q })
   const guide = story === undefined ? undefined : guides[lang][story]
+  const l = pick(lang)
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => navigate({ tab: 'rentals' })}
-        style={({ pressed }) => [
-          ui.between,
-          {
-            backgroundColor: green,
-            borderRadius: 14,
-            minHeight: 54,
-            paddingHorizontal: 16,
-            opacity: pressed ? 0.85 : 1,
-          },
-        ]}
-      >
-        <Ionicons name="map-outline" color="white" size={23} />
-        <Text style={[ui.h3, ui.flex, { color: 'white' }]}>{atlasLabels(lang).browse}</Text>
-        <Ionicons name="chevron-forward" color="white" size={18} />
-      </Pressable>
-      <View style={{ borderRadius: 20, overflow: 'hidden', backgroundColor: color.sky }}>
-        <View style={{ padding: 16, gap: 12 }}>
-          <Text style={ui.h1}>{t('hero')}</Text>
-          <Search value={q} change={change} search={() => go(q)} />
-          <View style={ui.row}>
-            <Text style={ui.label}>{t('popular')}</Text>
-            {schools.data?.items.map((s) => (
-              <Pressable
-                key={s.id}
-                accessibilityRole="button"
-                hitSlop={6}
-                onPress={() => navigate({ tab: 'rentals', id: s.id })}
-              >
-                <Text style={ui.muted}>{localized(s, lang)}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-        <View style={{ width: '100%', aspectRatio: 2.42 }}>
-          <Art id={-1} />
-        </View>
+      <Text style={[ui.h1, { marginTop: 6 }]}>{t('hero')}</Text>
+      <Search value={q} change={change} search={() => go(q)} />
+      <View style={[ui.row, { columnGap: 14 }]}>
+        <Text style={ui.muted}>{t('popular')}</Text>
+        {schools.data?.items.map((s) => (
+          <Pressable
+            key={s.id}
+            accessibilityRole="button"
+            hitSlop={6}
+            onPress={() => navigate({ tab: 'rentals', id: s.id })}
+          >
+            <Text style={[ui.muted, { color: color.ink }]}>{localized(s, lang)}</Text>
+          </Pressable>
+        ))}
       </View>
+      {resource.data && <HomeMap rows={resource.data} />}
+      <Button
+        mode="link"
+        icon="compass-outline"
+        label={l('不知道住哪？帮我选一带', 'エリアが決まらない方へ', 'Not sure where? Let us suggest')}
+        action={() => ask(true)}
+      />
+      {asking && (
+        <AreaGuide
+          apply={(patch) =>
+            navigate({ tab: 'rentals', query: nextSearch(new URLSearchParams(), patch).toString() })
+          }
+          close={() => ask(false)}
+        />
+      )}
+      <NewsBar rows={resource.data} />
       <View style={ui.between}>
         <Text style={ui.h2}>{t('fresh')}</Text>
         <Button mode="link" label={t('more')} icon="arrow-forward" action={() => go('')} />
@@ -203,6 +268,30 @@ export function Home() {
       ) : (
         <Wait {...resource} />
       )}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => ask(true)}
+        style={{ borderRadius: 20, overflow: 'hidden', aspectRatio: 1.25, justifyContent: 'flex-end' }}
+      >
+        <Image
+          source={{ uri: MAP.replace(/\/+$/, '') + '/photos/town-01.webp' }}
+          style={{ position: 'absolute', width: '100%', height: '100%' }}
+          resizeMode="cover"
+          accessible={false}
+        />
+        <View style={{ padding: 18, gap: 4, backgroundColor: 'rgba(8,22,28,0.66)' }}>
+          <Text style={[ui.h2, { color: 'rgb(255,255,255)' }]}>
+            {l('先选街区，再选房间', '部屋の前に、街を選ぶ', 'Choose the area first')}
+          </Text>
+          <Text style={[ui.muted, { color: 'rgba(255,255,255,0.86)' }]}>
+            {l(
+              '按学校、预算和通学时间，给你三个合适的地方。',
+              '学校・予算・通学時間から、合う街を3つ提案します。',
+              'Three places that fit your school, budget and commute.',
+            )}
+          </Text>
+        </View>
+      </Pressable>
       <Text style={ui.h2}>{t('news')}</Text>
       {guides[lang].map((g, i) => (
         <Pressable
@@ -226,7 +315,7 @@ export function Home() {
         >
           <Text style={ui.label}>{p.title}</Text>
           <Text style={ui.muted}>
-            {p.nearestStation} · {yen(p.monthly)}
+            {stopOf(p, lang)} · {yen(p.monthly)}
           </Text>
         </Pressable>
       ))}

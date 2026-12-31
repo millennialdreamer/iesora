@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Text, View } from 'react-native'
+import { Text, View } from './native'
 import { ApiError, channels, languages, localized, type User, type Lang, type School } from '@iesora/shared'
 import { Button, Sheet, Field, Chip, ui, useApp, useLoad, useWork } from './base'
 import { SelectFile } from './Common'

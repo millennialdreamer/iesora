@@ -5,10 +5,10 @@ import { ArrowLeft, Link2, X, ChevronRight, Footprints } from 'lucide-react'
 import {
   comparisonText,
   compareDifferences,
-  commute,
+  compareRows,
+  compareVerdict,
+  matchHomes,
   localized,
-  knownInitial,
-  yen,
   safeReturnTo,
   type Property,
   type School,
@@ -18,7 +18,7 @@ import { atlasCopy } from './copy'
 import { comparison, compareUrl, compareKey } from './query'
 import { PreviewArt, FeesPreview } from './AtlasCard'
 export function AtlasCompare({ query }: { query: string }) {
-  const { t, lang, toast } = useShell()
+  const { lang, toast } = useShell()
   const c = atlasCopy(lang)
   const params = new URLSearchParams(query)
   const ids = comparison(params.get('ids'))
@@ -52,9 +52,13 @@ export function AtlasCompare({ query }: { query: string }) {
     go(rest.length ? compareUrl(rest, schoolId) : back, true)
   }
   const school = resource.data?.school
-  const rows = ids
-    .map((id) => resource.data?.rows.find((p) => p.id === id))
-    .filter((p): p is Property => !!p)
+  // Commute times come from the same calculation as the search page.
+  const timed = matchHomes(resource.data?.rows ?? [], { schools: school ? [school] : [], mode: 'all' })
+  const rows = ids.map((id) => timed.find((p) => p.id === id)).filter((p): p is Property => !!p)
+  const table = compareRows(rows, lang)
+  const hiddenRows = rows.length > 1 ? table.filter((r) => r.same).length : 0
+  const [all, showAll] = useState(false)
+  const shown = table.filter((r) => all || !hiddenRows || !r.same)
   const description = comparisonText(rows, school, lang)
   const local =
     import.meta.env.MODE !== 'experience' &&
@@ -113,14 +117,24 @@ export function AtlasCompare({ query }: { query: string }) {
       {school && (
         <p className="at-destination">
           <Footprints size={17} />
-          {localized(school, lang)} · {c.l('步行时间为估算', '徒歩時間は目安です', 'Estimated walk only')}
+          {localized(school, lang)} ·{' '}
+          {c.l('通学时间为估算', '通学時間は目安です', 'Commute times are estimates')}
         </p>
       )}
-      {compareDifferences(rows, school, lang).map((text, i) => (
-        <p key={i} className="at-diff">
-          {text}
-        </p>
+      {rows.length > 1 && <p className="at-diff">{compareVerdict(rows, table, lang)}</p>}
+      {compareDifferences(rows, school, lang).map((text) => (
+        <p key={text}>{text}</p>
       ))}
+      {hiddenRows > 0 && (
+        <label className="check at-only">
+          <input type="checkbox" checked={all} onChange={(e) => showAll(e.target.checked)} />
+          {c.l(
+            '也显示相同的 ' + hiddenRows + ' 项',
+            '同じ' + hiddenRows + '項目も表示',
+            'Also show ' + hiddenRows + ' identical rows',
+          )}
+        </label>
+      )}
       {!ids.length ? (
         <Empty>{c.unlisted}</Empty>
       ) : !resource.data ? (
@@ -128,8 +142,7 @@ export function AtlasCompare({ query }: { query: string }) {
       ) : (
         <div className="at-compare-grid">
           {ids.map((id) => {
-            const p = resource.data!.rows.find((r) => r.id === id)
-            const total = p ? knownInitial(p) : undefined
+            const p = rows.find((r) => r.id === id)
             return (
               <article key={id}>
                 <button
@@ -151,37 +164,19 @@ export function AtlasCompare({ query }: { query: string }) {
                         <ChevronRight size={17} />
                       </h2>
                     </SiteLink>
-                    <p>
-                      {p.layout} · {p.sizeSqm} m²
-                    </p>
                     <dl>
-                      <dt>
-                        {c.monthly} · {c.mgmt}
-                      </dt>
-                      <dd>{yen(p.monthly)}</dd>
-                      <dt>
-                        {c.total} · {c.first}
-                      </dt>
-                      <dd>{total === undefined ? c.pending : yen(total)}</dd>
-                      {school && (
-                        <>
-                          <dt>{c.campus}</dt>
-                          <dd>
-                            {commute(p, school).walkMin}
-                            {c.min}
-                          </dd>
-                        </>
-                      )}
-                      <dt>
-                        {t('station')} ·{' '}
-                        {p.stations[0]?.station ? localized(p.stations[0].station, lang) : p.nearestStation}
-                      </dt>
-                      <dd>
-                        {p.walkMin}
-                        {c.min}
-                      </dd>
-                      <dt>{t('agent')}</dt>
-                      <dd>{p.agent.company}</dd>
+                      {shown.map((r) => {
+                        const i = rows.indexOf(p)
+                        return (
+                          <div key={r.key} className={r.best.includes(i) ? 'best' : ''}>
+                            <dt>{r.label}</dt>
+                            <dd>
+                              {r.values[i]}
+                              {r.best.includes(i) && <em>{c.l('最好', '最良', 'Best')}</em>}
+                            </dd>
+                          </div>
+                        )
+                      })}
                     </dl>
                     <button type="button" className="at-cta" onClick={() => set(p.id)}>
                       {c.see}

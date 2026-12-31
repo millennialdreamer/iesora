@@ -1,30 +1,50 @@
-import { useRef, useState } from 'react'
-import { Image, View, Text, ScrollView, Switch } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { Modal, Switch, useWindowDimensions, type ScrollView as Scroller } from 'react-native'
 import {
+  costNote,
+  splitCosts,
   featureText,
+  pick,
+  replyText,
   yen,
   operationKey,
   type Viewing,
   type Property,
   type Breakdown,
   type Contact,
+  schoolOf,
+  stopOf,
 } from '@iesora/shared'
-import { Button, Chip, Field, Pair, Sheet, useApp, useLoad, useWork, ui } from './base'
-import { Select, ContactFields, useTimes } from './Common'
+import { Button, color, Field, Ionicons, Pair, Sheet, useApp, useLoad, useWork, ui } from './base'
+import { Command, Select, ContactFields, useTimes } from './Common'
 import { Tags, SaveHome } from './Browse'
+import { markSeen } from './device'
+import { FakeHelp, HomeNotes, MoneyPlan, Surroundings } from './HomeLife'
+import { FloorPlan } from './FloorPlan'
 import { MapView } from './MapView'
-import { NativeAtlasPhoto } from './NativeAtlasPhoto'
+import { Pressable, SafeAreaView, ScrollView, Text, View } from './native'
+import { StatusPills } from './NativeAtlasCard'
+import { NativeGallery } from './NativeAtlasPhoto'
 export function Costs({ value }: { value: Breakdown }) {
-  const { t } = useApp()
+  const { t, lang } = useApp()
+  const rent = value.items.find((x) => x.code === 'firstRent')?.amount ?? undefined
   if (!value.items.length) return <Text style={ui.muted}>{t('askAgent')}</Text>
   return (
     <View style={ui.stack}>
+      <View style={[ui.note, ui.tight]}>
+        {splitCosts(value, lang).map((x) => (
+          <Pair key={x.key} label={x.title + ' · ' + x.hint} value={yen(x.amount)} />
+        ))}
+      </View>
       {value.items.map((f, i) => (
-        <Pair
-          key={i}
-          label={(f.label || t(f.code)) + (f.refundable ? ' · ' + t('refundable') : '')}
-          value={(f.amount !== null ? yen(f.amount) : '') + (!f.confirmed ? ' ' + t('askAgent') : '')}
-        />
+        <View key={i}>
+          <Pair
+            strong
+            label={(f.label || t(f.code)) + (f.refundable && f.amount !== 0 ? ' · ' + t('refundable') : '')}
+            value={(f.amount !== null ? yen(f.amount) : '') + (!f.confirmed ? ' ' + t('askAgent') : '')}
+          />
+          <Text style={ui.muted}>{costNote(f, rent, lang)}</Text>
+        </View>
       ))}
       <Pair bold label={t(value.unconfirmed.length ? 'partial' : 'initial')} value={yen(value.total)} />
       <Text style={ui.muted}>{t('feeTip')}</Text>
@@ -142,39 +162,51 @@ function ApplicationForm({ p, close }: { p: Property; close: () => void }) {
     </Sheet>
   )
 }
+/** Full screen, one picture at a time. */
+function Viewer({ p, close }: { p: Property; close: () => void }) {
+  const { t } = useApp()
+  return (
+    <Modal visible animationType="fade" onRequestClose={close}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: '#0b1412' }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('close')}
+          onPress={close}
+          hitSlop={10}
+          style={{ alignSelf: 'flex-end', padding: 16 }}
+        >
+          <Ionicons name="close" size={28} color="white" />
+        </Pressable>
+        <View style={[ui.flex, { justifyContent: 'center' }]}>
+          <View style={{ width: '100%', aspectRatio: 1 }}>
+            <NativeGallery p={p} large press={close} />
+          </View>
+        </View>
+      </SafeAreaView>
+    </Modal>
+  )
+}
 export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; schoolId?: string }) {
   const { t, user, api, requireStudent, lang, navigate, login } = useApp(),
     { run, busy } = useWork()
   const [dialog, show] = useState<'ask' | 'view' | 'fees' | 'apply'>()
   const [translation, set] = useState(''),
-    [photo, select] = useState(0)
+    [photo, zoom] = useState<number>()
+  const { width } = useWindowDimensions()
+  const l = pick(lang)
+  const reply = replyText(p.agent, lang)
+  useEffect(() => markSeen(p.id), [p.id])
   const close = () => show(undefined)
   const student = !user || user.role === 'student'
-  const body = useRef<ScrollView>(null)
+  const body = useRef<Scroller>(null)
   const mapY = useRef(0)
   return (
     <View style={ui.flex}>
       <ScrollView ref={body} contentContainerStyle={ui.body}>
-        <View style={ui.img}>
-          {p.photos[photo] ? (
-            <Image source={{ uri: api.asset(p.photos[photo].url) }} style={ui.img} />
-          ) : (
-            <NativeAtlasPhoto p={p} large />
-          )}
+        <View style={{ height: Math.min(430, width * 0.86), marginHorizontal: -18, marginTop: -12 }}>
+          <NativeGallery p={p} large press={zoom} />
           <SaveHome p={p} />
         </View>
-        {p.photos.length > 1 && (
-          <View style={ui.row}>
-            {p.photos.map((f, i) => (
-              <Chip
-                label={t(f.kind === 'floorplan' ? 'floorplan' : 'photos') + ' ' + (i + 1)}
-                key={f.fileKey}
-                selected={photo === i}
-                action={() => select(i)}
-              />
-            ))}
-          </View>
-        )}
         <View style={ui.tight}>
           <View style={ui.between}>
             <Text style={[ui.h1, ui.flex]}>{p.title}</Text>
@@ -186,9 +218,10 @@ export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; sc
             />
           </View>
           <Text style={ui.text}>
-            {p.nearestStation} · {t('walk')} {p.walkMin} {t('minUnit')} · {p.school}
+            {stopOf(p, lang)} · {t('walk')} {p.walkMin} {t('minUnit')} · {schoolOf(p, lang)}
           </Text>
         </View>
+        <StatusPills p={p} />
         <Tags p={p} />
         <View style={ui.box}>
           <Pair bold label={t('monthly')} value={yen(p.monthly)} />
@@ -201,6 +234,7 @@ export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; sc
           />
           <Button label={t('viewCosts')} mode="soft" action={() => show('fees')} />
         </View>
+        <MoneyPlan p={p} fees={fees} />
         <View style={ui.box}>
           <Pair label={t('layout')} value={p.layout + ' · ' + p.sizeSqm + ' m²'} />
           <Pair label={t('orientation')} value={featureText(p.orientation ?? '—', lang)} />
@@ -227,6 +261,7 @@ export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; sc
             {p.agent.company} · {t(p.agent.verified ? 'verified' : 'unverified')}
           </Text>
           <Text style={ui.muted}>{p.agent.licenseNo}</Text>
+          {!!reply && <Text style={[ui.label, { color: color.orange }]}>{reply}</Text>}
           <Pair label={t('credit')} value={String(p.agent.creditScore)} />
           <Pair label={t('rating')} value={String(p.agent.rating || '—')} />
           <Pair label={t('deals')} value={String(p.agent.dealCount)} />
@@ -246,6 +281,25 @@ export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; sc
         </Text>
         <Text style={ui.muted}>{p.addressPublic}</Text>
         <MapView p={p} schoolId={schoolId} />
+        <FloorPlan p={p} />
+        <Surroundings p={p} />
+        {student && <HomeNotes p={p} />}
+        <FakeHelp />
+        {user && (
+          <Command
+            label={l('举报这套房源', 'この物件を通報', 'Report this listing')}
+            input="note"
+            work={(note) =>
+              api.post('/reports', {
+                targetType: 'property',
+                targetId: p.id,
+                reason: 'fake_listing',
+                note,
+                evidenceKeys: [],
+              })
+            }
+          />
+        )}
         {student && (
           <Button
             label={t('leaseApply')}
@@ -257,24 +311,45 @@ export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; sc
         )}
       </ScrollView>
       {student && (
-        <View style={[ui.row, ui.line, { padding: 14 }]}>
-          <Button
-            wide
-            label={t('inquire')}
-            action={() => {
-              if (requireStudent()) show('ask')
-            }}
-          />
-          <Button
-            wide
-            mode="accent"
-            label={t('reserve')}
-            action={() => {
-              if (requireStudent()) show('view')
-            }}
-          />
+        <View style={[ui.tight, ui.line, { paddingHorizontal: 14, paddingTop: 10, paddingBottom: 12 }]}>
+          <View style={ui.between}>
+            <View>
+              <Text style={ui.h3}>
+                {yen(p.monthly)}
+                <Text style={ui.muted}> / {t('month')}</Text>
+              </Text>
+              <Text style={ui.muted}>
+                {l('入住 ', '初期 ', 'Move-in ')}
+                {fees.items.length && !fees.unconfirmed.length ? yen(fees.total) : t('askAgent')}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8, flexShrink: 1 }}>
+              <Button
+                mode="soft"
+                label={t('inquire')}
+                action={() => {
+                  if (requireStudent()) show('ask')
+                }}
+              />
+              <Button
+                mode="accent"
+                label={t('reserve')}
+                action={() => {
+                  if (requireStudent()) show('view')
+                }}
+              />
+            </View>
+          </View>
+          <Text style={[ui.muted, { fontSize: 11.5, lineHeight: 16 }]}>
+            {l(
+              '中介看不到你的电话和邮箱，除非你自己写。',
+              '電話番号やメールは、自分で書かない限り不動産会社に見えません。',
+              'The agent cannot see your phone or email unless you share it.',
+            )}
+          </Text>
         </View>
       )}
+      {photo !== undefined && <Viewer p={p} close={() => zoom(undefined)} />}
       {dialog === 'fees' && (
         <Sheet title={t('fees')} close={close}>
           <Text style={ui.note}>{t('readOnly')}</Text>

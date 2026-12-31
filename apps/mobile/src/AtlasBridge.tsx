@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Linking, Platform, StyleSheet, Text, View } from 'react-native'
+import { ActivityIndicator, Linking, Platform, StyleSheet } from 'react-native'
+import { Text, View } from './native'
 import { WebView } from 'react-native-webview'
 import {
   atlasEvent,
@@ -7,6 +8,7 @@ import {
   makeFrame,
   readAtlasMessage,
   type AtlasActions,
+  type AtlasBounds,
   type AtlasModel,
 } from '@iesora/shared'
 import { Button, useApp, ui } from './base'
@@ -17,7 +19,7 @@ const origin = MAP.replace(/\/+$/, '')
 const endpoint = origin + '/map/atlas'
 const source = { uri: endpoint }
 
-type Props = AtlasActions & AtlasModel & { onList: () => void }
+type Props = AtlasActions & AtlasModel & { onList: () => void; start?: AtlasBounds }
 export function AtlasBridge(props: Props) {
   const { lang, t } = useApp()
   const frame = useRef<HTMLIFrameElement>(null)
@@ -25,10 +27,61 @@ export function AtlasBridge(props: Props) {
   const [attempt, retry] = useState(0)
   const [ready, setReady] = useState(false)
   const [failed, fail] = useState(false)
-  const { properties, school, station, selected, budget, mode, expanded, detail } = props
+  const {
+    properties,
+    school,
+    station,
+    selected,
+    budget,
+    mode,
+    expanded,
+    detail,
+    seen,
+    saved,
+    poly,
+    dark,
+    places,
+    start,
+  } = props
   const state = useMemo(
-    () => makeFrame({ properties, school, station, selected, budget, mode, expanded, detail }, lang),
-    [properties, school, station, selected, budget, mode, expanded, detail, lang],
+    () => ({
+      ...makeFrame(
+        {
+          properties,
+          school,
+          station,
+          selected,
+          budget,
+          mode,
+          expanded,
+          detail,
+          seen,
+          saved,
+          poly,
+          dark,
+          places,
+        },
+        lang,
+      ),
+      ...(start && { bounds: start }),
+    }),
+    [
+      start,
+      properties,
+      school,
+      station,
+      selected,
+      budget,
+      mode,
+      expanded,
+      detail,
+      seen,
+      saved,
+      poly,
+      dark,
+      places,
+      lang,
+    ],
   )
   const payload = JSON.stringify(state)
   const send = useCallback(() => {

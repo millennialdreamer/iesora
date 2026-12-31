@@ -23,7 +23,18 @@ import {
   type Session,
   type Property,
 } from '@iesora/shared'
-import { Context, publicApi, apiBase, Empty, useShell, usePath, go, Loading, type Shell } from './state'
+import {
+  Context,
+  publicApi,
+  apiBase,
+  Empty,
+  useShell,
+  usePath,
+  go,
+  visit,
+  Loading,
+  type Shell,
+} from './state'
 import { Home, Community } from './Home'
 import { AtlasHeader } from './atlas/AtlasHeader'
 import { AtlasCompare } from './atlas/AtlasCompare'
@@ -31,10 +42,13 @@ import { Schools, AgentProfile, Agents, Article } from './Rentals'
 import { Login } from './Login'
 import { Detail, MapOnly, CostPage, ApplyPage } from './Detail'
 import { Account, Profile, AgentForm, Settings } from './Account'
+import { SharedPage } from './Shared'
 import { Messages, Notifications } from './Messages'
+import { useTheme } from './theme'
 import './styles.css'
 import './v1.css'
 import './atlas/atlas.css'
+import './finder.css'
 const Rentals = lazy(() => import('./atlas/AtlasPage'))
 const Workspace = lazy(() => import('./Workspace'))
 const Lease = lazy(() => import('./Lease'))
@@ -67,8 +81,16 @@ function Header({ page, atlas }: { page: string; atlas: boolean }) {
       clearInterval(timer)
     }
   }, [user, api, revision])
-  if (atlas) return <AtlasHeader unread={unread} />
   const staff = user?.role === 'agent' || user?.role === 'admin'
+  if (page !== 'partner' && page !== 'admin')
+    return (
+      <AtlasHeader
+        unread={unread}
+        page={atlas ? 'rent' : page}
+        finder={atlas}
+        booking={/^\/rent\/[^/]+$/.test(location.pathname) && !staff}
+      />
+    )
   const nav = [
     ['/', 'home', Compass],
     ['/rent', 'rentals', House],
@@ -151,6 +173,7 @@ function Page({ path, query }: { path: string; query: string }) {
   const { user, t, features } = useShell()
   const [page = '', sub = '', id = '', action = ''] = path.split('/')
   if (!page) return <Home />
+  if (page === 'shared' && sub) return <SharedPage key={sub} id={sub} />
   if (page === 'compare') return <AtlasCompare query={query} />
   if (path === 'me/stays' || path.startsWith('me/stays/'))
     return (
@@ -215,6 +238,7 @@ export function App() {
   const [favoriteIds, favorites] = useState(new Set<string>())
   const pending = useRef(new Set<string>())
   const t = translator(lang)
+  useTheme()
   const timer = useRef<number>(undefined)
   const toast = useCallback((s: string) => {
     setNotice(s)
@@ -270,7 +294,7 @@ export function App() {
         history.replaceState(history.state, '', path)
         sessionStorage.setItem('iesora.browse', path)
       }
-      go(link.pathname + link.search)
+      visit(link, link.pathname + link.search)
     }
     document.addEventListener('click', handle)
     return () => document.removeEventListener('click', handle)

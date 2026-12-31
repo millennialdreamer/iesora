@@ -243,8 +243,14 @@ route(
       include: withListing,
       ...pageArgs(input),
     })
+    const open = await db.alert.findMany({
+      where: { type: 'suspicious_listing', status: 'open', propertyId: { in: rows.map((r) => r.id) } },
+    })
     return pageResult(
-      rows.map((r) => project(r, true)),
+      rows.map((r) => ({
+        ...project(r, true),
+        suspicion: open.find((a) => a.propertyId === r.id)?.note ?? null,
+      })),
       input,
     )
   },
@@ -515,6 +521,16 @@ for (const [act, status, label] of [
         })
         conflict(hit.count)
         if (r.agentId && status === 'resolved') await reputation(tx, r.agentId)
+        // A listing confirmed as fake comes down at once and cannot return without a review.
+        if (status === 'resolved' && r.reason === 'fake_listing' && r.targetType === 'property') {
+          const p = await tx.property.findUnique({ where: { id: r.targetId } })
+          if (p?.status === 'published')
+            await changeProperty(tx, p, 'hidden', user.id, 'property.fake', {
+              delistReason: 'other',
+              delistNote: 'fake_listing',
+              needsReview: true,
+            })
+        }
         await audit(
           tx,
           user.id,

@@ -356,6 +356,10 @@ route('delete', '/me', 'login', '注销并匿名化，保留必要对账记录',
     await lock(tx, 'user:' + userId)
     await tx.userContact.deleteMany({ where: { userId } })
     await tx.favorite.deleteMany({ where: { userId } })
+    await tx.savedSearch.deleteMany({ where: { userId } })
+    await tx.sharedList.deleteMany({ where: { ownerId: userId } })
+    await tx.roommateCard.deleteMany({ where: { userId } })
+    await tx.roommateHello.deleteMany({ where: { OR: [{ fromId: userId }, { toId: userId }] } })
     await tx.idempotency.deleteMany({ where: { userId } })
     await tx.notification.deleteMany({ where: { userId } })
     await tx.session.deleteMany({ where: { userId } })
@@ -392,6 +396,10 @@ route('delete', '/me', 'login', '注销并匿名化，保留必要对账记录',
       where: { id: userId },
       data: {
         nickname: '已注销',
+        lineUserId: null,
+        lineCode: null,
+        lineCodeUntil: null,
+        alertChannel: 'app',
         email: null,
         phone: null,
         googleSub: null,

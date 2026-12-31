@@ -1,45 +1,95 @@
-import { useEffect, useRef, useState } from 'react'
-import { Crosshair, Maximize, Minimize, Minus, Plus, Search, X, RefreshCw } from 'lucide-react'
-import L from 'leaflet'
-import { walkRadiusMeters, type AtlasFrame, type AtlasEvent } from '@iesora/shared'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  Check,
+  Crosshair,
+  Layers,
+  Maximize,
+  Minimize,
+  Minus,
+  PencilLine,
+  Plus,
+  RefreshCw,
+  Search,
+  X,
+} from 'lucide-react'
+import { type AtlasFrame, type AtlasEvent } from '@iesora/shared'
+import { DrawArea, floodBands, reachBands, useFlood, usePolygon, useReach, useWalkRings } from './MapLayers'
 import { useStreetMap } from './useStreetMap'
 import { AtlasPins } from './AtlasPins'
 import './atlas-map.css'
 
 type Props = { frame: AtlasFrame; emit: (event: AtlasEvent) => void; detail?: boolean }
 export default function AtlasMap({ frame, emit, detail = frame.detail === true }: Props) {
-  const { view, node, area, status, reset, zoom, retry, explore } = useStreetMap(
+  const { view, node, area, status, reset, zoom, retry, explore, focus } = useStreetMap(
     frame,
     detail && !frame.expanded,
   )
-  const [rings, toggleRings] = useState(false)
+  const [on, setOn] = useState({ rings: false, reach: false, flood: false })
+  const [menu, setMenu] = useState(false)
+  const [drawing, draw] = useState(false)
   const center = frame.school
   const map = view?.map
-  useEffect(() => {
-    if (!map || !center || !rings) return
-    const group = L.layerGroup().addTo(map)
-    for (const min of [20, 10])
-      L.circle([center.lat, center.lng], {
-        radius: walkRadiusMeters(min),
-        interactive: false,
-        weight: 2,
-        opacity: 0.84,
-        color: min === 20 ? '#256485' : '#0b695a',
-        fillColor: min === 20 ? '#397b9c' : '#128c71',
-        fillOpacity: min === 20 ? 0.07 : 0.13,
-        dashArray: min === 20 ? '6 5' : undefined,
-      }).addTo(group)
-    return () => {
-      group.remove()
-    }
-  }, [map, center?.lat, center?.lng, rings])
+  useWalkRings(map, center, on.rings)
+  useReach(map, center, on.reach)
+  useFlood(map, on.flood)
+  usePolygon(map, frame.poly)
+  const shops = !!frame.places
+  const finish = useCallback(
+    (poly?: { lat: number; lng: number }[]) => {
+      draw(false)
+      if (poly) emit({ action: 'draw', poly })
+    },
+    [emit],
+  )
   const zh = frame.lang === 'zh',
     ja = frame.lang === 'ja'
   const msg = (cn: string, jp: string, en: string) => (zh ? cn : ja ? jp : en)
-  const walking = msg('校园步行圈', '徒歩圏', 'Walk radius')
+  const layers = [
+    ...(center
+      ? [
+          {
+            key: 'reach',
+            on: on.reach,
+            name: msg(
+              '15、30、45 分钟能到学校的范围',
+              '学校まで15・30・45分の範囲',
+              '15, 30 and 45 min to campus',
+            ),
+            flip: () => setOn((v) => ({ ...v, reach: !v.reach })),
+          },
+          {
+            key: 'rings',
+            on: on.rings,
+            name: msg('校园步行圈', '徒歩圏', 'Walk radius'),
+            flip: () => setOn((v) => ({ ...v, rings: !v.rings })),
+          },
+        ]
+      : []),
+    {
+      key: 'shops',
+      on: shops,
+      name: msg(
+        '选中这套周边的店、医院、派出所',
+        '選択中の物件の周辺施設',
+        'Shops and services near this home',
+      ),
+      flip: () => {
+        const home = frame.homes.find((h) => h.id === frame.selected)
+        if (!shops && home) focus(home)
+        emit({ action: 'places', on: !shops })
+      },
+    },
+    {
+      key: 'flood',
+      on: on.flood,
+      name: msg('官方水灾地图', '洪水ハザードマップ', 'Official flood map'),
+      flip: () => setOn((v) => ({ ...v, flood: !v.flood })),
+    },
+  ]
+  const active = layers.filter((x) => x.on).length
   const small = (view?.size.x ?? 390) < 560
   const compact = (view?.size.y ?? 500) < 320
-  const prompt = !detail && !!(area || frame.bounds)
+  const prompt = !detail && !drawing && !!(area || frame.bounds || frame.poly)
   const [retrying, setRetry] = useState(false)
   const timer = useRef<number>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
@@ -67,7 +117,8 @@ export default function AtlasMap({ frame, emit, detail = frame.detail === true }
         (compact ? ' compact-map' : '') +
         ((view?.size.x ?? 840) < 880 ? ' am-mid' : '') +
         (frame.expanded ? ' am-expanded' : '') +
-        (status !== 'tiles' ? ' grid-map' : '')
+        (status !== 'tiles' ? ' grid-map' : '') +
+        (frame.dark ? ' dark-map' : '')
       }
       data-layer={status}
     >
@@ -100,32 +151,51 @@ export default function AtlasMap({ frame, emit, detail = frame.detail === true }
           </button>
         </div>
       )}
-      {center && (detail || (view?.size.x ?? 390) > 314) && (
-        <button
-          type="button"
-          aria-label={walking}
-          title={msg(
-            '估算步行 10 分钟和 20 分钟可达范围',
-            '徒歩10分・20分の範囲の目安',
-            'Estimated 10 and 20 minute walking radii',
-          )}
-          onClick={() => toggleRings(!rings)}
-          aria-pressed={rings}
-          className={'am-rings' + (detail ? ' only' : '')}
-        >
-          {rings ? (
-            <>
-              <i />
-              10 <i />
-              20 {msg('分', '分', 'min')}
-            </>
-          ) : (
-            <>
-              <span className="am-orbit" />
-              {msg('步行圈', '徒歩圏', 'Walk')}
-            </>
-          )}
+      <div className={'am-extra' + (detail ? ' only' : '')}>
+        <button type="button" aria-expanded={menu} aria-haspopup="true" onClick={() => setMenu(!menu)}>
+          <Layers size={16} />
+          {msg('图层', 'レイヤー', 'Layers')}
+          {active > 0 && <i>{active}</i>}
         </button>
+        {!detail && (
+          <button type="button" aria-pressed={drawing} onClick={() => draw(!drawing)}>
+            <PencilLine size={16} />
+            {msg('画圈', '囲む', 'Draw')}
+          </button>
+        )}
+      </div>
+      {menu && (
+        <>
+          <div className="am-menu-back" onClick={() => setMenu(false)} />
+          <div
+            className={'am-menu' + (detail ? ' only' : '')}
+            role="group"
+            aria-label={msg('图层', 'レイヤー', 'Layers')}
+            onKeyDown={(e) => {
+              if (e.key !== 'Escape') return
+              e.stopPropagation()
+              setMenu(false)
+            }}
+          >
+            {layers.map((x) => (
+              <button type="button" key={x.key} aria-pressed={x.on} onClick={x.flip}>
+                <i>{x.on && <Check size={13} />}</i>
+                {x.name}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {drawing && map && (
+        <DrawArea
+          map={map}
+          done={finish}
+          hint={msg(
+            '在地图上画一圈，只看圈里的房',
+            '地図を囲むと、その中の物件だけ表示します',
+            'Draw around an area to see homes inside',
+          )}
+        />
       )}
       <button
         className="am-expand"
@@ -142,6 +212,12 @@ export default function AtlasMap({ frame, emit, detail = frame.detail === true }
             <button type="button" onClick={() => emit({ action: 'area', bounds: area })}>
               <Search size={15} />
               {search}
+            </button>
+          )}
+          {frame.poly && (
+            <button type="button" onClick={() => emit({ action: 'draw' })}>
+              <X size={16} />
+              {msg('清除画圈', '囲みを解除', 'Clear drawing')}
             </button>
           )}
           {frame.bounds && (
@@ -185,10 +261,32 @@ export default function AtlasMap({ frame, emit, detail = frame.detail === true }
       ) : (
         !detail && (
           <span className="am-note">
+            {on.reach && center && (
+              <span className="am-legend">
+                {[...reachBands].reverse().map((b) => (
+                  <span key={b.min}>
+                    <i style={{ background: b.color }} />
+                    {b.min}
+                  </span>
+                ))}
+                {msg('分内到校', '分で通学', 'min')}
+              </span>
+            )}
+            {on.flood && (
+              <span className="am-legend">
+                {msg('最深', '最大', 'Max')}
+                {floodBands.map((b) => (
+                  <span key={b.label}>
+                    <i style={{ background: b.color }} />
+                    {b.label}
+                  </span>
+                ))}
+              </span>
+            )}
             {msg(
-              '示例位置 · 步行为估算，不作导航',
-              '参考位置・徒歩は目安です',
-              'Sample pins · Estimated walk only',
+              '示例位置 · 时间为估算，不作导航',
+              '参考位置・時間は目安です',
+              'Sample pins · Estimated times',
             )}
           </span>
         )

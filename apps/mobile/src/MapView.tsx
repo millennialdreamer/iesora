@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Linking, View, Modal, Text } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { Linking, Modal } from 'react-native'
+import { View, Text, SafeAreaView, useDark } from './native'
 import { commute, localized, type Property, type School } from '@iesora/shared'
 import { Button, useApp, useLoad, ui } from './base'
 import { AtlasBridge } from './AtlasBridge'
@@ -27,6 +27,7 @@ export function MapView({ p, schoolId }: { p: Property; schoolId?: string }) {
       budget={{}}
       mode="monthly"
       detail
+      dark={useDark()}
       expanded={expanded}
       onSelect={() => {}}
       onMode={() => {}}

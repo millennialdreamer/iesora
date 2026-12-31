@@ -16,6 +16,12 @@ const env = z
       ),
     UPLOAD_DIR: z.string().default('./uploads'),
     STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    WEB_URL: z.union([z.string().url(), z.literal('')]).optional(),
+    RESEND_API_KEY: z.string().optional(),
+    MAIL_FROM: z.string().optional(),
+    LINE_CHANNEL_TOKEN: z.string().optional(),
+    LINE_CHANNEL_SECRET: z.string().optional(),
+    LINE_ADD_URL: z.union([z.string().url(), z.literal('')]).optional(),
     GOOGLE_CLIENT_ID: z.string().optional(),
     PUBLIC_API_URL: z.union([z.string().url(), z.literal('')]).optional(),
   })

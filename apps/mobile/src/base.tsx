@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -12,22 +13,16 @@ import {
   Image,
   KeyboardAvoidingView,
   Modal,
+  PanResponder,
   Platform,
-  Pressable,
-  ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
-  View,
   type TextInputProps,
 } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context'
+import { Pressable, ScrollView, Text, TextInput, View, SafeAreaView, Ionicons } from './native'
 import { SvgXml } from 'react-native-svg'
-import Ionicons from '@expo/vector-icons/Ionicons'
 import {
   ApiError,
   roomArt,
-  skyline,
   errorMessage,
   type Client,
   type Features,
@@ -38,7 +33,7 @@ import {
   type Property,
 } from '@iesora/shared'
 export type Tab = 'home' | 'rentals' | 'schools' | 'messages' | 'manage' | 'me'
-export type Route = { tab: Tab; sub?: string; id?: string; home?: Property; q?: string }
+export type Route = { tab: Tab; sub?: string; id?: string; home?: Property; q?: string; query?: string }
 export type MobileState = {
   api: Client
   t: Translator
@@ -48,7 +43,7 @@ export type MobileState = {
   notice: string
   route: Route
   navigate: (to: Route) => void
-  open: (home: Property) => void
+  open: (home: Pick<Property, 'id'>) => void
   favorites: Set<string>
   toggle: (p: Property) => void
   login: () => void
@@ -111,14 +106,14 @@ export function useWork() {
   return { busy, run }
 }
 export const color = {
-  ink: '#16344b',
-  muted: '#607789',
-  orange: '#e75730',
-  deep: '#c83f1b',
+  ink: '#143441',
+  muted: '#5f7677',
+  orange: '#10685e',
+  deep: '#0f5f55',
   teal: '#176555',
-  line: '#dde6eb',
-  paper: '#f3f7f9',
-  sky: '#e3f3fb',
+  line: '#dce5e2',
+  paper: '#f3f7f6',
+  sky: '#e2f1ed',
 }
 export const ui = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#fff' },
@@ -136,12 +131,12 @@ export const ui = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 9 },
   stack: { gap: 14 },
   tight: { gap: 6 },
-  h1: { fontSize: 25, fontWeight: '800', letterSpacing: -0.6, color: color.ink, lineHeight: 34 },
-  h2: { fontSize: 20, fontWeight: '700', letterSpacing: -0.4, color: color.ink, lineHeight: 28 },
-  h3: { fontSize: 17, lineHeight: 24, fontWeight: '700', color: color.ink },
+  h1: { fontSize: 29, fontWeight: '700', letterSpacing: -0.6, color: color.ink, lineHeight: 38 },
+  h2: { fontSize: 21, fontWeight: '600', letterSpacing: -0.4, color: color.ink, lineHeight: 28 },
+  h3: { fontSize: 17, lineHeight: 24, fontWeight: '600', color: color.ink },
   text: { fontSize: 15, lineHeight: 23, color: color.ink },
   muted: { fontSize: 13, lineHeight: 20, color: color.muted },
-  price: { fontSize: 23, fontWeight: '800', color: color.deep },
+  price: { fontSize: 22, fontWeight: '600', color: color.ink },
   label: { fontSize: 14, color: color.ink, fontWeight: '600' },
   box: { borderWidth: 1, borderColor: color.line, borderRadius: 18, padding: 16, gap: 14 },
   note: {
@@ -156,14 +151,14 @@ export const ui = StyleSheet.create({
   line: { borderTopWidth: 1, borderColor: color.line, paddingTop: 14 },
   img: {
     width: '100%',
-    aspectRatio: 1.52,
+    aspectRatio: 1.4,
     borderRadius: 15,
     overflow: 'hidden',
     backgroundColor: '#ece7e1',
   },
   field: {
     borderWidth: 1,
-    borderColor: '#cddae1',
+    borderColor: '#c9d8d4',
     borderRadius: 11,
     backgroundColor: 'white',
     paddingHorizontal: 13,
@@ -186,12 +181,12 @@ export const ui = StyleSheet.create({
   chip: {
     borderWidth: 1,
     borderRadius: 20,
-    borderColor: '#dbe6ed',
+    borderColor: '#d5e3df',
     paddingHorizontal: 13,
     paddingVertical: 8,
     backgroundColor: 'white',
   },
-  chipOn: { backgroundColor: '#dfedf5', borderColor: '#98b9cb' },
+  chipOn: { backgroundColor: '#dcefe9', borderColor: '#7fb8ab' },
   tag: {
     fontSize: 12,
     fontWeight: '500',
@@ -212,7 +207,24 @@ export const ui = StyleSheet.create({
     fontSize: 14,
   },
   modalHead: { paddingHorizontal: 20, paddingVertical: 12, borderBottomWidth: 1, borderColor: color.line },
-  action: { fontSize: 15, color: '#22648a', fontWeight: '600' },
+  action: { fontSize: 15, color: '#10685e', fontWeight: '600' },
+  grip: {
+    width: 38,
+    height: 4,
+    borderRadius: 4,
+    backgroundColor: '#d4dfdc',
+    alignSelf: 'center',
+    marginTop: 8,
+  },
+  foot: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderColor: color.line,
+  },
 })
 type Icon = ComponentProps<typeof Ionicons>['name']
 export function Button({
@@ -230,7 +242,7 @@ export function Button({
   icon?: Icon
   wide?: boolean
 }) {
-  const fg = mode === 'soft' ? color.ink : mode === 'link' ? '#23658a' : 'white'
+  const fg = mode === 'soft' ? color.ink : mode === 'link' ? '#10685e' : 'white'
   return (
     <Pressable
       accessibilityRole="button"
@@ -248,10 +260,10 @@ export function Button({
               : mode === 'accent'
                 ? color.orange
                 : mode === 'soft'
-                  ? '#edf4f7'
+                  ? '#e9f2ef'
                   : 'transparent',
         },
-        mode === 'link' && { minHeight: 33, paddingHorizontal: 0 },
+        mode === 'link' && { minHeight: 34, paddingHorizontal: 0, justifyContent: 'flex-start' },
       ]}
     >
       {icon && <Ionicons name={icon} size={18} color={fg} />}
@@ -264,8 +276,10 @@ export function Chip({
   selected = false,
   action,
   disabled = false,
+  note,
 }: {
   label: string
+  note?: string
   selected?: boolean
   action: () => void
   disabled?: boolean
@@ -273,12 +287,16 @@ export function Chip({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={note ? label : undefined}
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={action}
       style={[ui.chip, selected && ui.chipOn, disabled && { opacity: 0.38 }]}
     >
-      <Text style={[ui.label, { fontWeight: selected ? '700' : '500' }]}>{label}</Text>
+      <Text style={[ui.label, { fontWeight: selected ? '700' : '500' }]}>
+        {label}
+        {!!note && <Text style={[ui.muted, { fontWeight: '400' }]}>{'  ' + note}</Text>}
+      </Text>
     </Pressable>
   )
 }
@@ -315,25 +333,53 @@ export function Sheet({
   title,
   close,
   children,
+  foot,
 }: {
   title: string
   close: () => void
   children: ReactNode
+  /** The main button stays at the bottom, where a thumb reaches it. */
+  foot?: ReactNode
 }) {
   const { t, notice } = useApp()
+  const end = useRef(close)
+  useEffect(() => {
+    end.current = close
+  }, [close])
+  // iOS sheets already close when pulled down; elsewhere the header does it.
+  const pull = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, { dx, dy }) =>
+          Platform.OS !== 'ios' && dy > 8 && dy > Math.abs(dx),
+        onPanResponderRelease: (_, { dy }) => {
+          if (dy > 60) end.current()
+        },
+      }),
+    [],
+  )
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
       <SafeAreaView style={ui.screen}>
-        <View style={[ui.between, ui.modalHead]}>
-          <Text style={ui.h2}>{title}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('close')} onPress={close} hitSlop={9}>
-            <Ionicons name="close" size={25} color={color.ink} />
-          </Pressable>
+        <View {...pull.panHandlers}>
+          <View style={ui.grip} />
+          <View style={[ui.between, ui.modalHead]}>
+            <Text style={[ui.h2, ui.flex]}>{title}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('close')}
+              onPress={close}
+              hitSlop={9}
+            >
+              <Ionicons name="close" size={25} color={color.ink} />
+            </Pressable>
+          </View>
         </View>
         <KeyboardAvoidingView style={ui.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.body}>
             {children}
           </ScrollView>
+          {foot && <View style={ui.foot}>{foot}</View>}
           {!!notice && (
             <Text accessibilityLiveRegion="polite" style={[ui.toast, { margin: 15 }]}>
               {notice}
@@ -346,7 +392,7 @@ export function Sheet({
 }
 const scenes = new Map<number, string>()
 export function Art({ id }: { id: number }) {
-  if (!scenes.has(id)) scenes.set(id, id === -1 ? skyline() : roomArt(id))
+  if (!scenes.has(id)) scenes.set(id, roomArt(id))
   const xml = scenes.get(id)!
   if (Platform.OS === 'web')
     return (
@@ -358,10 +404,20 @@ export function Art({ id }: { id: number }) {
     )
   return <SvgXml xml={xml} width="100%" height="100%" preserveAspectRatio="xMidYMid slice" />
 }
-export function Pair({ label, value, bold = false }: { label: string; value: string; bold?: boolean }) {
+export function Pair({
+  label,
+  value,
+  bold = false,
+  strong = false,
+}: {
+  label: string
+  value: string
+  bold?: boolean
+  strong?: boolean
+}) {
   return (
     <View style={ui.between}>
-      <Text style={[bold ? ui.h3 : ui.muted, { flexShrink: 1 }]}>{label}</Text>
+      <Text style={[bold ? ui.h3 : strong ? ui.label : ui.muted, { flexShrink: 1 }]}>{label}</Text>
       <Text
         style={[
           bold ? ui.h3 : ui.text,

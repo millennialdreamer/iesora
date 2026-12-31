@@ -4,6 +4,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { AtlasFrame, AtlasBounds } from '@iesora/shared'
 
+type Streets = Awaited<ReturnType<typeof import('./vectorMap').addStreets>>
 type LatLng = { lat: number; lng: number }
 const toPair = (p: LatLng): [number, number] => [p.lat, p.lng]
 const setView = (map: L.Map, frame: AtlasFrame, reset = false) => {
@@ -24,6 +25,7 @@ const setView = (map: L.Map, frame: AtlasFrame, reset = false) => {
   const bounds = L.latLngBounds(points.map(toPair))
   if (frame.school) bounds.extend(toPair(frame.school))
   if (frame.station) bounds.extend(toPair(frame.station))
+  for (const p of frame.poly ?? []) bounds.extend(toPair(p))
   if (!bounds.isValid()) {
     map.setView([35.699, 139.729], 12, { animate: false })
     return
@@ -53,6 +55,7 @@ export function useStreetMap(frame: AtlasFrame, detail: boolean) {
   const node = useRef<HTMLDivElement>(null)
   const ref = useRef<L.Map | null>(null)
   const layer = useRef<L.TileLayer | null>(null)
+  const streets = useRef<Streets | undefined>(undefined)
   const latest = useRef(frame)
   const [view, refresh] = useState<{ map: L.Map; size: L.Point }>()
   const [area, mark] = useState<AtlasBounds>()
@@ -81,6 +84,7 @@ export function useStreetMap(frame: AtlasFrame, detail: boolean) {
     frame.school?.id,
     frame.station?.id,
     frame.bounds,
+    frame.poly,
   ])
   useEffect(() => {
     latest.current = frame
@@ -175,7 +179,35 @@ export function useStreetMap(frame: AtlasFrame, detail: boolean) {
           localReady = ready
           if (active && ready) change('tiles')
         })
-      } else tiles.addTo(map)
+      } else {
+        // The vector map is the normal one. Old devices and a blocked map host get the plain tiles.
+        const plain = () => {
+          if (active && !localReady && !map.hasLayer(tiles)) tiles.addTo(map)
+        }
+        if (typeof WebGL2RenderingContext === 'undefined') plain()
+        else {
+          const spare = window.setTimeout(plain, 3500)
+          void import('./vectorMap')
+            .then((m) => {
+              if (!m.canDraw()) return plain()
+              return m
+                .addStreets(
+                  map,
+                  { dark: !!latest.current.dark, lang: latest.current.lang },
+                  () => {
+                    localReady = true
+                    window.clearTimeout(spare)
+                    if (!active) return
+                    tiles.remove()
+                    change('tiles')
+                  },
+                  () => active,
+                )
+                .then((s) => void (streets.current = s))
+            })
+            .catch(plain)
+        }
+      }
       timeout = window.setTimeout(update, 8500)
       L.control.scale({ imperial: false, position: 'bottomleft', maxWidth: 72 }).addTo(map)
       redraw(map)
@@ -191,11 +223,16 @@ export function useStreetMap(frame: AtlasFrame, detail: boolean) {
       el.removeEventListener('keydown', signal)
       window.clearTimeout(timeout)
       window.cancelAnimationFrame(raf)
+      streets.current?.remove()
+      streets.current = undefined
       ref.current?.remove()
       ref.current = null
       layer.current = null
     }
   }, [fit, redraw])
+  useEffect(() => {
+    streets.current?.look({ dark: !!frame.dark, lang: frame.lang })
+  }, [frame.dark, frame.lang])
   // Expanding a detail map must keep the same Leaflet instance and the user's zoom.
   useEffect(() => {
     if (!view?.map) return
@@ -226,6 +263,11 @@ export function useStreetMap(frame: AtlasFrame, detail: boolean) {
     },
     reset: () => fit(true),
     zoom: (delta: number) => ref.current?.zoomIn(delta, { animate: false }),
+    /** Close enough to read the streets around one home. */
+    focus: (p: LatLng) => {
+      const map = ref.current
+      if (map) map.setView(toPair(p), Math.max(map.getZoom(), 16), { animate: false })
+    },
     explore: (points: LatLng[]) => {
       const map = ref.current
       if (!map || !points.length) return

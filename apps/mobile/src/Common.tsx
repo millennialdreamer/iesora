@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { Image, Linking, Text, View } from 'react-native'
+import { Image, Linking } from 'react-native'
+import { Text, View } from './native'
 import * as Picker from 'expo-document-picker'
 import {
   channels,

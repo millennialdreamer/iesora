@@ -1,3 +1,6 @@
+import { Alerts } from './atlas/Plans'
+import { JourneyLine, Prepare, Roommates } from './Prepare'
+import { SavedHomes } from './Shared'
 import { useState } from 'react'
 import {
   channels,
@@ -18,7 +21,10 @@ const tabs = [
   ['inquiries', 'inquiries'],
   ['viewings', 'viewings'],
   ['favorites', 'favorites'],
+  ['searches', 'searches'],
   ['leases', 'leases'],
+  ['prepare', 'prepare'],
+  ['roommates', 'roommates'],
   ['reports', 'reports'],
 ] as const
 export function Account({ tab }: { tab: string }) {
@@ -34,7 +40,13 @@ export function Account({ tab }: { tab: string }) {
           {t('logout')}
         </button>
       </div>
-      <div className="tabs">
+      <div
+        className="tabs"
+        ref={(e) => {
+          const on = e?.querySelector<HTMLElement>('.selected')
+          if (e && on) e.scrollLeft = on.offsetLeft - e.clientWidth / 2 + on.clientWidth / 2
+        }}
+      >
         {tabs
           .filter(([path]) => student || ['', 'reports'].includes(path))
           .map(([path, k]) => (
@@ -81,6 +93,7 @@ export function Account({ tab }: { tab: string }) {
           </section>
           {student && (
             <>
+              <JourneyLine />
               <h2>{t('favorites')}</h2>
               {favorites.data?.length ? (
                 <Homes items={favorites.data.slice(0, 2)} />
@@ -94,7 +107,7 @@ export function Account({ tab }: { tab: string }) {
         </div>
       ) : tab === 'favorites' ? (
         favorites.data?.length ? (
-          <Homes items={favorites.data} />
+          <SavedHomes homes={favorites.data} />
         ) : (
           <a href="/rent">{t('browse')}</a>
         )
@@ -102,6 +115,12 @@ export function Account({ tab }: { tab: string }) {
         <div className="narrow flow">
           {tab === 'inquiries' ? (
             <Inquiries />
+          ) : tab === 'searches' ? (
+            <Alerts />
+          ) : tab === 'prepare' ? (
+            <Prepare />
+          ) : tab === 'roommates' ? (
+            <Roommates />
           ) : tab === 'viewings' ? (
             <Viewings />
           ) : tab === 'leases' ? (

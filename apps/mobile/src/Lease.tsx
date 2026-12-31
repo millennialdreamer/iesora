@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Text, View } from 'react-native'
+import { Text, View } from './native'
 import { featureText, type Application, type ContractDetail, type CostInput } from '@iesora/shared'
 import { useApp, useLoad, Field, Button, Wait, ui } from './base'
 import { Attachment, Command, List, Select, SelectFile, Submit } from './Common'

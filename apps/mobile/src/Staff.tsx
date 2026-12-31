@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { Text, View, Switch } from 'react-native'
+import { Switch } from 'react-native'
+import { Text, View } from './native'
 import {
   statusLabel,
+  suspicionText,
   jstDate,
   tokyoTime,
   yen,
@@ -41,6 +43,11 @@ export function Staff({ tab, admin }: { tab: string; admin: boolean }) {
                 <Attachment key={f.fileKey} image fileKey={f.fileKey} />
               ))}
               {p.rejectReason && <Text style={ui.note}>{p.rejectReason}</Text>}
+              {suspicionText(p.suspicion, lang).map((x) => (
+                <Text key={x} style={ui.note}>
+                  {x}
+                </Text>
+              ))}
               <View style={ui.row}>
                 {admin ? (
                   p.status === 'in_review' && (

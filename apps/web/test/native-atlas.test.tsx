@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { createApi, rankHomes, translator, yen, type AtlasEvent, type School } from '@iesora/shared'
+import {
+  createApi,
+  matchHomes,
+  rankHomes,
+  translator,
+  yen,
+  type AtlasEvent,
+  type Property,
+  type School,
+} from '@iesora/shared'
 
 // The HTTP client, Expo forms, RN Web renderer and iframe message handling stay real.
 vi.mock('react-native-safe-area-context', async () => {
@@ -10,6 +19,7 @@ vi.mock('react-native-safe-area-context', async () => {
 vi.mock('@expo/vector-icons/Ionicons', () => ({ default: () => null }))
 vi.mock('expo-secure-store', () => ({}))
 vi.mock('expo-document-picker', () => ({}))
+vi.mock('expo-file-system', () => ({}))
 vi.mock('react-native-svg', () => ({ SvgXml: () => null }))
 vi.mock('react-native-webview', () => ({ WebView: () => null }))
 
@@ -36,8 +46,12 @@ async function start() {
   const { default: App } = await import('../../mobile/App')
   const schools = await api.all<School>('/schools')
   const school = schools.find((s) => s.nameJa === '早稲田大学')!
-  const rows = await api.properties({ schoolId: school.id, rentMax: 80000 })
-  const homes = rankHomes(rows, { initialMax: 270000, campusMax: 20 })
+  const rows = matchHomes(await api.all<Property>('/properties?mode=all&limit=50'), {
+    schools: [school],
+    rentMax: 80000,
+    tripMax: 30,
+  })
+  const homes = rankHomes(rows, { initialMax: 270000 })
   expect(homes.fit.length).toBeGreaterThan(0)
   expect(homes.over.length).toBeGreaterThan(0)
   render(<App />)
@@ -49,6 +63,7 @@ async function start() {
 beforeEach(() => {
   history.replaceState(null, '', '/?tab=rentals')
   sessionStorage.clear()
+  localStorage.clear()
   window.scrollTo = vi.fn()
   vi.stubGlobal('__DEV__', true)
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copy } })
@@ -107,7 +122,8 @@ test('Expo atlas · list selection, three public IDs in comparison link and sepa
   await click(t('list'))
   for (const p of picks.slice(1)) await click('加入对比 · ' + p.title)
   await click('对比 3/3')
-  await screen.findByText(yen(picks[0]!.rent))
+  await screen.findByText('也显示相同的', { exact: false })
+  expect(screen.getAllByText(/最好/).length).toBeGreaterThan(0)
   await click('分享给家人')
   await waitFor(() => expect(copy).toHaveBeenCalledTimes(1))
   const url = new URL(copy.mock.calls[0]![0])
@@ -128,8 +144,7 @@ test('Expo atlas · list selection, three public IDs in comparison link and sepa
   await click(t('close'))
   await click(t('filter'))
   await click(t('reset'))
-  fireEvent.click((await screen.findAllByRole('button', { name: t('search') }))[0]!)
-  const all = await api.properties()
+  const all = await api.all<Property>('/properties?mode=all&limit=50')
   const other = all.find((p) => !picks.some((x) => x.id === p.id))!
   const pending = rankHomes(all, {}).unknown
   expect(pending.length).toBeGreaterThan(0)
@@ -146,7 +161,7 @@ test('Expo atlas · changing school keeps edited limits, plaza stays reachable',
   const other = schools.find((s) => s.id !== school.id)!
   await click(/月支出 ≤/)
   await click('10 万')
-  await click(t('search'))
+  await click(/^看 \d+ 套$/)
   await click(t('searchHint'))
   fireEvent.change(await screen.findByLabelText(t('searchHint'), { selector: 'input' }), {
     target: { value: other.nameJa },
@@ -154,7 +169,7 @@ test('Expo atlas · changing school keeps edited limits, plaza stays reachable',
   fireEvent.click(await screen.findByText(other.nameZh))
   await button('月支出 ≤ 10 万')
   await button('入住 ≤ 27 万')
-  await button('到校 ≤ 20 分')
+  await button('通学 ≤ 30 分')
   expect(screen.getByText(other.nameZh)).toBeTruthy()
   await click(t('home'))
   await screen.findByText(t('hero'))
@@ -203,9 +218,9 @@ test('Expo atlas · exact station names take precedence over campus aliases and 
     target: { value: station.nameZh },
   })
   await click('按关键词查找 · ' + station.nameZh)
-  await button('到校 · 不限')
+  await button('通学 · 不限')
   expect(screen.getByText(station.nameZh)).toBeTruthy()
-  expect(screen.queryByText(/到校约/)).toBeNull()
+  expect(screen.queryByText(/坐车|走路 \d+ 分/)).toBeNull()
 })
 
 test('Expo Web · a message from the wrong origin or frame cannot change the selected home', async () => {
@@ -227,4 +242,22 @@ test('Expo Web · a message from the wrong origin or frame cannot change the sel
   expect(screen.queryByRole('button', { name: next.title })).toBeNull()
   send({ action: 'select', id: next.id })
   expect(await button(next.title)).toBeTruthy()
+})
+
+test('Expo atlas · a sentence becomes removable conditions, a hidden home can be brought back', async () => {
+  const { homes } = await start()
+  await click(t('searchHint'))
+  fireEvent.change(await screen.findByLabelText(t('searchHint'), { selector: 'input' }), {
+    target: { value: '早稻田附近，月付9万内，免礼金' },
+  })
+  await click('按这些条件找')
+  await button('月支出 ≤ 9 万')
+  await click('去掉：' + t('noKeyMoney'))
+  await waitFor(() => expect(screen.queryByRole('button', { name: '去掉：' + t('noKeyMoney') })).toBeNull())
+  const title = homes.fit[0]!.title
+  await click(t('list'))
+  await click('不要这套 · ' + title)
+  await waitFor(() => expect(screen.queryByRole('button', { name: '不要这套 · ' + title })).toBeNull())
+  await click('撤回')
+  await button('不要这套 · ' + title)
 })

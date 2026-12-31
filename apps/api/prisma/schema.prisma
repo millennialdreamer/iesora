@@ -252,6 +252,7 @@ enum AlertType {
   outcome_mismatch
   bypass_reported
   leased_without_deal
+  suspicious_listing
 
   @@map("alert_type")
 }
@@ -320,6 +321,10 @@ model User {
   onboarded       Boolean               @default(false)
   notify          Boolean               @default(true)
   privacy         Boolean               @default(true)
+  alertChannel    String                @default("app") @map("alert_channel")
+  lineUserId      String?               @unique @map("line_user_id")
+  lineCode        String?               @unique @map("line_code")
+  lineCodeUntil   DateTime?             @map("line_code_until") @db.Timestamptz(3)
   totpSecret      String?               @map("totp_secret")
   totpLastStep    Int?                  @map("totp_last_step")
   school          School?               @relation("User_school", fields: [schoolId], references: [id])
@@ -334,6 +339,11 @@ model User {
   messages        Message[]             @relation("Message_sender")
   notifications   Notification[]        @relation("Notification_user")
   favorites       Favorite[]            @relation("Favorite_user")
+  searches        SavedSearch[]         @relation("SavedSearch_user")
+  lists           SharedList[]          @relation("SharedList_owner")
+  roommate        RoommateCard?         @relation("RoommateCard_user")
+  hellosSent      RoommateHello[]       @relation("RoommateHello_from")
+  hellosReceived  RoommateHello[]       @relation("RoommateHello_to")
   assets          Asset[]               @relation("Asset_owner")
   sessions        Session[]             @relation("Session_user")
   host            Host?                 @relation("Host_user")
@@ -374,6 +384,7 @@ model Agent {
   reviewCount    Int                   @default(0) @map("review_count")
   dealCount      Int                   @default(0) @map("deal_count")
   creditScore    Int                   @default(60) @map("credit_score")
+  replyMinutes   Int?                  @map("reply_minutes")
   user           User                  @relation("Agent_user", fields: [userId], references: [id])
   properties     Property[]            @relation("Property_agent")
   inquiries      Inquiry[]             @relation("Inquiry_agent")
@@ -475,6 +486,7 @@ model Property {
   applications            ContractApplication[] @relation("ContractApplication_property")
   alerts                  Alert[]               @relation("Alert_property")
   favorites               Favorite[]            @relation("Favorite_property")
+  listed                  SharedItem[]          @relation("SharedItem_property")
 
   @@unique([id, agentId])
   @@index([agentId, status])
@@ -508,8 +520,11 @@ model PropertyPhoto {
   fileKey    String    @map("file_key") @db.Uuid
   kind       PhotoKind
   sort       Int
+  room       String?
+  stagedKey  String?   @map("staged_key") @db.Uuid
   property   Property  @relation("PropertyPhoto_property", fields: [propertyId], references: [id])
   asset      Asset     @relation("PropertyPhoto_asset", fields: [fileKey], references: [id])
+  staged     Asset?    @relation("PropertyPhoto_staged", fields: [stagedKey], references: [id])
 
   @@unique([propertyId, fileKey])
   @@map("property_photos")
@@ -618,6 +633,7 @@ model Viewing {
   contactValue   String                @map("contact_value")
   note           String?
   meetingPlace   String?               @map("meeting_place")
+  recordingUrl   String?               @map("recording_url")
   status         ViewingStatus         @default(requested)
   cancelledBy    String?               @map("cancelled_by") @db.Uuid
   cancelReason   String?               @map("cancel_reason")
@@ -850,6 +866,41 @@ model Alert {
   @@map("alerts")
 }
 
+model RoommateCard {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userId    String    @unique @map("user_id") @db.Uuid
+  schoolId  String    @map("school_id") @db.Uuid
+  budgetMax Int       @map("budget_max")
+  moveIn    DateTime? @map("move_in") @db.Date
+  area      String
+  habits    String[]
+  about     String
+  contact   String
+  active    Boolean   @default(true)
+  user      User      @relation("RoommateCard_user", fields: [userId], references: [id])
+
+  @@index([schoolId, active])
+  @@map("roommate_cards")
+}
+
+model RoommateHello {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  fromId    String   @map("from_id") @db.Uuid
+  toId      String   @map("to_id") @db.Uuid
+  text      String
+  state     String   @default("sent")
+  from      User     @relation("RoommateHello_from", fields: [fromId], references: [id])
+  to        User     @relation("RoommateHello_to", fields: [toId], references: [id])
+
+  @@unique([fromId, toId])
+  @@index([toId])
+  @@map("roommate_hellos")
+}
+
 model Thread {
   id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -899,11 +950,73 @@ model Favorite {
   updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   userId     String   @map("user_id") @db.Uuid
   propertyId String   @map("property_id") @db.Uuid
+  monthly    Int?
+  state      String   @default("open")
   user       User     @relation("Favorite_user", fields: [userId], references: [id])
   property   Property @relation("Favorite_property", fields: [propertyId], references: [id])
 
   @@unique([userId, propertyId])
   @@map("favorites")
+}
+
+model SavedSearch {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  userId    String   @map("user_id") @db.Uuid
+  name      String
+  query     String
+  frequency String   @default("daily")
+  seen      String[] @db.Uuid
+  sentAt    DateTime @default(now()) @map("sent_at") @db.Timestamptz(3)
+  user      User     @relation("SavedSearch_user", fields: [userId], references: [id])
+
+  @@unique([userId, query])
+  @@map("saved_searches")
+}
+
+model SharedList {
+  id        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  ownerId   String       @map("owner_id") @db.Uuid
+  title     String
+  owner     User         @relation("SharedList_owner", fields: [ownerId], references: [id])
+  items     SharedItem[] @relation("SharedItem_list")
+  notes     SharedNote[] @relation("SharedNote_list")
+
+  @@index([ownerId])
+  @@map("shared_lists")
+}
+
+model SharedItem {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  listId     String     @map("list_id") @db.Uuid
+  propertyId String     @map("property_id") @db.Uuid
+  sort       Int        @default(0)
+  list       SharedList @relation("SharedItem_list", fields: [listId], references: [id], onDelete: Cascade)
+  property   Property   @relation("SharedItem_property", fields: [propertyId], references: [id])
+
+  @@unique([listId, propertyId])
+  @@map("shared_items")
+}
+
+model SharedNote {
+  id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  listId     String     @map("list_id") @db.Uuid
+  propertyId String     @map("property_id") @db.Uuid
+  author     String
+  authorKey  String     @map("author_key")
+  stars      Int
+  text       String?
+  list       SharedList @relation("SharedNote_list", fields: [listId], references: [id], onDelete: Cascade)
+
+  @@unique([listId, propertyId, authorKey])
+  @@map("shared_notes")
 }
 
 model Translation {
@@ -957,9 +1070,11 @@ model Asset {
   mime          String
   size          Int
   complete      Boolean            @default(false)
+  sha256        String?
   uploaded      Boolean            @default(false)
   expiresAt     DateTime           @map("expires_at") @db.Timestamptz(3)
   photos        PropertyPhoto[]    @relation("PropertyPhoto_asset")
+  stagedPhotos  PropertyPhoto[]    @relation("PropertyPhoto_staged")
   contractFiles ContractFile[]     @relation("ContractFile_asset")
   leasePhotos   LeasePhoto[]       @relation("LeasePhoto_asset")
   agreements    PartnerAgreement[] @relation("PartnerAgreement_asset")
@@ -967,6 +1082,7 @@ model Asset {
   owner         User               @relation("Asset_owner", fields: [ownerId], references: [id])
 
   @@index([ownerId])
+  @@index([sha256])
   @@map("assets")
 }
 

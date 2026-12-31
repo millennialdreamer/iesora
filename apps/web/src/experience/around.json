@@ -1,0 +1,1399 @@
+[
+  {
+    "places": [
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.70925, "lng": 139.72004, "walkMin": 1 },
+      { "kind": "convenience", "name": "", "lat": 35.70915, "lng": 139.71901, "walkMin": 2 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.70804,
+        "lng": 139.72048,
+        "walkMin": 3
+      },
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.70788, "lng": 139.71781, "walkMin": 4 },
+      { "kind": "convenience", "name": "", "lat": 35.71117, "lng": 139.72068, "walkMin": 4 },
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.71126,
+        "lng": 139.72038,
+        "walkMin": 4,
+        "allDay": true
+      },
+      { "kind": "supermarket", "name": "", "lat": 35.70999, "lng": 139.71747, "walkMin": 4 },
+      {
+        "kind": "supermarket",
+        "name": "MEGAドン・キホーテ",
+        "lat": 35.70962,
+        "lng": 139.71597,
+        "walkMin": 6
+      },
+      { "kind": "supermarket", "name": "三徳", "lat": 35.70602, "lng": 139.72084, "walkMin": 7 },
+      { "kind": "pharmacy", "name": "ユーアイ薬局", "lat": 35.70665, "lng": 139.71909, "walkMin": 5 },
+      { "kind": "pharmacy", "name": "吉村薬局", "lat": 35.70611, "lng": 139.72016, "walkMin": 6 },
+      { "kind": "pharmacy", "name": "コーアイ薬局", "lat": 35.70644, "lng": 139.71933, "walkMin": 6 },
+      { "kind": "laundry", "name": "", "lat": 35.70916, "lng": 139.71692, "walkMin": 5 },
+      {
+        "kind": "laundry",
+        "name": "鶴巻湯コインランドリー",
+        "lat": 35.7078,
+        "lng": 139.7228,
+        "walkMin": 6
+      },
+      { "kind": "laundry", "name": "パルグリーン", "lat": 35.70546, "lng": 139.72306, "walkMin": 9 },
+      {
+        "kind": "hospital",
+        "name": "国立国際医療センター",
+        "lat": 35.70293,
+        "lng": 139.71629,
+        "walkMin": 13
+      },
+      {
+        "kind": "hospital",
+        "name": "神経研究所附属晴和病院",
+        "lat": 35.70223,
+        "lng": 139.72719,
+        "walkMin": 17
+      },
+      { "kind": "hospital", "name": "大同病院", "lat": 35.71434, "lng": 139.7098, "walkMin": 18 },
+      { "kind": "police", "name": "牛込警察署馬場下交番", "lat": 35.70666, "lng": 139.71849, "walkMin": 6 },
+      {
+        "kind": "police",
+        "name": "戸塚警察署戸塚一丁目交番",
+        "lat": 35.71202,
+        "lng": 139.71893,
+        "walkMin": 6
+      },
+      { "kind": "police", "name": "牛込警察署鶴巻町交番", "lat": 35.70739, "lng": 139.7246, "walkMin": 8 }
+    ],
+    "flood": 2
+  },
+  {
+    "places": [
+      {
+        "kind": "convenience",
+        "name": "ナチュラルローソン",
+        "lat": 35.71057,
+        "lng": 139.75989,
+        "walkMin": 1
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.70839,
+        "lng": 139.76033,
+        "walkMin": 4,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "ローソン",
+        "lat": 35.71229,
+        "lng": 139.75937,
+        "walkMin": 4,
+        "allDay": true
+      },
+      { "kind": "convenience", "name": "柴田商店", "lat": 35.70897, "lng": 139.75786, "walkMin": 5 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.71283,
+        "lng": 139.7593,
+        "walkMin": 5,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.70736,
+        "lng": 139.76179,
+        "walkMin": 6,
+        "allDay": true
+      },
+      { "kind": "supermarket", "name": "ライフ", "lat": 35.70807, "lng": 139.76031, "walkMin": 5 },
+      { "kind": "supermarket", "name": "マルエツプチ", "lat": 35.70603, "lng": 139.76045, "walkMin": 8 },
+      { "kind": "supermarket", "name": "マルエツプチ", "lat": 35.70606, "lng": 139.76034, "walkMin": 8 },
+      { "kind": "pharmacy", "name": "芙蓉堂", "lat": 35.70768, "lng": 139.76032, "walkMin": 5 },
+      { "kind": "pharmacy", "name": "プライム薬局", "lat": 35.70726, "lng": 139.7596, "walkMin": 6 },
+      { "kind": "pharmacy", "name": "くすりの福太郎", "lat": 35.70683, "lng": 139.75983, "walkMin": 7 },
+      { "kind": "laundry", "name": "Sanyo Coin Laundry", "lat": 35.70912, "lng": 139.75899, "walkMin": 3 },
+      { "kind": "laundry", "name": "ピエロ108号", "lat": 35.71009, "lng": 139.7562, "walkMin": 6 },
+      { "kind": "laundry", "name": "", "lat": 35.70542, "lng": 139.76001, "walkMin": 9 },
+      { "kind": "hospital", "name": "慈愛病院", "lat": 35.71318, "lng": 139.75682, "walkMin": 8 },
+      {
+        "kind": "hospital",
+        "name": "東京大学医学部附属病院",
+        "lat": 35.71202,
+        "lng": 139.76538,
+        "walkMin": 9
+      },
+      { "kind": "hospital", "name": "飯田医院", "lat": 35.70521, "lng": 139.75823, "walkMin": 10 },
+      { "kind": "police", "name": "守衛詰所", "lat": 35.71074, "lng": 139.76056, "walkMin": 1 },
+      { "kind": "police", "name": "本富士警察署本郷交番", "lat": 35.70764, "lng": 139.76041, "walkMin": 5 },
+      { "kind": "police", "name": "本富士警察署", "lat": 35.70774, "lng": 139.7634, "walkMin": 7 }
+    ],
+    "flood": 1
+  },
+  {
+    "places": [
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.73041,
+        "lng": 139.70947,
+        "walkMin": 1,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.73002,
+        "lng": 139.70989,
+        "walkMin": 2
+      },
+      {
+        "kind": "convenience",
+        "name": "セブンイレブン",
+        "lat": 35.73061,
+        "lng": 139.70772,
+        "walkMin": 2,
+        "allDay": true
+      },
+      { "kind": "convenience", "name": "NewDays", "lat": 35.73077, "lng": 139.71019, "walkMin": 2 },
+      { "kind": "convenience", "name": "Kmp", "lat": 35.73132, "lng": 139.70952, "walkMin": 2 },
+      { "kind": "convenience", "name": "ローソン", "lat": 35.72951, "lng": 139.71011, "walkMin": 3 },
+      {
+        "kind": "supermarket",
+        "name": "Bio c' Bon 東武池袋店",
+        "lat": 35.72908,
+        "lng": 139.70962,
+        "walkMin": 3
+      },
+      { "kind": "supermarket", "name": "池袋東武百貨店", "lat": 35.72978, "lng": 139.71034, "walkMin": 3 },
+      { "kind": "supermarket", "name": "成城石井", "lat": 35.73143, "lng": 139.70767, "walkMin": 3 },
+      { "kind": "pharmacy", "name": "すみれ薬局", "lat": 35.73051, "lng": 139.70968, "walkMin": 2 },
+      { "kind": "pharmacy", "name": "マツモトキヨシ", "lat": 35.7315, "lng": 139.7103, "walkMin": 3 },
+      { "kind": "pharmacy", "name": "スギ薬局", "lat": 35.73172, "lng": 139.70963, "walkMin": 3 },
+      {
+        "kind": "laundry",
+        "name": "ピースコインランドリー",
+        "lat": 35.73531,
+        "lng": 139.71111,
+        "walkMin": 10,
+        "allDay": true
+      },
+      { "kind": "laundry", "name": "", "lat": 35.72847, "lng": 139.69921, "walkMin": 15 },
+      {
+        "kind": "laundry",
+        "name": "大型コインランドリー",
+        "lat": 35.72899,
+        "lng": 139.69705,
+        "walkMin": 18
+      },
+      { "kind": "hospital", "name": "榎本クリニック", "lat": 35.72777, "lng": 139.70903, "walkMin": 5 },
+      { "kind": "hospital", "name": "平塚胃腸病院", "lat": 35.72868, "lng": 139.7061, "walkMin": 6 },
+      { "kind": "hospital", "name": "池袋大久保病院", "lat": 35.7329, "lng": 139.71113, "walkMin": 6 },
+      { "kind": "police", "name": "池袋駅西口交番", "lat": 35.73156, "lng": 139.7101, "walkMin": 3 },
+      {
+        "kind": "police",
+        "name": "池袋警察署池袋二又交番",
+        "lat": 35.73166,
+        "lng": 139.70684,
+        "walkMin": 4
+      },
+      { "kind": "police", "name": "池袋通告センター", "lat": 35.72834, "lng": 139.70724, "walkMin": 5 }
+    ],
+    "flood": 0
+  },
+  {
+    "places": [
+      { "kind": "convenience", "name": "ローソン", "lat": 35.70759, "lng": 139.66283, "walkMin": 1 },
+      { "kind": "convenience", "name": "ローソン", "lat": 35.70721, "lng": 139.661, "walkMin": 3 },
+      { "kind": "convenience", "name": "ローソン", "lat": 35.70879, "lng": 139.6631, "walkMin": 3 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.70848,
+        "lng": 139.66474,
+        "walkMin": 4
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.70534,
+        "lng": 139.66419,
+        "walkMin": 5
+      },
+      { "kind": "convenience", "name": "NewDays", "lat": 35.70582, "lng": 139.66503, "walkMin": 5 },
+      { "kind": "supermarket", "name": "サミット", "lat": 35.70627, "lng": 139.66196, "walkMin": 3 },
+      {
+        "kind": "supermarket",
+        "name": "イトーヨーカドー",
+        "lat": 35.70892,
+        "lng": 139.66478,
+        "walkMin": 4
+      },
+      { "kind": "supermarket", "name": "まいばすけっと", "lat": 35.70536, "lng": 139.66262, "walkMin": 5 },
+      { "kind": "pharmacy", "name": "アイン薬局", "lat": 35.70772, "lng": 139.66282, "walkMin": 1 },
+      { "kind": "pharmacy", "name": "マリン薬局", "lat": 35.70537, "lng": 139.66351, "walkMin": 5 },
+      {
+        "kind": "pharmacy",
+        "name": "AP by American Pharmacy",
+        "lat": 35.70594,
+        "lng": 139.66481,
+        "walkMin": 5
+      },
+      {
+        "kind": "laundry",
+        "name": "大型コインランドリー",
+        "lat": 35.70991,
+        "lng": 139.65668,
+        "walkMin": 10
+      },
+      {
+        "kind": "laundry",
+        "name": "クリーニング オレンジ",
+        "lat": 35.70517,
+        "lng": 139.66893,
+        "walkMin": 11
+      },
+      { "kind": "laundry", "name": "", "lat": 35.70567, "lng": 139.65569, "walkMin": 11 },
+      { "kind": "hospital", "name": "東京警察病院", "lat": 35.70905, "lng": 139.65942, "walkMin": 6 },
+      { "kind": "hospital", "name": "健友会中野共立病院", "lat": 35.70882, "lng": 139.66736, "walkMin": 8 },
+      {
+        "kind": "hospital",
+        "name": "徳静会横畠外科胃腸科病院",
+        "lat": 35.71297,
+        "lng": 139.66604,
+        "walkMin": 11
+      },
+      {
+        "kind": "police",
+        "name": "警視庁第四方面交通機動隊",
+        "lat": 35.7086,
+        "lng": 139.6606,
+        "walkMin": 4
+      },
+      { "kind": "police", "name": "警視庁第四方面本部", "lat": 35.7088, "lng": 139.6606, "walkMin": 4 },
+      { "kind": "police", "name": "野方警察署", "lat": 35.70941, "lng": 139.66047, "walkMin": 5 }
+    ],
+    "flood": 1
+  },
+  {
+    "places": [
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.7132,
+        "lng": 139.70569,
+        "walkMin": 1,
+        "allDay": true
+      },
+      { "kind": "convenience", "name": "ローソン", "lat": 35.71192, "lng": 139.7053, "walkMin": 2 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.71252,
+        "lng": 139.70628,
+        "walkMin": 2
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.71267,
+        "lng": 139.70665,
+        "walkMin": 2
+      },
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.71359,
+        "lng": 139.70493,
+        "walkMin": 2,
+        "allDay": true
+      },
+      { "kind": "convenience", "name": "ローソン", "lat": 35.71216, "lng": 139.70434, "walkMin": 3 },
+      {
+        "kind": "supermarket",
+        "name": "ピーコックストア",
+        "lat": 35.71184,
+        "lng": 139.70485,
+        "walkMin": 3
+      },
+      { "kind": "supermarket", "name": "成城石井", "lat": 35.71218, "lng": 139.70752, "walkMin": 4 },
+      { "kind": "supermarket", "name": "ワイズマート", "lat": 35.71527, "lng": 139.7067, "walkMin": 5 },
+      {
+        "kind": "pharmacy",
+        "name": "漢方薬 モグサヤ高橋保寿堂",
+        "lat": 35.71286,
+        "lng": 139.70558,
+        "walkMin": 1
+      },
+      { "kind": "pharmacy", "name": "ドラッグ セガミ", "lat": 35.71347, "lng": 139.70495, "walkMin": 2 },
+      { "kind": "pharmacy", "name": "マツモトキヨシ", "lat": 35.71245, "lng": 139.70701, "walkMin": 3 },
+      { "kind": "laundry", "name": "", "lat": 35.70994, "lng": 139.71253, "walkMin": 12 },
+      { "kind": "laundry", "name": "", "lat": 35.71057, "lng": 139.71378, "walkMin": 13 },
+      { "kind": "laundry", "name": "ポニークリーニング", "lat": 35.71562, "lng": 139.69457, "walkMin": 17 },
+      { "kind": "hospital", "name": "大同病院", "lat": 35.71434, "lng": 139.7098, "walkMin": 7 },
+      {
+        "kind": "hospital",
+        "name": "JCHO 東京山手メディカルセンター",
+        "lat": 35.70473,
+        "lng": 139.69905,
+        "walkMin": 18
+      },
+      { "kind": "hospital", "name": "目白病院", "lat": 35.72229, "lng": 139.69891, "walkMin": 20 },
+      {
+        "kind": "police",
+        "name": "戸塚警察署高田馬場駅前交番",
+        "lat": 35.71294,
+        "lng": 139.70429,
+        "walkMin": 3
+      },
+      { "kind": "police", "name": "戸塚警察署", "lat": 35.71334, "lng": 139.71121, "walkMin": 9 },
+      { "kind": "police", "name": "警視庁戸塚警察署", "lat": 35.71336, "lng": 139.71124, "walkMin": 9 }
+    ],
+    "flood": 0
+  },
+  {
+    "places": [
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.64665,
+        "lng": 139.74327,
+        "walkMin": 2
+      },
+      { "kind": "convenience", "name": "ローソン", "lat": 35.64689, "lng": 139.74425, "walkMin": 4 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.64583,
+        "lng": 139.74491,
+        "walkMin": 5
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.64606,
+        "lng": 139.74598,
+        "walkMin": 6
+      },
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.64633, "lng": 139.74569, "walkMin": 6 },
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.64794, "lng": 139.7448, "walkMin": 6 },
+      { "kind": "supermarket", "name": "monmart たかだや", "lat": 35.64706, "lng": 139.7402, "walkMin": 4 },
+      { "kind": "supermarket", "name": "オーケーストア", "lat": 35.64503, "lng": 139.74477, "walkMin": 5 },
+      { "kind": "supermarket", "name": "スーパー fenix", "lat": 35.64894, "lng": 139.74445, "walkMin": 7 },
+      { "kind": "pharmacy", "name": "セイジョー", "lat": 35.64756, "lng": 139.74473, "walkMin": 5 },
+      { "kind": "pharmacy", "name": "薬のヒグチ", "lat": 35.64662, "lng": 139.74622, "walkMin": 7 },
+      { "kind": "pharmacy", "name": "クォール薬局", "lat": 35.64676, "lng": 139.74639, "walkMin": 7 },
+      { "kind": "laundry", "name": "ポニークリーニング", "lat": 35.64831, "lng": 139.7364, "walkMin": 10 },
+      {
+        "kind": "laundry",
+        "name": "竹の湯コインランドリー",
+        "lat": 35.65139,
+        "lng": 139.73441,
+        "walkMin": 15
+      },
+      { "kind": "hospital", "name": "古川橋病院", "lat": 35.64769, "lng": 139.73521, "walkMin": 11 },
+      {
+        "kind": "hospital",
+        "name": "古川橋病院検診センター",
+        "lat": 35.64795,
+        "lng": 139.73507,
+        "walkMin": 11
+      },
+      {
+        "kind": "hospital",
+        "name": "桜十字白金リハビリテーション病院",
+        "lat": 35.64631,
+        "lng": 139.7336,
+        "walkMin": 13
+      },
+      {
+        "kind": "police",
+        "name": "三田綱町交番 (Mita Tsunacho Koban)",
+        "lat": 35.64782,
+        "lng": 139.74072,
+        "walkMin": 4
+      },
+      {
+        "kind": "police",
+        "name": "三田警察署三田四丁目交番",
+        "lat": 35.64376,
+        "lng": 139.74066,
+        "walkMin": 5
+      },
+      { "kind": "police", "name": "三田警察署", "lat": 35.64228, "lng": 139.74457, "walkMin": 8 }
+    ],
+    "flood": 0
+  },
+  {
+    "places": [
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.64012,
+        "lng": 139.41207,
+        "walkMin": 2,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.63669,
+        "lng": 139.41466,
+        "walkMin": 7,
+        "allDay": true
+      },
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.64184, "lng": 139.40888, "walkMin": 7 },
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.6444, "lng": 139.40912, "walkMin": 11 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.63401,
+        "lng": 139.40729,
+        "walkMin": 12
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.63784,
+        "lng": 139.41942,
+        "walkMin": 12
+      },
+      { "kind": "supermarket", "name": "オーケーストア", "lat": 35.63792, "lng": 139.42016, "walkMin": 13 },
+      { "kind": "pharmacy", "name": "ノムラ薬局", "lat": 35.63582, "lng": 139.41109, "walkMin": 7 },
+      { "kind": "pharmacy", "name": "ウエルシア薬局", "lat": 35.64236, "lng": 139.41016, "walkMin": 7 },
+      { "kind": "pharmacy", "name": "", "lat": 35.64172, "lng": 139.41789, "walkMin": 11 },
+      { "kind": "laundry", "name": "洗濯天国", "lat": 35.6357, "lng": 139.41863, "walkMin": 13 },
+      { "kind": "laundry", "name": "伸光舎", "lat": 35.64805, "lng": 139.40779, "walkMin": 17 },
+      {
+        "kind": "hospital",
+        "name": "帝京大学心理臨床センター",
+        "lat": 35.64144,
+        "lng": 139.41817,
+        "walkMin": 11
+      },
+      {
+        "kind": "police",
+        "name": "南大沢警察署松が谷交番",
+        "lat": 35.63091,
+        "lng": 139.41465,
+        "walkMin": 16
+      },
+      {
+        "kind": "police",
+        "name": "八王子警察署堀之内駐在所",
+        "lat": 35.63227,
+        "lng": 139.40472,
+        "walkMin": 17
+      }
+    ],
+    "flood": 1
+  },
+  {
+    "places": [
+      {
+        "kind": "convenience",
+        "name": "ローソン",
+        "lat": 35.66031,
+        "lng": 139.70877,
+        "walkMin": 1,
+        "allDay": true
+      },
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.6614, "lng": 139.70959, "walkMin": 2 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.65989,
+        "lng": 139.70743,
+        "walkMin": 3
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.66067,
+        "lng": 139.70722,
+        "walkMin": 3
+      },
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.65861,
+        "lng": 139.70831,
+        "walkMin": 4,
+        "allDay": true
+      },
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.65928, "lng": 139.70771, "walkMin": 4 },
+      { "kind": "supermarket", "name": "Bio C' Bon", "lat": 35.66205, "lng": 139.71247, "walkMin": 6 },
+      { "kind": "supermarket", "name": "紀伊国屋", "lat": 35.66388, "lng": 139.71073, "walkMin": 7 },
+      { "kind": "supermarket", "name": "ライフ", "lat": 35.65476, "lng": 139.70747, "walkMin": 11 },
+      { "kind": "pharmacy", "name": "クオール", "lat": 35.66048, "lng": 139.70688, "walkMin": 4 },
+      { "kind": "pharmacy", "name": "クオール", "lat": 35.66065, "lng": 139.70629, "walkMin": 5 },
+      { "kind": "pharmacy", "name": "薬ヒグチ", "lat": 35.6607, "lng": 139.70637, "walkMin": 5 },
+      {
+        "kind": "laundry",
+        "name": "Baluko Laundry Place 渋谷ブリッジ コインランドリー",
+        "lat": 35.65462,
+        "lng": 139.70903,
+        "walkMin": 11,
+        "allDay": true
+      },
+      {
+        "kind": "laundry",
+        "name": "コインランドリー／ピエロ桜丘町店",
+        "lat": 35.65452,
+        "lng": 139.70349,
+        "walkMin": 14,
+        "allDay": true
+      },
+      { "kind": "hospital", "name": "北青山病院", "lat": 35.66482, "lng": 139.71005, "walkMin": 8 },
+      {
+        "kind": "hospital",
+        "name": "アイシークリニック渋谷院",
+        "lat": 35.65628,
+        "lng": 139.70502,
+        "walkMin": 10
+      },
+      { "kind": "hospital", "name": "衣笠眼科", "lat": 35.65969, "lng": 139.70202, "walkMin": 11 },
+      {
+        "kind": "police",
+        "name": "渋谷警察署常磐松交番",
+        "lat": 35.65842,
+        "lng": 139.71262,
+        "walkMin": 7,
+        "allDay": true
+      },
+      { "kind": "police", "name": "渋谷警察署", "lat": 35.65776, "lng": 139.70401, "walkMin": 10 },
+      { "kind": "police", "name": "赤坂警察署表参道交番", "lat": 35.66546, "lng": 139.71236, "walkMin": 11 }
+    ],
+    "flood": 0
+  },
+  {
+    "places": [
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.71948,
+        "lng": 139.75717,
+        "walkMin": 3,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.72003,
+        "lng": 139.75842,
+        "walkMin": 3
+      },
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.71646, "lng": 139.75825, "walkMin": 4 },
+      { "kind": "convenience", "name": "miniピアゴ", "lat": 35.71654, "lng": 139.75689, "walkMin": 4 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.72022,
+        "lng": 139.75616,
+        "walkMin": 5
+      },
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.72089, "lng": 139.75888, "walkMin": 5 },
+      { "kind": "supermarket", "name": "まいばすけっと", "lat": 35.71995, "lng": 139.75676, "walkMin": 4 },
+      { "kind": "supermarket", "name": "まいばすけっと", "lat": 35.72082, "lng": 139.75181, "walkMin": 10 },
+      { "kind": "supermarket", "name": "オリンピック", "lat": 35.71422, "lng": 139.75257, "walkMin": 11 },
+      { "kind": "pharmacy", "name": "三幸堂薬局", "lat": 35.71702, "lng": 139.75638, "walkMin": 4 },
+      { "kind": "pharmacy", "name": "Mizuno", "lat": 35.72052, "lng": 139.75908, "walkMin": 5 },
+      { "kind": "pharmacy", "name": "不二薬局", "lat": 35.71565, "lng": 139.75854, "walkMin": 6 },
+      { "kind": "laundry", "name": "ピエロ", "lat": 35.72057, "lng": 139.75652, "walkMin": 5 },
+      { "kind": "laundry", "name": "アオキ", "lat": 35.71968, "lng": 139.76242, "walkMin": 8 },
+      { "kind": "laundry", "name": "ザナドゥ", "lat": 35.7209, "lng": 139.75008, "walkMin": 13 },
+      {
+        "kind": "hospital",
+        "name": "日本医科大学附属病院",
+        "lat": 35.72115,
+        "lng": 139.75957,
+        "walkMin": 6
+      },
+      { "kind": "hospital", "name": "慈愛病院", "lat": 35.71318, "lng": 139.75682, "walkMin": 10 },
+      {
+        "kind": "hospital",
+        "name": "東京大学医学部附属病院",
+        "lat": 35.71202,
+        "lng": 139.76538,
+        "walkMin": 17
+      },
+      {
+        "kind": "police",
+        "name": "本富士警察署弥生町交番",
+        "lat": 35.71554,
+        "lng": 139.75899,
+        "walkMin": 6
+      },
+      { "kind": "police", "name": "本富士警察署根津交番", "lat": 35.71916, "lng": 139.76375, "walkMin": 9 },
+      { "kind": "police", "name": "富坂警察署白山交番", "lat": 35.71943, "lng": 139.75142, "walkMin": 10 }
+    ],
+    "flood": 1
+  },
+  {
+    "places": [
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.70981, "lng": 139.65366, "walkMin": 3 },
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.70653,
+        "lng": 139.65181,
+        "walkMin": 5,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.70727,
+        "lng": 139.65471,
+        "walkMin": 5,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.70966,
+        "lng": 139.64954,
+        "walkMin": 5
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.70987,
+        "lng": 139.65512,
+        "walkMin": 5,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.70696,
+        "lng": 139.64974,
+        "walkMin": 6,
+        "allDay": true
+      },
+      {
+        "kind": "supermarket",
+        "name": "マルエツ",
+        "lat": 35.70972,
+        "lng": 139.65278,
+        "walkMin": 2,
+        "allDay": true
+      },
+      { "kind": "supermarket", "name": "まいばすけっと", "lat": 35.70988, "lng": 139.65443, "walkMin": 4 },
+      { "kind": "supermarket", "name": "まるから", "lat": 35.70653, "lng": 139.65156, "walkMin": 5 },
+      { "kind": "pharmacy", "name": "やまと調剤薬局", "lat": 35.70984, "lng": 139.64999, "walkMin": 4 },
+      { "kind": "pharmacy", "name": "高円寺薬局", "lat": 35.70876, "lng": 139.64963, "walkMin": 5 },
+      { "kind": "pharmacy", "name": "ココカラファイン", "lat": 35.7069, "lng": 139.64993, "walkMin": 6 },
+      { "kind": "laundry", "name": "マミーズ", "lat": 35.7088, "lng": 139.65159, "walkMin": 2 },
+      { "kind": "laundry", "name": "", "lat": 35.70547, "lng": 139.65403, "walkMin": 7 },
+      {
+        "kind": "laundry",
+        "name": "大型コインランドリー",
+        "lat": 35.70991,
+        "lng": 139.65668,
+        "walkMin": 7
+      },
+      { "kind": "hospital", "name": "中野病院", "lat": 35.70995, "lng": 139.65486, "walkMin": 4 },
+      { "kind": "hospital", "name": "松本整形外科", "lat": 35.70681, "lng": 139.64622, "walkMin": 10 },
+      { "kind": "hospital", "name": "東京警察病院", "lat": 35.70905, "lng": 139.65942, "walkMin": 11 },
+      {
+        "kind": "police",
+        "name": "野方警察署野方一丁目交番",
+        "lat": 35.71133,
+        "lng": 139.65422,
+        "walkMin": 5
+      },
+      {
+        "kind": "police",
+        "name": "杉並警察署高円寺駅前交番",
+        "lat": 35.70559,
+        "lng": 139.65035,
+        "walkMin": 7
+      },
+      {
+        "kind": "police",
+        "name": "杉並警察署 高円寺南四丁目交番",
+        "lat": 35.70261,
+        "lng": 139.65259,
+        "walkMin": 12
+      }
+    ],
+    "flood": 0
+  },
+  {
+    "places": [
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.73393, "lng": 139.69498, "walkMin": 2 },
+      { "kind": "convenience", "name": "ファミリーマート", "lat": 35.73174, "lng": 139.6954, "walkMin": 3 },
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.73155, "lng": 139.69697, "walkMin": 4 },
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.7329, "lng": 139.69966, "walkMin": 6 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.73342,
+        "lng": 139.69902,
+        "walkMin": 6
+      },
+      {
+        "kind": "convenience",
+        "name": "ローソンストア100",
+        "lat": 35.73422,
+        "lng": 139.6996,
+        "walkMin": 7
+      },
+      { "kind": "supermarket", "name": "大黒屋", "lat": 35.73602, "lng": 139.70119, "walkMin": 10 },
+      { "kind": "supermarket", "name": "まいばすけっと", "lat": 35.73276, "lng": 139.70272, "walkMin": 11 },
+      { "kind": "supermarket", "name": "サミット", "lat": 35.7269, "lng": 139.69346, "walkMin": 12 },
+      { "kind": "pharmacy", "name": "クリエイト薬局", "lat": 35.73386, "lng": 139.69515, "walkMin": 2 },
+      { "kind": "pharmacy", "name": "ウイング薬局", "lat": 35.72684, "lng": 139.69443, "walkMin": 12 },
+      { "kind": "pharmacy", "name": "鈴薬局", "lat": 35.73304, "lng": 139.70324, "walkMin": 12 },
+      {
+        "kind": "laundry",
+        "name": "大型コインランドリー",
+        "lat": 35.72899,
+        "lng": 139.69705,
+        "walkMin": 8
+      },
+      { "kind": "laundry", "name": "", "lat": 35.72847, "lng": 139.69921, "walkMin": 10 },
+      { "kind": "laundry", "name": "", "lat": 35.72874, "lng": 139.68434, "walkMin": 19 },
+      { "kind": "hospital", "name": "恭和記念病院", "lat": 35.72844, "lng": 139.69665, "walkMin": 9 },
+      { "kind": "hospital", "name": "敬愛病院", "lat": 35.72895, "lng": 139.69252, "walkMin": 9 },
+      { "kind": "hospital", "name": "橋本病院", "lat": 35.72742, "lng": 139.69338, "walkMin": 11 },
+      { "kind": "police", "name": "目白警察署要町交番", "lat": 35.73284, "lng": 139.69952, "walkMin": 6 },
+      { "kind": "police", "name": "目白警察署千川交番", "lat": 35.73692, "lng": 139.69099, "walkMin": 10 },
+      { "kind": "police", "name": "目白警察署長崎交番", "lat": 35.72928, "lng": 139.68989, "walkMin": 11 }
+    ],
+    "flood": 0
+  },
+  {
+    "places": [
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.66562,
+        "lng": 139.78288,
+        "walkMin": 1,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.66592,
+        "lng": 139.78421,
+        "walkMin": 2,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.66373,
+        "lng": 139.78353,
+        "walkMin": 4,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "ローソン",
+        "lat": 35.66403,
+        "lng": 139.78479,
+        "walkMin": 4,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.66269,
+        "lng": 139.78283,
+        "walkMin": 6
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.66216,
+        "lng": 139.78135,
+        "walkMin": 7,
+        "allDay": true
+      },
+      {
+        "kind": "supermarket",
+        "name": "スーパーマーケット文化堂",
+        "lat": 35.66341,
+        "lng": 139.78397,
+        "walkMin": 5
+      },
+      {
+        "kind": "supermarket",
+        "name": "ダイエー",
+        "lat": 35.66344,
+        "lng": 139.7811,
+        "walkMin": 5,
+        "allDay": true
+      },
+      { "kind": "supermarket", "name": "フジマート", "lat": 35.6629, "lng": 139.78239, "walkMin": 6 },
+      { "kind": "pharmacy", "name": "ぱぱす薬局", "lat": 35.6639, "lng": 139.78305, "walkMin": 4 },
+      { "kind": "pharmacy", "name": "どらっぐぱぱす", "lat": 35.66316, "lng": 139.78265, "walkMin": 5 },
+      { "kind": "pharmacy", "name": "ぱぱす", "lat": 35.66358, "lng": 139.78417, "walkMin": 5 },
+      { "kind": "laundry", "name": "", "lat": 35.65707, "lng": 139.77833, "walkMin": 17 },
+      { "kind": "hospital", "name": "石川島記念病院", "lat": 35.66756, "lng": 139.78544, "walkMin": 5 },
+      { "kind": "hospital", "name": "聖路加国際病院", "lat": 35.66735, "lng": 139.77716, "walkMin": 10 },
+      {
+        "kind": "hospital",
+        "name": "いしせ脳神経外科クリニック",
+        "lat": 35.67324,
+        "lng": 139.78037,
+        "walkMin": 15
+      },
+      { "kind": "police", "name": "月島警察署佃交番", "lat": 35.66472, "lng": 139.78487, "walkMin": 4 },
+      { "kind": "police", "name": "月島警察署西仲通交番", "lat": 35.66361, "lng": 139.78136, "walkMin": 5 },
+      {
+        "kind": "police",
+        "name": "月島警察署リバーシティ駐在所",
+        "lat": 35.67023,
+        "lng": 139.78511,
+        "walkMin": 9
+      }
+    ],
+    "flood": 0
+  },
+  {
+    "places": [
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.71151,
+        "lng": 139.70894,
+        "walkMin": 2,
+        "allDay": true
+      },
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.71162, "lng": 139.70868, "walkMin": 2 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.71172,
+        "lng": 139.70791,
+        "walkMin": 2
+      },
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.71172,
+        "lng": 139.70974,
+        "walkMin": 3,
+        "allDay": true
+      },
+      { "kind": "convenience", "name": "ローソン", "lat": 35.7093, "lng": 139.70958, "walkMin": 4 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.71149,
+        "lng": 139.71077,
+        "walkMin": 4
+      },
+      { "kind": "supermarket", "name": "成城石井", "lat": 35.71218, "lng": 139.70752, "walkMin": 3 },
+      { "kind": "supermarket", "name": "まいばすけっと", "lat": 35.71109, "lng": 139.71173, "walkMin": 6 },
+      {
+        "kind": "supermarket",
+        "name": "ピーコックストア",
+        "lat": 35.71184,
+        "lng": 139.70485,
+        "walkMin": 6
+      },
+      { "kind": "pharmacy", "name": "スギ薬局", "lat": 35.71143, "lng": 139.70938, "walkMin": 2 },
+      { "kind": "pharmacy", "name": "クスリの龍生堂", "lat": 35.7117, "lng": 139.70799, "walkMin": 2 },
+      { "kind": "pharmacy", "name": "薬のつたや", "lat": 35.71196, "lng": 139.70729, "walkMin": 3 },
+      { "kind": "laundry", "name": "", "lat": 35.70994, "lng": 139.71253, "walkMin": 7 },
+      { "kind": "laundry", "name": "", "lat": 35.71057, "lng": 139.71378, "walkMin": 9 },
+      { "kind": "laundry", "name": "", "lat": 35.70916, "lng": 139.71692, "walkMin": 13 },
+      { "kind": "hospital", "name": "大同病院", "lat": 35.71434, "lng": 139.7098, "walkMin": 7 },
+      {
+        "kind": "hospital",
+        "name": "JCHO 東京山手メディカルセンター",
+        "lat": 35.70473,
+        "lng": 139.69905,
+        "walkMin": 18
+      },
+      {
+        "kind": "hospital",
+        "name": "国立国際医療センター",
+        "lat": 35.70293,
+        "lng": 139.71629,
+        "walkMin": 19
+      },
+      { "kind": "police", "name": "戸塚警察署", "lat": 35.71334, "lng": 139.71121, "walkMin": 7 },
+      { "kind": "police", "name": "警視庁戸塚警察署", "lat": 35.71336, "lng": 139.71124, "walkMin": 7 },
+      {
+        "kind": "police",
+        "name": "戸塚警察署高田馬場駅前交番",
+        "lat": 35.71294,
+        "lng": 139.70429,
+        "walkMin": 8
+      }
+    ],
+    "flood": 0
+  },
+  {
+    "places": [
+      { "kind": "convenience", "name": "ローソン", "lat": 35.71848, "lng": 139.7374, "walkMin": 4 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.72224,
+        "lng": 139.73857,
+        "walkMin": 4
+      },
+      { "kind": "convenience", "name": "ローソン", "lat": 35.71783, "lng": 139.73627, "walkMin": 5 },
+      { "kind": "convenience", "name": "ローソン", "lat": 35.7181, "lng": 139.73684, "walkMin": 5 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.71883,
+        "lng": 139.73483,
+        "walkMin": 5
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.72044,
+        "lng": 139.74008,
+        "walkMin": 5
+      },
+      { "kind": "supermarket", "name": "コープ", "lat": 35.72103, "lng": 139.74027, "walkMin": 5 },
+      { "kind": "supermarket", "name": "三德", "lat": 35.71744, "lng": 139.73634, "walkMin": 6 },
+      { "kind": "supermarket", "name": "マルエツプチ", "lat": 35.71704, "lng": 139.73709, "walkMin": 7 },
+      { "kind": "pharmacy", "name": "紫山堂薬局", "lat": 35.71775, "lng": 139.73648, "walkMin": 5 },
+      { "kind": "pharmacy", "name": "ウエルシア薬局", "lat": 35.71744, "lng": 139.73701, "walkMin": 6 },
+      { "kind": "pharmacy", "name": "白山薬局", "lat": 35.7264, "lng": 139.7461, "walkMin": 18 },
+      { "kind": "laundry", "name": "コインランドリー", "lat": 35.72789, "lng": 139.73127, "walkMin": 17 },
+      {
+        "kind": "laundry",
+        "name": "コインランドリーモコモコ",
+        "lat": 35.72678,
+        "lng": 139.72817,
+        "walkMin": 18
+      },
+      { "kind": "laundry", "name": "Coin laundry", "lat": 35.71066, "lng": 139.73372, "walkMin": 19 },
+      { "kind": "hospital", "name": "東京健生病院", "lat": 35.72452, "lng": 139.73601, "walkMin": 8 },
+      { "kind": "hospital", "name": "小石川東京病院", "lat": 35.72218, "lng": 139.7318, "walkMin": 9 },
+      { "kind": "hospital", "name": "都立大塚病院", "lat": 35.72525, "lng": 139.73247, "walkMin": 12 },
+      {
+        "kind": "police",
+        "name": "大塚警察署 茗荷谷駅前交番",
+        "lat": 35.71807,
+        "lng": 139.73665,
+        "walkMin": 5
+      },
+      { "kind": "police", "name": "富坂警察署竹早交番", "lat": 35.71396, "lng": 139.74069, "walkMin": 13 },
+      { "kind": "police", "name": "", "lat": 35.71711, "lng": 139.72801, "walkMin": 15 }
+    ],
+    "flood": 0
+  },
+  {
+    "places": [
+      { "kind": "convenience", "name": "ローソン", "lat": 35.69888, "lng": 139.76506, "walkMin": 1 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.69865,
+        "lng": 139.76631,
+        "walkMin": 2
+      },
+      { "kind": "convenience", "name": "生活彩家", "lat": 35.69889, "lng": 139.76428, "walkMin": 2 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.69906,
+        "lng": 139.764,
+        "walkMin": 2,
+        "allDay": true
+      },
+      { "kind": "convenience", "name": "ローソン", "lat": 35.69718, "lng": 139.76352, "walkMin": 4 },
+      { "kind": "convenience", "name": "ミニストップ", "lat": 35.69937, "lng": 139.76792, "walkMin": 4 },
+      { "kind": "supermarket", "name": "成城石井", "lat": 35.69895, "lng": 139.766, "walkMin": 2 },
+      { "kind": "supermarket", "name": "オリンピック", "lat": 35.69738, "lng": 139.76783, "walkMin": 5 },
+      { "kind": "supermarket", "name": "TOKiS", "lat": 35.69957, "lng": 139.77104, "walkMin": 9 },
+      { "kind": "pharmacy", "name": "新お茶の水薬局", "lat": 35.69885, "lng": 139.7653, "walkMin": 1 },
+      { "kind": "pharmacy", "name": "コトブキ調剤薬局", "lat": 35.69882, "lng": 139.76408, "walkMin": 2 },
+      {
+        "kind": "pharmacy",
+        "name": "お茶の水調剤薬局本店",
+        "lat": 35.69893,
+        "lng": 139.76397,
+        "walkMin": 2
+      },
+      { "kind": "laundry", "name": "ピエロ", "lat": 35.70421, "lng": 139.76692, "walkMin": 11 },
+      {
+        "kind": "laundry",
+        "name": "大型コインランドリー",
+        "lat": 35.70372,
+        "lng": 139.77222,
+        "walkMin": 14,
+        "allDay": true
+      },
+      { "kind": "laundry", "name": "センタッキー", "lat": 35.7051, "lng": 139.77078, "walkMin": 14 },
+      { "kind": "hospital", "name": "名倉クリニック", "lat": 35.69749, "lng": 139.76629, "walkMin": 3 },
+      {
+        "kind": "hospital",
+        "name": "日本大学歯学部付属歯科病院",
+        "lat": 35.69826,
+        "lng": 139.76346,
+        "walkMin": 3
+      },
+      { "kind": "hospital", "name": "神尾記念病院", "lat": 35.69696, "lng": 139.7666, "walkMin": 4 },
+      { "kind": "police", "name": "", "lat": 35.69751, "lng": 139.76513, "walkMin": 3 },
+      {
+        "kind": "police",
+        "name": "神田警察署お茶の水交番",
+        "lat": 35.69993,
+        "lng": 139.76323,
+        "walkMin": 4
+      },
+      { "kind": "police", "name": "本富士警察署湯島交番", "lat": 35.70182, "lng": 139.76599, "walkMin": 6 }
+    ],
+    "flood": 0
+  },
+  {
+    "places": [
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.60986,
+        "lng": 139.68554,
+        "walkMin": 5,
+        "allDay": true
+      },
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.61183, "lng": 139.68594, "walkMin": 5 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.60787,
+        "lng": 139.68543,
+        "walkMin": 7,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "ローソンプラストークス",
+        "lat": 35.60741,
+        "lng": 139.68554,
+        "walkMin": 8
+      },
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.61368, "lng": 139.68674, "walkMin": 8 },
+      { "kind": "convenience", "name": "ファミリーマート", "lat": 35.6062, "lng": 139.68527, "walkMin": 9 },
+      { "kind": "supermarket", "name": "まいばすけっと", "lat": 35.61168, "lng": 139.68436, "walkMin": 3 },
+      { "kind": "supermarket", "name": "まいばすけっと", "lat": 35.60911, "lng": 139.68454, "walkMin": 4 },
+      { "kind": "supermarket", "name": "イチバン", "lat": 35.6105, "lng": 139.68564, "walkMin": 5 },
+      { "kind": "pharmacy", "name": "大岡山北口薬局", "lat": 35.6093, "lng": 139.68562, "walkMin": 5 },
+      { "kind": "pharmacy", "name": "ココカラファイン", "lat": 35.6096, "lng": 139.68551, "walkMin": 5 },
+      { "kind": "pharmacy", "name": "アクア薬局", "lat": 35.61026, "lng": 139.68561, "walkMin": 5 },
+      {
+        "kind": "laundry",
+        "name": "コインランドリー SANMEI",
+        "lat": 35.61036,
+        "lng": 139.68466,
+        "walkMin": 3
+      },
+      {
+        "kind": "laundry",
+        "name": "コインランドリー トップ",
+        "lat": 35.61337,
+        "lng": 139.68335,
+        "walkMin": 5,
+        "allDay": true
+      },
+      { "kind": "laundry", "name": "", "lat": 35.60811, "lng": 139.68425, "walkMin": 6, "allDay": true },
+      { "kind": "hospital", "name": "東急病院", "lat": 35.60742, "lng": 139.68583, "walkMin": 8 },
+      { "kind": "hospital", "name": "爽玄会碑文谷病院", "lat": 35.61435, "lng": 139.68569, "walkMin": 8 },
+      { "kind": "hospital", "name": "中原病院", "lat": 35.6054, "lng": 139.68573, "walkMin": 11 },
+      {
+        "kind": "police",
+        "name": "田園調布警察署大岡山駅前交番",
+        "lat": 35.60748,
+        "lng": 139.68534,
+        "walkMin": 7
+      },
+      { "kind": "police", "name": "緑が丘交番", "lat": 35.61017, "lng": 139.67803, "walkMin": 8 },
+      { "kind": "police", "name": "碑文谷警察署 原町交番", "lat": 35.61512, "lng": 139.6915, "walkMin": 15 }
+    ],
+    "flood": 0
+  },
+  {
+    "places": [
+      { "kind": "convenience", "name": "サンクス", "lat": 35.6573, "lng": 139.68283, "walkMin": 3 },
+      {
+        "kind": "convenience",
+        "name": "ローソン",
+        "lat": 35.6583,
+        "lng": 139.68325,
+        "walkMin": 4,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.65861,
+        "lng": 139.6838,
+        "walkMin": 5,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.65257,
+        "lng": 139.67743,
+        "walkMin": 10,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.65524,
+        "lng": 139.687,
+        "walkMin": 10,
+        "allDay": true
+      },
+      { "kind": "convenience", "name": "東大生協", "lat": 35.6615, "lng": 139.67762, "walkMin": 10 },
+      { "kind": "supermarket", "name": "まいばすけっと", "lat": 35.6584, "lng": 139.68328, "walkMin": 5 },
+      { "kind": "supermarket", "name": "まいばすけっと", "lat": 35.6575, "lng": 139.68709, "walkMin": 9 },
+      {
+        "kind": "supermarket",
+        "name": "ファミリーショップ もりおかや",
+        "lat": 35.65743,
+        "lng": 139.68855,
+        "walkMin": 12
+      },
+      { "kind": "pharmacy", "name": "トモズ", "lat": 35.65162, "lng": 139.68582, "walkMin": 13 },
+      { "kind": "pharmacy", "name": "柳田薬局", "lat": 35.64965, "lng": 139.68064, "walkMin": 14 },
+      { "kind": "pharmacy", "name": "ウエルシア薬局", "lat": 35.64967, "lng": 139.68014, "walkMin": 14 },
+      { "kind": "hospital", "name": "田中舘医院", "lat": 35.65775, "lng": 139.68565, "walkMin": 7 },
+      {
+        "kind": "hospital",
+        "name": "東邦大学医療センター 大橋病院",
+        "lat": 35.65235,
+        "lng": 139.68359,
+        "walkMin": 10
+      },
+      { "kind": "hospital", "name": "堀医院", "lat": 35.65575, "lng": 139.67322, "walkMin": 12 },
+      {
+        "kind": "police",
+        "name": "目黒警察署駒場一丁目駐在所",
+        "lat": 35.6559,
+        "lng": 139.68472,
+        "walkMin": 6
+      },
+      { "kind": "police", "name": "第三方面本部", "lat": 35.6535, "lng": 139.68385, "walkMin": 8 },
+      { "kind": "police", "name": "北沢警察署淡島交番", "lat": 35.65507, "lng": 139.67386, "walkMin": 12 }
+    ],
+    "flood": 0
+  },
+  {
+    "places": [
+      {
+        "kind": "convenience",
+        "name": "スリーエフ国立東三丁目店",
+        "lat": 35.69421,
+        "lng": 139.45249,
+        "walkMin": 5
+      },
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.69696, "lng": 139.44864, "walkMin": 6 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.69072,
+        "lng": 139.45263,
+        "walkMin": 8
+      },
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.69422, "lng": 139.45562, "walkMin": 9 },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.69829,
+        "lng": 139.44721,
+        "walkMin": 9,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "ローソン",
+        "lat": 35.69848,
+        "lng": 139.44726,
+        "walkMin": 9,
+        "allDay": true
+      },
+      { "kind": "supermarket", "name": "KINOKUNIYA", "lat": 35.69695, "lng": 139.44638, "walkMin": 8 },
+      { "kind": "supermarket", "name": "", "lat": 35.69763, "lng": 139.4458, "walkMin": 9 },
+      {
+        "kind": "supermarket",
+        "name": "西友",
+        "lat": 35.69796,
+        "lng": 139.44569,
+        "walkMin": 10,
+        "allDay": true
+      },
+      { "kind": "pharmacy", "name": "旭薬局", "lat": 35.6945, "lng": 139.45215, "walkMin": 4 },
+      { "kind": "pharmacy", "name": "ツルハドラッグ", "lat": 35.69657, "lng": 139.44651, "walkMin": 7 },
+      { "kind": "pharmacy", "name": "そよかぜ薬局", "lat": 35.69902, "lng": 139.44798, "walkMin": 10 },
+      { "kind": "hospital", "name": "国立さくら病院", "lat": 35.69629, "lng": 139.45009, "walkMin": 5 },
+      { "kind": "hospital", "name": "根岸病院", "lat": 35.69328, "lng": 139.46066, "walkMin": 17 },
+      {
+        "kind": "hospital",
+        "name": "高齢者等医療型支援施設",
+        "lat": 35.68994,
+        "lng": 139.46057,
+        "walkMin": 18
+      },
+      { "kind": "police", "name": "立川警察署東区駐在所", "lat": 35.69365, "lng": 139.45252, "walkMin": 5 },
+      {
+        "kind": "police",
+        "name": "立川警察署国立駅前交番",
+        "lat": 35.69899,
+        "lng": 139.44709,
+        "walkMin": 10
+      },
+      { "kind": "police", "name": "立川警察署中区交番", "lat": 35.69034, "lng": 139.44152, "walkMin": 14 }
+    ],
+    "flood": 0
+  },
+  {
+    "places": [
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.68582,
+        "lng": 139.72889,
+        "walkMin": 3
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.68652,
+        "lng": 139.72671,
+        "walkMin": 3
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.68664,
+        "lng": 139.72944,
+        "walkMin": 4
+      },
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.687,
+        "lng": 139.72869,
+        "walkMin": 4,
+        "allDay": true
+      },
+      { "kind": "convenience", "name": "ローソン", "lat": 35.68735, "lng": 139.72773, "walkMin": 4 },
+      { "kind": "convenience", "name": "NewDays", "lat": 35.68608, "lng": 139.73066, "walkMin": 5 },
+      { "kind": "supermarket", "name": "マルエツプチ", "lat": 35.68643, "lng": 139.72697, "walkMin": 2 },
+      { "kind": "supermarket", "name": "成城石井", "lat": 35.68613, "lng": 139.72996, "walkMin": 4 },
+      { "kind": "supermarket", "name": "まいばすけっと", "lat": 35.68701, "lng": 139.72549, "walkMin": 4 },
+      { "kind": "pharmacy", "name": "日本調剤四谷薬局", "lat": 35.68591, "lng": 139.72869, "walkMin": 2 },
+      { "kind": "pharmacy", "name": "ナカ薬局", "lat": 35.68613, "lng": 139.72807, "walkMin": 2 },
+      { "kind": "pharmacy", "name": "アクア薬局", "lat": 35.68626, "lng": 139.72932, "walkMin": 3 },
+      { "kind": "laundry", "name": "ピエロ７７号", "lat": 35.69455, "lng": 139.72079, "walkMin": 19 },
+      { "kind": "hospital", "name": "慶應義塾大学病院", "lat": 35.6821, "lng": 139.7181, "walkMin": 16 },
+      { "kind": "hospital", "name": "赤坂見附前田病院", "lat": 35.67818, "lng": 139.73419, "walkMin": 17 },
+      { "kind": "hospital", "name": "林外科病院", "lat": 35.68307, "lng": 139.71622, "walkMin": 18 },
+      {
+        "kind": "police",
+        "name": "四谷警察署四谷見附交番",
+        "lat": 35.68549,
+        "lng": 139.72968,
+        "walkMin": 4
+      },
+      {
+        "kind": "police",
+        "name": "四谷警察署南元町警備派出所",
+        "lat": 35.68073,
+        "lng": 139.72665,
+        "walkMin": 9
+      },
+      { "kind": "police", "name": "四谷警察署", "lat": 35.68656, "lng": 139.72044, "walkMin": 11 }
+    ],
+    "flood": 0
+  },
+  {
+    "places": [
+      { "kind": "convenience", "name": "セブン-イレブン", "lat": 35.65931, "lng": 139.7968, "walkMin": 5 },
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.65883,
+        "lng": 139.80339,
+        "walkMin": 6,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.65536,
+        "lng": 139.79981,
+        "walkMin": 7
+      },
+      {
+        "kind": "convenience",
+        "name": "セブン-イレブン",
+        "lat": 35.6554,
+        "lng": 139.7982,
+        "walkMin": 7,
+        "allDay": true
+      },
+      {
+        "kind": "convenience",
+        "name": "ファミリーマート",
+        "lat": 35.65583,
+        "lng": 139.79715,
+        "walkMin": 7
+      },
+      {
+        "kind": "convenience",
+        "name": "ナチュラルローソン",
+        "lat": 35.65846,
+        "lng": 139.7956,
+        "walkMin": 7
+      },
+      { "kind": "supermarket", "name": "赤札堂", "lat": 35.66016, "lng": 139.80033, "walkMin": 3 },
+      { "kind": "supermarket", "name": "文化堂", "lat": 35.65697, "lng": 139.79796, "walkMin": 5 },
+      {
+        "kind": "supermarket",
+        "name": "フードストアあおき 東京豊洲店",
+        "lat": 35.65587,
+        "lng": 139.79442,
+        "walkMin": 10
+      },
+      { "kind": "pharmacy", "name": "マツモトキヨシ", "lat": 35.65674, "lng": 139.79858, "walkMin": 5 },
+      { "kind": "pharmacy", "name": "クオール", "lat": 35.65854, "lng": 139.79552, "walkMin": 7 },
+      { "kind": "pharmacy", "name": "どらっぐ ぱぱす", "lat": 35.65764, "lng": 139.7946, "walkMin": 8 },
+      { "kind": "hospital", "name": "青藍会鈴木病院", "lat": 35.66158, "lng": 139.80692, "walkMin": 12 },
+      {
+        "kind": "hospital",
+        "name": "昭和医科大学江東豊洲病院",
+        "lat": 35.65045,
+        "lng": 139.79621,
+        "walkMin": 16
+      },
+      {
+        "kind": "hospital",
+        "name": "鈴木リハビリテーション病院",
+        "lat": 35.65835,
+        "lng": 139.81136,
+        "walkMin": 18
+      },
+      { "kind": "police", "name": "深川警察署枝川交番", "lat": 35.65826, "lng": 139.80257, "walkMin": 5 },
+      {
+        "kind": "police",
+        "name": "深川警察署 浜園橋地域安全センター",
+        "lat": 35.6624,
+        "lng": 139.79931,
+        "walkMin": 7
+      },
+      { "kind": "police", "name": "豊洲交番", "lat": 35.65468, "lng": 139.79594, "walkMin": 10 }
+    ],
+    "flood": 0
+  }
+]

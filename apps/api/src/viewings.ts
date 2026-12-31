@@ -1,6 +1,15 @@
 import { z } from 'zod'
 import type { Prisma, ViewingStatus } from '@prisma/client'
-import { empty, page, reasonInput, slots, slotIndex, validSlots, viewingInput } from '@iesora/shared'
+import {
+  empty,
+  page,
+  reasonInput,
+  slots,
+  slotIndex,
+  validSlots,
+  viewingInput,
+  recordingInput,
+} from '@iesora/shared'
 import { db } from './db.js'
 import { route } from './http.js'
 import {
@@ -181,3 +190,22 @@ for (const a of ['complete', 'no-show'] as const)
     (c) => transaction((tx) => act(tx, c.user, c.id, a)),
     'ViewingResult',
   )
+
+route(
+  'post',
+  '/partner/viewings/:id/recording',
+  'agent',
+  '看房后给租客留下录像链接',
+  recordingInput,
+  ({ id, agentId, user, input }) =>
+    transaction(async (tx) => {
+      const v = found(await tx.viewing.findUnique({ where: { id } }))
+      allow(v.agentId === agentId)
+      conflict(['confirmed', 'completed'].includes(v.status))
+      await tx.viewing.update({ where: { id }, data: { recordingUrl: input.url } })
+      await audit(tx, user.id, 'viewing.recording', 'viewing', id)
+      await notify(tx, v.studentId, 'viewing.recording', { viewingId: id, propertyId: v.propertyId })
+      return { viewing: await tx.viewing.findUniqueOrThrow({ where: { id } }) }
+    }),
+  'ViewingResult',
+)

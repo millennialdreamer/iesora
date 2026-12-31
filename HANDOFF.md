@@ -6,10 +6,10 @@
 
 在根目录执行 `git status -sb` 和 `git remote -v`，确认工作分支与改动。标准源站是 `https://github.com/millennialdreamer/iesora.git`，默认分支 `main`。任何人都能克隆或 fork，本地开发不依赖原作者的 GitHub、Sites、聊天记录、机器路径或登录状态。直接推送和更新现有站点仍需对应平台的写权限。自行部署可改用自己的仓库与域名。
 
-| 运行目标 | 首次准备 | 启动和入口 |
-| --- | --- | --- |
-| 公开体验站 | `npm ci`、`npm run experience:build` | `npm run experience:preview` → [5177](http://127.0.0.1:5177/) |
-| 干净克隆的完整系统 | `npm ci`、`npm run setup` | `npm run dev` → [Web 5173](http://127.0.0.1:5173/rent) · [API 4310](http://127.0.0.1:4310/api/v1/health)。另一终端 `npm run mobile:web` → [Expo 8082](http://127.0.0.1:8082/) |
+| 运行目标                                   | 首次准备                                                                | 启动和入口                                                                                                                                                                                      |
+| ------------------------------------------ | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 公开体验站                                 | `npm ci`、`npm run experience:build`                                    | `npm run experience:preview` → [5177](http://127.0.0.1:5177/)                                                                                                                                   |
+| 干净克隆的完整系统                         | `npm ci`、`npm run setup`                                               | `npm run dev` → [Web 5173](http://127.0.0.1:5173/rent) · [API 4310](http://127.0.0.1:4310/api/v1/health)。另一终端 `npm run mobile:web` → [Expo 8082](http://127.0.0.1:8082/)                   |
 | 已初始化的桌面副本，或与另一份工程并行运行 | 新副本首次用 `npm ci`、`npm run desk:setup`。已初始化的桌面副本直接启动 | `npm run desk:dev` → [Web 5174](http://127.0.0.1:5174/rent) · [API 4311](http://127.0.0.1:4311/api/v1/health)。另一终端 `npm run desk:mobile` → [Expo 8083](http://127.0.0.1:8083/?tab=rentals) |
 
 ### 桌面副本启动命令
@@ -41,14 +41,30 @@ npm run desk:mobile
 
 ## 到哪里改
 
-| 主题 | 首先阅读 | 改动后验证 |
-| --- | --- | --- |
-| 搜索、费用、地图、地图通信 | [共享计算](packages/shared/src/atlasBudget.ts)、[通勤与费用](packages/shared/src/rentalMath.ts)、[价签](packages/shared/src/placePins.ts)、[地图消息](packages/shared/src/atlasFrame.ts)、[设计说明](docs/design.md) | `npm test`、`npm run test:ui` |
-| Web 与 Expo | [Web 入口](apps/web/src/App.tsx)、[Web 地图](apps/web/src/atlas/)、[Expo 入口](apps/mobile/App.tsx)、[移动组件](apps/mobile/src/) | `npm run typecheck`、`npm run mobile:export`，真机另测 |
-| 匿名体验 | [入口与目录](apps/web/src/experience/)、[静态页面生成](scripts/experience-static.ts)、[底图](scripts/maps/data/README.md) | `npm run experience:test`、`npm run experience:pages` |
-| 鉴权、上传、外部服务 | [鉴权](apps/api/src/auth.ts)、[适配器](apps/api/src/services.ts)、[存储](apps/api/src/files.ts)、[开发入口](apps/api/dev/) | `npm run test:step2`，生产包另跑 `npm run verify:build` |
-| 成交、回访、举报与月结 | [咨询](apps/api/src/inquiries.ts)、[合同](apps/api/src/leases.ts)、[记账](apps/api/src/ledger.ts)、[账单](apps/api/src/statements.ts)、[定时任务](apps/api/src/jobs.ts) | `npm run test:step3`、`npm run test:step4`、`npm run test:step5` |
-| 表与接口变更 | [Prisma](apps/api/prisma/schema.prisma)、[SQL](apps/api/prisma/migrations/)、[种子](apps/api/prisma/seed.ts)、[共享校验](packages/shared/src/validation.ts)、[API 目录](apps/api/src/)、[OpenAPI](docs/openapi.json) | 新增迁移、`npm run db:generate`、`npm run db:migrate`、`npm run openapi`、`npm run check` |
+| 主题                                     | 首先阅读                                                                                                                                                                                                                   | 改动后验证                                                                                |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 搜索、费用、地图、地图通信               | [共享计算](packages/shared/src/atlasBudget.ts)、[通勤与费用](packages/shared/src/rentalMath.ts)、[价签](packages/shared/src/placePins.ts)、[地图消息](packages/shared/src/atlasFrame.ts)、[设计说明](docs/design.md)       | `npm test`、`npm run test:ui`                                                             |
+| 找房条件、一句话找房、放宽建议、电车时间 | [唯一一份筛选](packages/shared/src/find.ts)、[搜索状态](packages/shared/src/search.ts)、[线网](packages/shared/src/rail.ts)、[条件文字](packages/shared/src/finderText.ts)。接口、网页、手机、体验站都用同一份，别各写一套 | `npm test`、`npm run test:ui`                                                             |
+| 选街区、平面图和家具                     | [选街区](packages/shared/src/areas.ts)、[平面图](packages/shared/src/floor.ts)，界面在 Web 与 Expo 的 `Areas.tsx`、`FloorPlan.tsx`                                                                                         | [rooms.test.ts](apps/web/test/rooms.test.ts)                                              |
+| 提醒、共享清单、找室友、可疑房源         | [plans.ts](apps/api/src/plans.ts)、[trust.ts](apps/api/src/trust.ts)                                                                                                                                                       | `npm test`                                                                                |
+| 夜间模式                                 | 颜色换算只在 [tone.ts](packages/shared/src/tone.ts)。Web 打包时由 [darkTheme.ts](apps/web/darkTheme.ts) 生成，Expo 由 [native.tsx](apps/mobile/src/native.tsx) 换色                                                        | 两端都切一次夜间看画面                                                                    |
+| 费用说明、信誉分说明                     | [费用解释与拆分](packages/shared/src/costGuide.ts)，Web、Expo、体验站共用。改动规则类文案前先核对官方资料                                                                                                                  | `npm test`、`npm run test:ui`                                                             |
+| Web 与 Expo                              | [Web 入口](apps/web/src/App.tsx)、[Web 地图](apps/web/src/atlas/)、[Expo 入口](apps/mobile/App.tsx)、[移动组件](apps/mobile/src/)                                                                                          | `npm run typecheck`、`npm run mobile:export`，真机另测                                    |
+| 匿名体验                                 | [入口与目录](apps/web/src/experience/)、[静态页面生成](scripts/experience-static.ts)、[底图](scripts/maps/data/README.md)                                                                                                  | `npm run experience:test`、`npm run experience:pages`                                     |
+| 鉴权、上传、外部服务                     | [鉴权](apps/api/src/auth.ts)、[适配器](apps/api/src/services.ts)、[存储](apps/api/src/files.ts)、[开发入口](apps/api/dev/)                                                                                                 | `npm run test:step2`，生产包另跑 `npm run verify:build`                                   |
+| 成交、回访、举报与月结                   | [咨询](apps/api/src/inquiries.ts)、[合同](apps/api/src/leases.ts)、[记账](apps/api/src/ledger.ts)、[账单](apps/api/src/statements.ts)、[定时任务](apps/api/src/jobs.ts)                                                    | `npm run test:step3`、`npm run test:step4`、`npm run test:step5`                          |
+| 表与接口变更                             | [Prisma](apps/api/prisma/schema.prisma)、[SQL](apps/api/prisma/migrations/)、[种子](apps/api/prisma/seed.ts)、[共享校验](packages/shared/src/validation.ts)、[API 目录](apps/api/src/)、[OpenAPI](docs/openapi.json)       | 新增迁移、`npm run db:generate`、`npm run db:migrate`、`npm run openapi`、`npm run check` |
+
+## 接通邮件和 LINE 提醒
+
+代码在 [outbound.ts](apps/api/src/outbound.ts)，绑定流程在 [plans.ts](apps/api/src/plans.ts)。没填密钥时界面显示「还没接通」，填齐后重启接口即开启。
+
+| 渠道 | 在 `apps/api/.env` 填                                                                | 另外要做                                                                                                                                   |
+| ---- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 邮件 | `RESEND_API_KEY`、`MAIL_FROM`（如 `住晴 <hello@你的域名>`）、`WEB_URL`               | 在 [Resend](https://resend.com/) 验证发信域名。登录验证码也会走同一渠道                                                                    |
+| LINE | `LINE_CHANNEL_TOKEN`、`LINE_CHANNEL_SECRET`、`LINE_ADD_URL`（加好友链接）、`WEB_URL` | 在 [LINE Developers](https://developers.line.biz/) 建 Messaging API 频道，回调地址填 `https://接口域名/api/v1/webhooks/line`，关掉自动回复 |
+
+租客在「新房提醒」里选 LINE，加好友后把 8 位码发过去即绑定。取消关注会自动改回站内消息。聊天和合同只提示「有新消息」，内容不外发。测试见 [14-outbound](apps/api/test/14-outbound.test.ts)，发送请求在测试中全部拦在本机。
 
 ## 容易误改的业务条件
 

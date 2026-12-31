@@ -40,10 +40,18 @@ afterEach(() => {
   expect(network).toBe(0)
 })
 test('Only fabricated inventory, no IDs, personal records, write client or file handles from development', async () => {
-  expect([homes.length, agents.length, schools.length, stations.length]).toEqual([20, 3, 13, 20])
+  expect([homes.length, agents.length, schools.length, stations.length]).toEqual([20, 3, 49, 20])
   expect(new Set(homes.map((h) => h.id)).size).toBe(20)
   expect(JSON.stringify(homes)).not.toMatch(/addressFull|userId|@example|phone|licenseFileKey|birthDate/)
-  expect(Object.keys(sampleApi).sort()).toEqual(['all', 'asset', 'costs', 'get', 'properties'])
+  expect(Object.keys(sampleApi).sort()).toEqual([
+    'all',
+    'around',
+    'asset',
+    'costs',
+    'get',
+    'properties',
+    'rate',
+  ])
   await expect(sampleApi.all('/me')).rejects.toThrow()
   expect(knownInitial(homes[1]!)).toBeUndefined()
   expect(priceSheets.get(first.id)?.total).toBe(270300)
@@ -54,10 +62,11 @@ test('Only fabricated inventory, no IDs, personal records, write client or file 
   }
 })
 test('Campus search, station, tags, total monthly, size, bounds, incomplete fees and move-in ranking', () => {
-  const found = search(new URLSearchParams('rentMax=80000&schoolId=' + campus.id))
-  const rank = rankHomes(found, { initialMax: 270000, campusMax: 20 })
-  expect(rank.visible.length).toBe(3)
-  expect(rank.fit.map((h) => h.title)).toEqual(['铃风公寓'])
+  const found = search(new URLSearchParams('rentMax=80000&tripMax=30&schoolId=' + campus.id))
+  const rank = rankHomes(found, { initialMax: 270000 })
+  expect(rank.visible.length).toBe(5)
+  expect(rank.fit.map((h) => h.title)).toEqual(['铃风公寓', '青空馆', '春山小舍'])
+  expect(rankHomes(found, { campusMax: 20 }).visible.map((h) => h.title)).toEqual(['朝凪公寓', '铃风公寓'])
   expect(rank.nextMax).toBe(270300)
   expect(search(new URLSearchParams('q=わせだ')).length).toBeGreaterThan(0)
   expect(search(new URLSearchParams('stationId=' + stations[0]!.id + '&rentMax=79999'))).toHaveLength(0)
@@ -69,9 +78,9 @@ test('Campus search, station, tags, total monthly, size, bounds, incomplete fees
     )[0]?.id,
   ).toBe(first.id)
   expect(
-    rankHomes(homes, { bounds: { west: 139.72, east: 139.722, south: 35.704, north: 35.706 } }).visible.map(
-      (r) => r.id,
-    ),
+    rankHomes(homes, {
+      bounds: { west: 139.719, east: 139.721, south: 35.708, north: 35.7101 },
+    }).visible.map((r) => r.id),
   ).toEqual([first.id])
 })
 test('Share URL allowlist drops activity, notes and untrusted query parameters', () => {
@@ -88,6 +97,7 @@ test('Start on the real Leaflet map, budget controls and cost view without a log
   open('/')
   const marker = await button(/铃风公寓.*75,000/)
   expect(marker.getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(await button('图层'))
   fireEvent.click(await button('校园步行圈'))
   expect((await button('校园步行圈')).getAttribute('aria-pressed')).toBe('true')
   fireEvent.click((await screen.findAllByRole('button', { name: '查看费用明细' }))[0]!)

@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react'
-import { Text, View, Pressable } from 'react-native'
-import { noticeLabel, tokyoTime, type Message, type Thread, type Notice } from '@iesora/shared'
-import { useApp, useWork, ui, Field, Button } from './base'
+import { Text, View, Pressable, ScrollView } from './native'
+import {
+  noticeLabel,
+  noticePath,
+  noticeText,
+  phrases,
+  tokyoTime,
+  type Message,
+  type Thread,
+  type Notice,
+} from '@iesora/shared'
+import { useApp, useWork, ui, Chip, Field, Button } from './base'
 import { Attachment, Command, List, SelectFile, Submit } from './Common'
 
 export function Messages() {
@@ -47,7 +56,7 @@ export function Messages() {
   )
 }
 function Chat({ id }: { id: string }) {
-  const { user, t, navigate, api, toast } = useApp(),
+  const { user, t, lang, navigate, api, toast } = useApp(),
     { run, busy } = useWork()
   const [messages, set] = useState<Message[]>([]),
     [body, write] = useState(''),
@@ -93,7 +102,14 @@ function Chat({ id }: { id: string }) {
       />
       <Text style={ui.note}>{t('safety')}</Text>
       <View style={ui.box}>
-        <Field label={t('messages')} value={body} onChangeText={write} />
+        {user?.role === 'student' && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            {phrases(lang).map((q) => (
+              <Chip key={q.show} label={q.show} action={() => write(q.send)} />
+            ))}
+          </ScrollView>
+        )}
+        <Field label={t('messages')} value={body} multiline={body.includes('\n')} onChangeText={write} />
         <View style={ui.row}>
           <Button
             label={t('send')}
@@ -137,7 +153,7 @@ function Chat({ id }: { id: string }) {
   )
 }
 export function Notifications() {
-  const { user, t, api, navigate, lang } = useApp()
+  const { user, t, api, navigate, lang, open } = useApp()
   const partner = user?.role === 'agent'
   return (
     <>
@@ -148,7 +164,9 @@ export function Notifications() {
             <Text style={ui.h3}>
               {noticeLabel(n.type, lang)} {n.readAt ? '' : '•'}
             </Text>
-            <Text style={ui.text}>{n.params.title || n.params.reason || n.params.month}</Text>
+            <Text style={ui.text}>
+              {noticeText(n, lang) ?? (n.params.title || n.params.reason || n.params.month)}
+            </Text>
             <Text style={ui.muted}>{tokyoTime(n.createdAt)}</Text>
             <Submit
               soft
@@ -156,7 +174,13 @@ export function Notifications() {
               work={async () => {
                 await api.post('/notifications/read', { ids: [n.id] })
                 const p = n.params
-                if (p.threadId) navigate({ tab: 'messages', id: p.threadId })
+                const [, area, id] = (noticePath(n) ?? '').split(/[/?]/)
+                if (area === 'rent' && n.type === 'search.new')
+                  navigate({ tab: 'rentals', query: p.query ?? '' })
+                else if (area === 'rent' && id) open({ id })
+                else if (area === 'shared' && id) navigate({ tab: 'me', sub: 'shared', id })
+                else if (area === 'me' && id) navigate({ tab: 'me', sub: id })
+                else if (p.threadId) navigate({ tab: 'messages', id: p.threadId })
                 else
                   navigate({
                     tab: partner ? 'manage' : 'me',

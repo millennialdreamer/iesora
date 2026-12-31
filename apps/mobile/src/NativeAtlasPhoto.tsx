@@ -1,47 +1,176 @@
 import { useMemo, useState } from 'react'
-import { Image, Platform, StyleSheet, Text, View } from 'react-native'
+import { Image, Platform, StyleSheet, Text as RawText } from 'react-native'
+import { Pressable, ScrollView, Text, View, useDark } from './native'
 import { SvgXml } from 'react-native-svg'
-import { atlasArt, type Property } from '@iesora/shared'
+import { homeGallery, pick, samplePhotos, stagedSample, type Property } from '@iesora/shared'
 import { useApp } from './base'
+import { MAP } from './session'
 import { atlasLabels } from './NativeAtlasTexts'
 
-export function NativeAtlasPhoto({ p, large = false }: { p: Property; large?: boolean }) {
-  const { api, lang, t } = useApp()
-  const photo = p.photos[0]
-  const [failed, setFailed] = useState<string>()
-  const url = photo ? api.asset((!large && photo.thumbnailUrl) || photo.url) : ''
-  const actual = url && url !== failed
-  const art = useMemo(
-    () => (actual ? undefined : atlasArt({ art: p.art, layout: p.layout })),
-    [actual, p.art, p.layout],
-  )
-  if (!art)
+type Slide = { url?: string; svg?: string; label: string; plan: boolean; room?: boolean; staged?: string }
+const site = (path: string) => MAP.replace(/\/+$/, '') + path
+export function useSlides(p: Property, large = false): Slide[] {
+  const { api, lang } = useApp()
+  return useMemo(() => {
+    const l = pick(lang),
+      names = atlasLabels(lang)
+    if (p.photos.length)
+      return p.photos.map((x) => ({
+        url: api.asset((!large && x.thumbnailUrl) || x.url),
+        label: x.kind === 'floorplan' ? l('户型图', '間取り図', 'Floor plan') : l('照片', '写真', 'Photo'),
+        plan: x.kind === 'floorplan',
+        staged: x.stagedUrl && api.asset(x.stagedUrl),
+      }))
+    const empty = stagedSample(p)
+    const real = samplePhotos(p)
+    const drawn: Slide[] = real.map((x) => ({
+      url: site(large ? x.large : x.small),
+      label: l('示例照片', 'サンプル写真', 'Sample photo'),
+      plan: false,
+      room: x.kind === 'room',
+    }))
+    for (const x of homeGallery(p).filter((x) => !real.length || x.kind === 'plan'))
+      drawn.push({
+        svg: x.svg,
+        label: names[x.kind],
+        plan: x.kind === 'plan',
+        room: x.kind === 'room',
+      })
+    if (empty)
+      drawn.push({
+        url: site(empty.empty),
+        staged: site(empty.staged),
+        label: l('空房示意', '空室イメージ', 'Empty room sample'),
+        plan: false,
+      })
+    return drawn
+  }, [p, api, lang, large])
+}
+export function Picture({ slide, spare }: { slide: Slide; spare?: Slide }) {
+  const dark = useDark()
+  const [failed, fail] = useState<string>()
+  const shown = slide.url && failed === slide.url && spare ? spare : slide
+  if (shown.svg && Platform.OS !== 'web')
     return (
-      <Image
-        style={styles.fill}
-        resizeMode="cover"
-        source={{ uri: url }}
-        onError={() => setFailed(url)}
-        accessibilityLabel={photo?.kind === 'floorplan' ? t('floorplan') : t('photos')}
+      <SvgXml
+        xml={shown.svg}
+        width="100%"
+        height="100%"
+        preserveAspectRatio={shown.plan ? 'xMidYMid meet' : 'xMidYMid slice'}
       />
     )
   return (
+    <Image
+      style={[styles.fill, dark && { opacity: 0.86 }]}
+      resizeMode={shown.plan ? 'contain' : 'cover'}
+      source={{
+        uri: shown.url ?? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(shown.svg ?? ''),
+      }}
+      onError={() => setTimeout(() => fail(slide.url), 0)}
+      accessibilityLabel={shown.label}
+    />
+  )
+}
+/** The cover only, for small lists. */
+export function NativeAtlasPhoto({ p, large = false }: { p: Property; large?: boolean }) {
+  const slides = useSlides(p, large)
+  const spare = useMemo(() => ({ ...homeGallery(p)[0]!, label: '', plan: false }), [p])
+  return (
     <View style={styles.fill}>
-      {Platform.OS === 'web' ? (
-        <Image
-          style={styles.fill}
-          resizeMode={art.kind === 'plan' ? 'contain' : 'cover'}
-          source={{ uri: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(art.svg) }}
-        />
-      ) : (
-        <SvgXml
-          xml={art.svg}
-          width="100%"
-          height="100%"
-          preserveAspectRatio={art.kind === 'plan' ? 'xMidYMid meet' : 'xMidYMid slice'}
-        />
+      <Picture slide={slides[0]!} spare={spare} />
+      {!p.photos.length && <Text style={[styles.badge, styles.low]}>{slides[0]!.label}</Text>}
+    </View>
+  )
+}
+/** Swipe through every picture. The next one is drawn only when it is about to be seen. */
+export function NativeGallery({
+  p,
+  press,
+  large,
+}: {
+  p: Property
+  press: (i: number) => void
+  large?: boolean
+}) {
+  const slides = useSlides(p, large)
+  const spare = useMemo(() => ({ ...homeGallery(p)[0]!, label: '', plan: false }), [p])
+  const [size, measure] = useState({ width: 0, height: 0 })
+  const [spot, set] = useState({ id: p.id, at: 0 })
+  const at = spot.id === p.id ? spot.at : 0
+  const { lang } = useApp()
+  const l = pick(lang)
+  const [furnished, furnish] = useState(false)
+  const now = slides[at]
+  return (
+    <View
+      style={styles.fill}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout
+        measure({ width, height })
+      }}
+    >
+      <ScrollView
+        key={p.id}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        scrollEventThrottle={32}
+        onScroll={(e) => {
+          if (!size.width) return
+          const next = Math.round(e.nativeEvent.contentOffset.x / size.width)
+          if (next !== at) set({ id: p.id, at: next })
+        }}
+      >
+        {slides.map((slide, i) => (
+          <Pressable
+            key={i}
+            accessibilityRole="button"
+            accessibilityLabel={p.title}
+            aria-hidden={i !== at}
+            importantForAccessibility={i === at ? 'yes' : 'no-hide-descendants'}
+            onPress={() => press(i)}
+            style={size.width ? size : styles.fill}
+          >
+            {i <= at + 1 && (
+              <Picture
+                slide={furnished && slide.staged ? { ...slide, url: slide.staged } : slide}
+                spare={spare}
+              />
+            )}
+          </Pressable>
+        ))}
+      </ScrollView>
+      <Text style={[styles.badge, large ? styles.low : styles.high]}>
+        {furnished && now?.staged
+          ? l('AI 图，家具不含在内', 'AI画像・家具は付きません', 'AI image, furniture not included')
+          : now?.label}
+      </Text>
+      {large && now?.staged && (
+        <View style={styles.stage}>
+          {[false, true].map((v) => (
+            <Pressable
+              key={String(v)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: furnished === v }}
+              onPress={() => furnish(v)}
+              style={[styles.stageItem, furnished === v && { backgroundColor: 'rgb(255,255,255)' }]}
+            >
+              <RawText
+                style={{ fontSize: 13, fontWeight: '600', color: furnished === v ? '#143441' : 'white' }}
+              >
+                {v ? l('摆上家具', '家具を配置', 'Furnished') : l('原图', '元の写真', 'Original')}
+              </RawText>
+            </Pressable>
+          ))}
+        </View>
       )}
-      <Text style={styles.badge}>{atlasLabels(lang)[art.kind]}</Text>
+      {slides.length > 1 && (
+        <View style={styles.dots} pointerEvents="none">
+          {slides.map((_, i) => (
+            <View key={i} style={[styles.dot, i === at && styles.on]} />
+          ))}
+        </View>
+      )}
     </View>
   )
 }
@@ -50,7 +179,6 @@ const styles = StyleSheet.create({
   badge: {
     position: 'absolute',
     left: 6,
-    bottom: 6,
     color: 'white',
     backgroundColor: '#183632b0',
     fontSize: 9.5,
@@ -59,4 +187,19 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     paddingHorizontal: 5,
   },
+  low: { bottom: 6 },
+  high: { top: 6 },
+  stage: {
+    position: 'absolute',
+    bottom: 24,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    borderRadius: 20,
+    padding: 3,
+    backgroundColor: '#0e2729cc',
+  },
+  stageItem: { paddingHorizontal: 14, minHeight: 34, justifyContent: 'center', borderRadius: 18 },
+  dots: { position: 'absolute', right: 7, bottom: 10, flexDirection: 'row', gap: 4 },
+  dot: { width: 5, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.56)' },
+  on: { backgroundColor: 'rgb(255,255,255)', width: 11 },
 })

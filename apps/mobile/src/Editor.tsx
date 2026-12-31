@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Text, View } from 'react-native'
+import { Text, View } from './native'
 import {
   enums,
   layouts,
@@ -11,6 +11,10 @@ import {
   type School,
   type Tag,
   type CostInput,
+  pick as choose,
+  roomKeys,
+  roomName,
+  type RoomKey,
 } from '@iesora/shared'
 import { useApp, useLoad, useWork, Field, Chip, Button, ui, Wait } from './base'
 import { Select, SelectFile, Attachment } from './Common'
@@ -175,7 +179,13 @@ function EditorFields({
       sourceLocale: data.sourceLocale || lang,
       tags: selected,
       stations: stops.map(({ stationId, line, walkMin }, sort) => ({ stationId, line, walkMin, sort })),
-      photos: photos.map(({ kind, fileKey }, sort) => ({ kind, fileKey, sort })),
+      photos: photos.map(({ kind, fileKey, room, stagedKey }, sort) => ({
+        kind,
+        fileKey,
+        sort,
+        room: room as RoomKey | null | undefined,
+        stagedKey,
+      })),
       costItems: costs,
     }
     const checked = listingInput.safeParse(payload)
@@ -284,6 +294,40 @@ function EditorFields({
         <View key={p.fileKey}>
           <Attachment fileKey={p.fileKey} image />
           <Button label="×" mode="link" action={() => add(photos.filter((k) => k !== p))} />
+          {p.kind === 'photo' && (
+            <>
+              <View style={ui.row}>
+                {roomKeys.map((k) => (
+                  <Chip
+                    key={k}
+                    label={roomName(k, lang)}
+                    selected={p.room === k}
+                    action={() =>
+                      add(photos.map((x) => (x === p ? { ...x, room: x.room === k ? null : k } : x)))
+                    }
+                  />
+                ))}
+              </View>
+              {p.stagedKey ? (
+                <Button
+                  mode="link"
+                  label={'× ' + choose(lang)('摆家具的 AI 图', '家具配置のAI画像', 'AI furnished image')}
+                  action={() => add(photos.map((x) => (x === p ? { ...x, stagedKey: null } : x)))}
+                />
+              ) : (
+                <SelectFile
+                  images
+                  purpose="property"
+                  label={choose(lang)(
+                    '加摆家具的 AI 图',
+                    '家具配置のAI画像を追加',
+                    'Add AI furnished image',
+                  )}
+                  onReady={(stagedKey) => add(photos.map((x) => (x === p ? { ...x, stagedKey } : x)))}
+                />
+              )}
+            </>
+          )}
         </View>
       ))}
       <Text style={ui.h3}>{t('fees')}</Text>

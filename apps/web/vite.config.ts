@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { css } from './darkTheme'
 const target = process.env.API_ORIGIN ?? 'http://127.0.0.1:4310'
 const proxy = { '/api': { target, ws: true } }
 const escapeAttr = (s: string) =>
@@ -83,6 +84,7 @@ export default defineConfig({
   // Keep the live map WebView usable while the HTTP routing tests start Vite.
   cacheDir: 'node_modules/.vite-iesora',
   plugins: [react(), pages()],
+  css,
   // Watch shared source once, not every emitted file while the API restarts.
   resolve: {
     alias: {

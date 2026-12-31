@@ -1,19 +1,25 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Animated, PanResponder, RefreshControl, StyleSheet, useWindowDimensions } from 'react-native'
+import { Pressable, ScrollView, Text, View, useDark } from './native'
 import {
-  PanResponder,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native'
-import {
+  boxString,
+  countHomes,
+  filterChips,
   localized,
-  queryString,
+  matchHomes,
+  mergeSame,
+  nextSearch,
+  pick as choose,
+  polyString,
   rankHomes,
-  type AtlasBudget,
+  readBudget,
+  readFilter,
+  relaxations,
+  relaxPatch,
+  relaxText,
+  understand,
+  type NearPlace,
+  type Patch,
   type Property,
   type School,
   type Station,
@@ -22,13 +28,16 @@ import { Button, Ionicons, ui, useApp, useLoad, Wait } from './base'
 import { AtlasBridge } from './AtlasBridge'
 import { AtlasCosts, NativeAtlasCard } from './NativeAtlasCard'
 import { NativeAtlasCompare } from './NativeAtlasCompare'
-import { NativeAtlasFilters, type AtlasPanel, type RentalSearch } from './NativeAtlasFilters'
+import { NativeAtlasFilters, type AtlasPanel } from './NativeAtlasFilters'
+import { Deck, HiddenBar, NewsBar, SaveSearch, Tool } from './NativePlans'
+import { saveDevice, useDevice } from './device'
 import { atlasLabels, green, line, muted, navy } from './NativeAtlasTexts'
 
 export type AtlasView = 'map' | 'list' | 'full'
 type AtlasProps = {
-  current?: RentalSearch
-  change: (next: RentalSearch) => void
+  /** The search as a query string, the same one the website keeps in its address. */
+  current?: string
+  change: (next: string) => void
   view: AtlasView
   setView: (mode: AtlasView) => void
   compare: string[]
@@ -78,25 +87,25 @@ export function AtlasTabs() {
 }
 
 export function NativeAtlas(props: AtlasProps) {
-  const { t, navigate } = useApp()
+  const { t, lang, navigate } = useApp()
   const { current, change } = props
   const catalog = useLoad('stations-schools', (api) =>
-    Promise.all([api.all<School>('/schools'), api.all<Station>('/stations')]),
+    Promise.all([api.all<School>('/schools?limit=50'), api.all<Station>('/stations?limit=50')]),
   )
+  const said = new URLSearchParams(current ?? '').get('wish')
   useEffect(() => {
-    if (!catalog.data || current) return
-    const school = catalog.data[0].find((x) => x.nameZh === '早稻田大学' || x.nameJa === '早稲田大学')
-    change(
-      school
-        ? {
-            filter: { schoolId: school.id, rentMax: 80000 },
-            budget: { initialMax: 270000, campusMax: 20 },
-          }
-        : { filter: {}, budget: {} },
-    )
-  }, [catalog.data, current, change])
+    if (!catalog.data) return
+    const [schools, stations] = catalog.data
+    // Whatever was typed on the home page is read here, once places are known.
+    if (said !== null)
+      change(nextSearch(new URLSearchParams(), understand(said, { schools, stations }, lang)).toString())
+    else if (current === undefined) {
+      const school = schools.find((x) => x.nameZh === '早稻田大学' || x.nameJa === '早稲田大学')
+      change(school ? 'schoolId=' + school.id + '&rentMax=80000&initialMax=270000&tripMax=30' : '')
+    }
+  }, [catalog.data, current, said, change, lang])
 
-  if (!catalog.data || !current)
+  if (!catalog.data || current === undefined || said !== null)
     return (
       <View style={ui.body}>
         <Button mode="link" icon="arrow-back" label={t('home')} action={() => navigate({ tab: 'home' })} />
@@ -104,28 +113,15 @@ export function NativeAtlas(props: AtlasProps) {
       </View>
     )
   const [schools, stations] = catalog.data
-  const school = schools.find((p) => p.id === current.filter.schoolId)
-  const station = stations.find((p) => p.id === current.filter.stationId)
-  const safe =
-    !school && (current.filter.schoolId || current.budget.campusMax !== undefined)
-      ? {
-          filter: { ...current.filter, schoolId: undefined },
-          budget: { ...current.budget, campusMax: undefined },
-        }
-      : current
-  return <AtlasResults {...props} current={safe} {...{ schools, stations, school, station }} />
+  return <AtlasResults {...props} current={current} {...{ schools, stations }} />
 }
 
-type ResultsProps = AtlasProps & {
-  current: RentalSearch
-  schools: School[]
-  stations: Station[]
-  school?: School
-  station?: Station
-}
+const none: Property[] = []
+const noPlaces: NearPlace[] = []
+type ResultsProps = AtlasProps & { current: string; schools: School[]; stations: Station[] }
 function AtlasResults({
   current,
-  change,
+  change: save,
   view,
   setView,
   compare,
@@ -133,36 +129,73 @@ function AtlasResults({
   showLanguage,
   schools,
   stations,
-  school,
-  station,
 }: ResultsProps) {
-  const { t, lang, navigate, toast, refresh } = useApp()
-  const a = atlasLabels(lang)
+  const { t, lang, navigate, toast, refresh, favorites } = useApp()
+  const a = atlasLabels(lang),
+    l = choose(lang)
+  const device = useDevice()
+  const dark = useDark()
   const { width, height, fontScale } = useWindowDimensions()
   const wide = width >= 780 || (width > height && width >= 630)
   const compact = height < 665 || fontScale > 1.18
-  const { filter, budget, selected, mode = 'monthly' } = current
-  const { initialMax, campusMax } = budget
+  const params = useMemo(() => new URLSearchParams(current), [current])
+  const change = (patch: Patch) => save(nextSearch(params, patch).toString())
+  const filter = useMemo(() => readFilter(params, schools), [params, schools])
+  const budget = useMemo(() => readBudget(params), [params])
+  const { initialMax } = budget
+  const mode = params.get('price') === 'initial' ? 'initial' : 'monthly'
+  const school = schools.find((p) => p.id === params.get('schoolId'))
+  const target = filter.schools?.[0]
+  const wanted = (params.get('stationId') ?? '').split(',').filter(Boolean)
+  const station = stations.find((p) => p.id === wanted[0])
   const [panel, setPanel] = useState<AtlasPanel>()
   const [fees, setFees] = useState<Property>()
   const [comparing, setComparing] = useState(false)
-  const results = useLoad('search/' + queryString(filter), (api) => api.properties(filter))
-  const ranked = useMemo(() => rankHomes(results.data || [], budget), [results.data, budget])
+  const [deck, deal] = useState(false)
+  const [shops, showShops] = useState(false)
+  // Every listing is loaded once and filtered here, so counts are live and nothing blinks while choosing.
+  const results = useLoad('atlas-homes', (api) => api.all<Property>('/properties?mode=all&limit=50'))
+  const rows = useMemo(
+    () => (results.data ?? none).filter((p) => !device.hidden[p.id]),
+    [results.data, device.hidden],
+  )
+  const onlySaved = !!params.get('saved')
+  const pool = useMemo(
+    () => (onlySaved ? rows.filter((p) => favorites.has(p.id)) : rows),
+    [rows, onlySaved, favorites],
+  )
+  const ranked = useMemo(
+    () => rankHomes(mergeSame(matchHomes(pool, filter)), budget),
+    [pool, filter, budget],
+  )
+  const count = (patch: Patch) => {
+    const next = nextSearch(params, patch)
+    return countHomes(
+      next.get('saved') ? rows.filter((p) => favorites.has(p.id)) : rows,
+      readFilter(next, schools),
+      readBudget(next),
+    )
+  }
   const { fit, over, unknown, visible, nextMax, nextCount } = ranked
-  const home = visible.find((p) => p.id === selected) || visible[0]
+  const home = visible.find((p) => p.id === params.get('pick')) || visible[0]
+  const [closed, setClosed] = useState(() => new Set(Object.keys(device.hidden)))
+  const lastHidden = results.data?.find(
+    (p) =>
+      p.id ===
+      Object.keys(device.hidden)
+        .filter((id) => !closed.has(id))
+        .at(-1),
+  )
+  const hiddenHere = Object.keys(device.hidden).filter((id) =>
+    results.data?.some((p) => p.id === id),
+  ).length
+  const focus = shops ? home?.id : undefined
+  const near = useLoad('around/' + focus, (api) => (focus ? api.around(focus) : Promise.resolve(undefined)))
+  const seen = useMemo(() => new Set(device.seen), [device.seen])
   const list = view === 'list'
   const full = view === 'full'
-  const close = () => setPanel(undefined)
-  const apply = (next: RentalSearch) => {
-    close()
-    const samePlace = (['q', 'area', 'schoolId', 'stationId'] as const).every(
-      (k) => (next.filter[k] || '') === (filter[k] || ''),
-    )
-    change({ ...next, mode, selected: samePlace ? selected : undefined })
-  }
-  const area = (bounds: AtlasBudget['bounds']) => change({ ...current, budget: { ...budget, bounds } })
   const pin = (id: string) => {
-    change({ ...current, selected: id })
+    change({ pick: id })
     setView('map')
   }
   const toggle = (id: string) => {
@@ -172,6 +205,39 @@ function AtlasResults({
     } else if (compare.length === 3) toast(a.limit)
     else setCompare([...compare, id])
   }
+  // Sliding the card sideways moves to the next home, and the map follows.
+  const [slide] = useState(() => new Animated.Value(0))
+  const step = (by: number) => {
+    const at = visible.findIndex((p) => p.id === home?.id),
+      next = visible[at + by]
+    if (!next) {
+      Animated.spring(slide, { toValue: 0, useNativeDriver: false }).start()
+      return
+    }
+    Animated.timing(slide, { toValue: -by * width, duration: 130, useNativeDriver: false }).start(() => {
+      change({ pick: next.id })
+      slide.setValue(by * width * 0.6)
+      Animated.timing(slide, { toValue: 0, duration: 160, useNativeDriver: false }).start()
+    })
+  }
+  const stepTo = useRef(step)
+  useEffect(() => {
+    stepTo.current = step
+  })
+  const across = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, { dx, dy }) =>
+          Math.abs(dx) > 12 && Math.abs(dx) > 1.4 * Math.abs(dy),
+        onPanResponderMove: (_, { dx }) => slide.setValue(dx),
+        onPanResponderRelease: (_, { dx }) => {
+          if (Math.abs(dx) > 55) stepTo.current(dx < 0 ? 1 : -1)
+          else Animated.spring(slide, { toValue: 0, useNativeDriver: false }).start()
+        },
+        onPanResponderTerminate: () => slide.setValue(0),
+      }),
+    [slide],
+  )
   const drag = useMemo(
     () =>
       PanResponder.create({
@@ -185,32 +251,57 @@ function AtlasResults({
     [list, setView],
   )
   const heading = [
-    school && localized(school, lang),
-    station && localized(station, lang),
+    target && (school ? localized(school, lang) : target.nameJa + l('站', '駅', '')),
+    station &&
+      localized(station, lang) +
+        (wanted.length > 1
+          ? l(
+              ' 等 ' + wanted.length + ' 站',
+              'ほか' + (wanted.length - 1) + '駅',
+              ' +' + (wanted.length - 1),
+            )
+          : ''),
     filter.q || filter.area,
   ]
     .filter(Boolean)
     .join(' · ')
+  const chips = filterChips(params, { schools, stations }, lang)
+  const chip = (key: string) => chips.find((x) => x.key === key)?.label
   const short = (label: string, value?: number) =>
     label + (value === undefined ? ' · ' + t('any') : ' ≤ ' + a.money(value))
+  const minutes = filter.tripMax ?? budget.campusMax
   const pills = [
-    ['rentMax', short(a.monthly, filter.rentMax)],
-    ['initialMax', short(a.initial, initialMax)],
+    ['rentMax', short(a.monthly, filter.rentMax), filter.rentMax !== undefined],
+    ['initialMax', short(a.initial, initialMax), initialMax !== undefined],
     [
-      'campusMax',
-      a.campus + (campusMax === undefined ? ' · ' + t('any') : ' ≤ ' + campusMax + ' ' + a.min),
+      'trip',
+      a.trip + (minutes === undefined ? ' · ' + t('any') : ' ≤ ' + minutes + ' ' + a.min),
+      minutes !== undefined,
     ],
+    ['who', a.who, !!params.get('need')],
+    ['moveIn', chip('moveIn') ?? a.moveIn, !!filter.moveIn],
   ] as const
-  const hasFilters =
-    filter.layouts?.length ||
-    filter.tags?.length ||
-    filter.rentMin ||
-    filter.area ||
-    filter.walkMax ||
-    filter.sizeMin ||
-    filter.sizeMax ||
-    budget.bounds ||
-    (school && station)
+  const onBar = [
+    'schoolId',
+    'to',
+    'q',
+    'area',
+    'rentMax',
+    'initialMax',
+    'tripMax',
+    'campusMax',
+    'moveIn',
+    'need',
+  ]
+  const extra = chips.filter((x) => !onBar.includes(x.key) && !x.key.startsWith('stationId'))
+  const sorts: Record<string, string> = {
+    recommended: t('recommended'),
+    rentAsc: t('cheapest'),
+    ...(target ? { tripAsc: l('通学最快', '通学が速い順', 'Shortest commute') } : {}),
+    walkAsc: t('closest'),
+    yearAsc: l('住一年平均最省', '1年平均が安い順', 'Lowest one-year average'),
+    newest: t('newest'),
+  }
   const bar = (
     <View style={s.bar}>
       <View style={[ui.between, { gap: 10 }]}>
@@ -229,11 +320,7 @@ function AtlasResults({
             onPress={() => setPanel('search')}
             style={s.input}
           >
-            <Ionicons
-              name={station && !school ? 'train-outline' : 'school-outline'}
-              size={17}
-              color={green}
-            />
+            <Ionicons name={school ? 'school-outline' : 'train-outline'} size={17} color={green} />
             <Text numberOfLines={1} style={[ui.flex, s.query, !heading && { color: muted, fontSize: 14 }]}>
               {heading || t('searchHint')}
             </Text>
@@ -247,27 +334,49 @@ function AtlasResults({
           style={s.filter}
         >
           <Ionicons name="options-outline" size={20} color={navy} />
-          {!!hasFilters && <View style={s.dot} />}
+          {extra.length > 0 && <View style={s.dot} />}
         </Pressable>
       </View>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
-        {pills.map(([key, label]) => (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ flexGrow: 0, marginHorizontal: -16 }}
+        contentContainerStyle={{ gap: 7, paddingHorizontal: 16 }}
+      >
+        {pills.map(([key, label, on]) => (
           <Pressable
             key={key}
             accessibilityRole="button"
-            onPress={() => setPanel(key === 'campusMax' && !school ? 'search' : key)}
-            style={s.pill}
+            onPress={() => setPanel(key === 'trip' && !target ? 'search' : key)}
+            style={[s.pill, on && s.pillOn]}
           >
-            <Text
-              numberOfLines={2}
-              adjustsFontSizeToFit
-              style={[s.pillText, (lang === 'en' || width < 350) && { fontSize: 10.5 }]}
-            >
+            <Text numberOfLines={1} style={s.pillText}>
               {label}
             </Text>
           </Pressable>
         ))}
-      </View>
+      </ScrollView>
+      {extra.length > 0 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ flexGrow: 0, marginHorizontal: -16 }}
+          contentContainerStyle={{ gap: 7, paddingHorizontal: 16 }}
+        >
+          {extra.map((x) => (
+            <Pressable
+              key={x.key}
+              accessibilityRole="button"
+              accessibilityLabel={l('去掉：', '外す：', 'Remove: ') + x.label}
+              onPress={() => change(x.clear)}
+              style={s.extra}
+            >
+              <Text style={s.extraText}>{x.label}</Text>
+              <Ionicons name="close" size={13} color={muted} />
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
     </View>
   )
   const fitTitle = initialMax === undefined ? fit.length + ' ' + t('found') : a.fit(fit.length)
@@ -279,7 +388,7 @@ function AtlasResults({
       accessibilityRole="button"
       style={s.next}
       onPress={() => {
-        change({ ...current, selected: over[0]?.id, budget: { ...budget, initialMax: nextMax } })
+        change({ initialMax: nextMax, pick: over[0]?.id })
       }}
     >
       <Ionicons name="add" size={15} color={muted} />
@@ -293,20 +402,64 @@ function AtlasResults({
     <NativeAtlasCard
       p={p}
       ceiling={initialMax}
-      stationId={station?.id}
+      wanted={wanted}
       picked={compare.includes(p.id)}
       showCosts={() => setFees(p)}
       toggle={() => toggle(p.id)}
       pin={list ? () => pin(p.id) : undefined}
     />
   )
+  const ideas =
+    results.data && visible.length < 4 ? relaxations(pool, params, schools, readBudget).slice(0, 4) : []
+  const relaxed = ideas.length > 0 && (
+    <View style={ui.tight}>
+      <Text style={ui.h3}>
+        {visible.length
+          ? l('放宽一点，能多看几套', '条件を少し広げると', 'Loosen one thing to see more')
+          : l('改一条就有房', '1つ変えると見つかります', 'Change one thing and homes appear')}
+      </Text>
+      {ideas.map((x) => {
+        const text = relaxText(x, lang)
+        return (
+          <Pressable
+            key={text.name}
+            accessibilityRole="button"
+            onPress={() => change(relaxPatch(x))}
+            style={[ui.between, ui.line, { paddingTop: 9 }]}
+          >
+            <Text style={[ui.text, ui.flex]}>{text.name}</Text>
+            <Text style={[ui.label, { color: green }]}>{text.more}</Text>
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+  const tools = (
+    <View style={s.plans}>
+      <SaveSearch params={params} chips={chips} homes={fit} />
+      {visible.length > 1 && (
+        <Tool
+          icon="albums-outline"
+          label={l('一套一套看', '1件ずつ見る', 'One at a time')}
+          press={() => deal(true)}
+        />
+      )}
+    </View>
+  )
+  const undo = lastHidden && (
+    <HiddenBar
+      p={lastHidden}
+      close={() => setClosed(new Set([...closed, ...Object.keys(device.hidden)]))}
+    />
+  )
   const empty = !results.data ? (
     <Wait {...results} />
   ) : !home ? (
-    <View style={ui.tight}>
+    <View style={[ui.stack, { paddingVertical: 8 }]}>
       <Text style={ui.muted}>{t('noMatch')}</Text>
-      {budget.bounds && <Button label={a.areaReset} mode="link" action={() => area(undefined)} />}
-      <Button label={t('reset')} mode="soft" action={() => apply({ filter: {}, budget: {} })} />
+      {relaxed}
+      {!list && <SaveSearch params={params} chips={chips} homes={fit} />}
+      <Button label={t('reset')} mode="soft" action={() => save('')} />
     </View>
   ) : null
   const compareButton = compare.length > 0 && (
@@ -350,10 +503,11 @@ function AtlasResults({
         contentContainerStyle={s.rows}
         refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}
       >
-        {budget.bounds && home && <Button label={a.areaReset} mode="soft" action={() => area(undefined)} />}
+        <NewsBar rows={results.data} />
+        {tools}
+        {undo}
         {empty || (
           <>
-            {school && <Text style={ui.muted}>{a.estimate}</Text>}
             {next}
             {(
               [
@@ -374,7 +528,23 @@ function AtlasResults({
                   </View>
                 ),
             )}
+            {relaxed}
           </>
+        )}
+        {hiddenHere > 0 && (
+          <Button
+            mode="link"
+            icon="eye-off-outline"
+            label={l(
+              '已隐藏 ' + hiddenHere + ' 套 · 全部恢复',
+              '非表示 ' + hiddenHere + '件・すべて戻す',
+              hiddenHere + ' hidden · Restore all',
+            )}
+            action={() => {
+              saveDevice({ hidden: {} })
+              setClosed(new Set())
+            }}
+          />
         )}
       </ScrollView>
     </View>
@@ -428,11 +598,18 @@ function AtlasResults({
       </View>
       <ScrollView
         style={{ flexShrink: 1 }}
-        contentContainerStyle={{ paddingBottom: next ? 0 : 17 }}
+        contentContainerStyle={{ paddingBottom: 14, overflow: 'hidden' }}
         showsVerticalScrollIndicator={compact}
       >
-        {empty || (home && card(home))}
+        {undo}
+        {empty ||
+          (home && (
+            <Animated.View {...across.panHandlers} style={{ transform: [{ translateX: slide }] }}>
+              {card(home)}
+            </Animated.View>
+          ))}
         {next}
+        {home && tools}
       </ScrollView>
     </View>
   )
@@ -446,16 +623,23 @@ function AtlasResults({
           <View style={ui.flex}>
             <AtlasBridge
               properties={visible}
-              school={school}
+              school={target}
               station={station}
+              seen={seen}
+              saved={favorites}
+              poly={filter.poly}
+              dark={dark}
+              places={shops ? (near.data?.places ?? noPlaces) : undefined}
+              onPlaces={showShops}
+              onDraw={(poly) => change({ poly: poly ? polyString(poly) : '', box: '' })}
               selected={home?.id}
               budget={budget}
               mode={mode}
               expanded={full}
               onSelect={pin}
-              onMode={(nextMode) => change({ ...current, mode: nextMode })}
+              onMode={(price) => change({ price, pick: home?.id })}
               onExpand={() => setView(full ? 'map' : 'full')}
-              onArea={area}
+              onArea={(bounds) => change({ box: boxString(bounds) })}
               onList={() => setView('list')}
             />
           </View>
@@ -463,14 +647,18 @@ function AtlasResults({
         </View>
       )}
       {panel && (
-        <NativeAtlasFilters {...{ current, panel, apply, close, schools, stations, showLanguage }} />
+        <NativeAtlasFilters
+          {...{ params, panel, change, count, schools, stations, sorts, showLanguage }}
+          reset={() => save('')}
+          close={() => setPanel(undefined)}
+        />
       )}
+      {deck && <Deck homes={visible} close={() => deal(false)} />}
       {fees && <AtlasCosts p={fees} close={() => setFees(undefined)} />}
       {comparing && compare.length > 0 && (
         <NativeAtlasCompare
           ids={compare}
           school={school}
-          ceiling={initialMax}
           remove={toggle}
           close={() => setComparing(false)}
         />
@@ -526,9 +714,8 @@ const s = StyleSheet.create({
     right: 7,
   },
   pill: {
-    flex: 1,
-    minHeight: 32,
-    paddingHorizontal: 3,
+    minHeight: 34,
+    paddingHorizontal: 12,
     borderRadius: 9,
     backgroundColor: '#f4f9f8',
     borderWidth: 1,
@@ -536,6 +723,18 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pillOn: { backgroundColor: '#dcefe9', borderColor: '#7fb8ab' },
+  extra: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 28,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    backgroundColor: '#f1f5f4',
+  },
+  extraText: { fontSize: 12, color: navy },
+  plans: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   pillText: { textAlign: 'center', color: green, fontSize: 12, fontWeight: '700' },
   sheet: { zIndex: 2, backgroundColor: 'white', paddingHorizontal: 16 },
   bottom: { maxHeight: '64%', borderTopLeftRadius: 22, borderTopRightRadius: 22 },

@@ -318,6 +318,10 @@ export function SlotFields() {
 }
 export const readSlots = (fd: FormData) => fd.getAll('slot').map((v) => makeSlot(String(v)))
 export const slotText = (s: Slot) => tokyoTime(s.startAt) + ' – ' + tokyoTime(s.endAt).slice(11) + ' JST'
+const reportText = (target: string, lang: 'zh' | 'ja' | 'en') =>
+  target === 'property'
+    ? { zh: '举报这套房源', ja: 'この物件を通報', en: 'Report this listing' }[lang]
+    : undefined
 export function ReportAction({
   targetType,
   targetId,
@@ -330,10 +334,10 @@ export function ReportAction({
   if (!user)
     return (
       <button type="button" className="link" onClick={login}>
-        {t('report')}
+        {reportText(targetType, lang) ?? t('report')}
       </button>
     )
-  const title = targetType === 'inquiry' ? t('outside') : t('report')
+  const title = targetType === 'inquiry' ? t('outside') : (reportText(targetType, lang) ?? t('report'))
   return (
     <ConfirmAction
       title={title}

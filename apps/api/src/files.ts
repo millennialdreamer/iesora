@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto'
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { mkdir, writeFile, readFile, unlink } from 'node:fs/promises'
 import path from 'node:path'
 import express, { type Request } from 'express'
@@ -93,7 +93,10 @@ async function isPublic(file: Asset) {
     return !!(await db.user.findFirst({ where: { avatarKey: file.id, privacy: true, status: 'active' } }))
   if (file.purpose === 'property')
     return !!(await db.propertyPhoto.findFirst({
-      where: { fileKey: file.id, property: { status: 'published', agent: { verifyStatus: 'approved' } } },
+      where: {
+        OR: [{ fileKey: file.id }, { stagedKey: file.id }],
+        property: { status: 'published', agent: { verifyStatus: 'approved' } },
+      },
     }))
   return false
 }
@@ -185,7 +188,10 @@ route(
             'PDF 文件无效',
           )
         else check(!data.includes(0) && !data.toString('utf8').includes('\uFFFD'), '请上传 UTF-8 CSV 文件')
-        await tx.asset.update({ where: { id }, data: { complete: true, uploaded: true } })
+        await tx.asset.update({
+          where: { id },
+          data: { complete: true, uploaded: true, sha256: createHash('sha256').update(data).digest('hex') },
+        })
       }
       const publicClass = image(file) && (file.purpose === 'avatar' || file.purpose === 'property')
       return {
