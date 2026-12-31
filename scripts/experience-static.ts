@@ -23,6 +23,8 @@ const paths = new Map([
   ['me', '本机记录'],
   ['me/favorites', '收藏'],
   ['guide/initial-costs', '入住费用指南'],
+  ['guide/online-viewing', '线上看房指南'],
+  ['guide/walk-the-route', '通学路线指南'],
   ['agents', '示例中介'],
   ['rental-statement', '体验说明'],
 ])

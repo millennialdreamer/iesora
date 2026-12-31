@@ -342,7 +342,12 @@ function ListingForm({
         <div className="chips">
           {tags.map((k) => (
             <label className="check" key={k}>
-              <input type="checkbox" name="tag" value={k} defaultChecked={d.tags?.includes(k)} />
+              <input
+                type="checkbox"
+                name="tag"
+                value={k}
+                defaultChecked={d.tags ? d.tags.includes(k) : k === 'foreignerOk'}
+              />
               {t(k)}
             </label>
           ))}

@@ -124,7 +124,7 @@ function EditorFields({
   const [data, set] = useState<Record<string, string>>(() =>
       Object.fromEntries(Object.entries(d).map(([k, v]) => [k, String(v ?? '')])),
     ),
-    [selected, pick] = useState<Tag[]>(d.tags ?? ['studentOk'])
+    [selected, pick] = useState<Tag[]>(d.tags ?? ['studentOk', 'foreignerOk'])
   const [photos, add] = useState(d.photos ?? [])
   const [stops, change] = useState(
     d.stations?.length ? d.stations : [{ stationId: '', line: '', walkMin: 5 }],

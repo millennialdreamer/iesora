@@ -9,14 +9,14 @@ import {
   NotebookText,
   Share2,
 } from 'lucide-react'
-import { creditNote, noReviews, languages, translator, type Lang } from '@iesora/shared'
+import { creditNote, guideSlugs, noReviews, languages, translator, type Lang } from '@iesora/shared'
 import { Context, Empty, visit, usePath, useShell, type Shell } from '../state'
 import { tabStorage } from '../tabStorage'
 import { atlasCopy } from '../atlas/copy'
 import { AtlasCompare } from '../atlas/AtlasCompare'
 import AtlasPage from '../atlas/AtlasPage'
 import { Agents, Article, Schools } from '../Rentals'
-import { Homes } from '../Home'
+import { Home, Homes } from '../Home'
 import { agents, homes, sampleApi, schools } from './catalog'
 import { sharePath, useDevice, lastMap } from './local'
 import { DevicePage, FeeView, Listing, ShareSheet } from './interactions'
@@ -146,7 +146,8 @@ export function Experience() {
   const page = raw.replace(/\/+$/, '') || '/'
   const [, section, id, sub] = page.split('/')
   const school = section === 'schools' && id ? schools.find((s) => s.id === id) : undefined
-  const atlas = page === '/' || page === '/rent' || !!school
+  const front = page === '/'
+  const atlas = page === '/rent' || !!school
   const listing = section === 'rent' && id ? homes.find((h) => h.id === id) : undefined
   const agent = section === 'agents' ? agents.find((a) => a.id === id) : undefined
   const detail = !!listing && !sub
@@ -237,7 +238,7 @@ export function Experience() {
   }, [])
   useTheme()
   useEffect(() => {
-    if (atlas && page !== '/') tabStorage.setItem('iesora.browse', page + (query ? '?' + query : ''))
+    if (atlas) tabStorage.setItem('iesora.browse', page + (query ? '?' + query : ''))
     share(false)
   }, [atlas, page, query])
   useEffect(() => {
@@ -245,7 +246,9 @@ export function Experience() {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang
     document.title = (listing?.title ?? (page === '/compare' ? c.compareTitle : c.find)) + ' · 住晴 Iesora'
   }, [page, lang, listing])
-  const content = atlas ? (
+  const content = front ? (
+    <Home />
+  ) : atlas ? (
     <AtlasPage query={query} schoolId={school?.id} />
   ) : listing ? (
     sub === 'costs' ? (
@@ -281,7 +284,7 @@ export function Experience() {
       {!agent.reviewCount && <p className="note">{noReviews[lang]}</p>}
       <Homes items={homes.filter((h) => h.agentId === agent.id)} />
     </div>
-  ) : page === '/guide/initial-costs' || page === '/rental-statement' ? (
+  ) : (section === 'guide' && guideSlugs.includes(id ?? '')) || page === '/rental-statement' ? (
     <Article page={section!} slug={id ?? ''} />
   ) : (
     <Empty>
@@ -294,7 +297,7 @@ export function Experience() {
     <Context.Provider value={shell}>
       <Header atlas={atlas} active={active} detail={detail} share={() => share(true)} />
       <main className={atlas ? 'at-main' : 'wrap sample-wrap'}>
-        {!atlas && (
+        {!atlas && !front && (
           <div className="sample-top">
             <span>
               {l(
@@ -303,7 +306,7 @@ export function Experience() {
                 'Public demo · Fictional listings and agents',
               )}
             </span>
-            {page !== '/guide/initial-costs' && <SiteLink href="/guide/initial-costs">{c.guide}</SiteLink>}
+            {section !== 'guide' && <SiteLink href="/guide/initial-costs">{c.guide}</SiteLink>}
           </div>
         )}
         {!atlas && temporary && (

@@ -4,6 +4,7 @@ import { agreementInput, attachInput, empty, listingInput, page, translationInpu
 import { db } from './db.js'
 import { route } from './http.js'
 import {
+  HttpError,
   audit,
   cardAgent,
   check,
@@ -19,6 +20,7 @@ import { objects, owned } from './files.js'
 import { costs, live, ownProperty, saveListing } from './properties.js'
 import { threadFor } from './chat.js'
 import { adapters } from './services.js'
+import { csvText, fromSheet, isSheet } from './listingSheet.js'
 
 route(
   'get',
@@ -160,7 +162,7 @@ route(
     check(files?.[0]?.mime === 'text/csv', '需要 CSV 文件')
     let records: Record<string, string>[]
     try {
-      records = parse(await objects.read(input.fileKey), {
+      records = parse(csvText(Buffer.from(await objects.read(input.fileKey))), {
         columns: true,
         bom: true,
         trim: true,
@@ -176,7 +178,8 @@ route(
     for (const [i, raw] of records.entries()) {
       const line = i + 2
       try {
-        const d = fromCsv(raw)
+        const sheet = isSheet(raw) ? await fromSheet(raw) : undefined
+        const d = fromCsv(sheet?.row ?? raw)
         const same = await db.property.findFirst({
           where: { agentId, title: d.title, status: { not: 'deleted' } },
         })
@@ -186,13 +189,20 @@ route(
           ok: true,
           propertyId: p.id,
           errors: [],
-          warnings: same ? ['同名房源已存在，请核对'] : [],
+          warnings: [
+            ...(same ? ['同名房源已存在，请核对'] : []),
+            ...(sheet && !sheet.placed
+              ? ['緯度・経度が空のため駅の位置で登録しました。公開前に地図で直してください']
+              : []),
+          ],
         })
       } catch (e) {
         const errors =
           e instanceof z.ZodError
             ? e.issues.map((x) => x.path.join('.') + ': ' + x.message)
-            : ['数据格式、车站或图片归属有误']
+            : e instanceof HttpError
+              ? [e.message]
+              : ['数据格式、车站或图片归属有误']
         rows.push({ line, ok: false, errors, warnings: [] })
       }
     }

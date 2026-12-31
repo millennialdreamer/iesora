@@ -1,3 +1,4 @@
+import { OutsideSearch } from '../OutsideSearch'
 import { appPath, SiteLink } from '../sitePaths'
 import { tabStorage } from '../tabStorage'
 import { useEffect, useMemo, useRef, useState, lazy, Suspense, type PointerEvent } from 'react'
@@ -552,6 +553,12 @@ export default function AtlasPage({ query, schoolId: routeId }: { query: string;
                       hiddenHere + ' hidden · Restore all',
                     )}
                   </button>
+                )}
+                {(!narrow || list || !n) && (
+                  <OutsideSearch
+                    city={school?.city ?? (station && homes.visible[0]?.city)}
+                    max={Number(params.get('rentMax')) || undefined}
+                  />
                 )}
                 <div className="at-aux">
                   {n > 0 && (

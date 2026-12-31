@@ -2083,3 +2083,37 @@ main.wrap:has(.front) + footer {
     flex-basis: 100%;
   }
 }
+.outside {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--ink);
+}
+.outside:hover {
+  border-color: var(--teal);
+}
+.outside > span {
+  display: grid;
+  gap: 3px;
+}
+.outside b {
+  font-size: 15px;
+  font-weight: 620;
+}
+.outside small {
+  font-size: 13px;
+  color: var(--sub);
+}
+.outside svg {
+  flex-shrink: 0;
+  color: var(--teal);
+}
+.outsides {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0;
+}

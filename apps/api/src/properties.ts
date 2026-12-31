@@ -47,8 +47,10 @@ import { owned, publicUrl } from './files.js'
 import { raise, suspicions } from './trust.js'
 import { adapters } from './services.js'
 
+/** Every home shown here accepts tenants from abroad. */
 export const live = {
   status: 'published',
+  tags: { has: 'foreignerOk' },
   agent: { verifyStatus: 'approved', user: { status: 'active' } },
 } satisfies Prisma.PropertyWhereInput
 export const withListing = {
@@ -539,6 +541,7 @@ for (const action of ['submit', 'republish', 'confirm-available', 'delete'] as c
           await tx.property.update({ where: { id }, data: { availabilityConfirmedAt: new Date() } })
           await audit(tx, user.id, 'property.available', 'property', id)
         } else {
+          if (action !== 'delete') check(p.tags.includes('foreignerOk'), '本站只收外国人可租的房源')
           if (action === 'submit') conflict(['draft', 'rejected'].includes(p.status))
           if (action === 'republish')
             conflict(

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, test, expect, vi } from 'vitest'
 import { configure, cleanup, render, fireEvent, screen, within, waitFor } from '@testing-library/react'
-import { rankHomes, knownInitial, translator } from '@iesora/shared'
+import { guides, rankHomes, knownInitial, translator } from '@iesora/shared'
 import { Experience } from '../src/experience/main'
 import { homes, schools, agents, stations, priceSheets, search, sampleApi } from '../src/experience/catalog'
 import { sharePath } from '../src/experience/local'
@@ -40,8 +40,10 @@ afterEach(() => {
   expect(network).toBe(0)
 })
 test('Only fabricated inventory, no IDs, personal records, write client or file handles from development', async () => {
-  expect([homes.length, agents.length, schools.length, stations.length]).toEqual([20, 3, 49, 20])
-  expect(new Set(homes.map((h) => h.id)).size).toBe(20)
+  expect([homes.length, agents.length, schools.length, stations.length]).toEqual([272, 3, 49, 83])
+  expect(new Set(homes.map((h) => h.id)).size).toBe(272)
+  expect(new Set(homes.map((h) => h.title)).size).toBe(272)
+  expect(homes.every((h) => h.tags.includes('foreignerOk'))).toBe(true)
   expect(JSON.stringify(homes)).not.toMatch(/addressFull|userId|@example|phone|licenseFileKey|birthDate/)
   expect(Object.keys(sampleApi).sort()).toEqual([
     'all',
@@ -62,7 +64,10 @@ test('Only fabricated inventory, no IDs, personal records, write client or file 
   }
 })
 test('Campus search, station, tags, total monthly, size, bounds, incomplete fees and move-in ranking', () => {
-  const found = search(new URLSearchParams('rentMax=80000&tripMax=30&schoolId=' + campus.id))
+  const all = search(new URLSearchParams('rentMax=80000&tripMax=30&schoolId=' + campus.id))
+  expect(all.length).toBeGreaterThan(15)
+  const curated = new Set(homes.slice(0, 20).map((h) => h.id))
+  const found = all.filter((h) => curated.has(h.id))
   const rank = rankHomes(found, { initialMax: 270000 })
   expect(rank.visible.length).toBe(5)
   expect(rank.fit.map((h) => h.title)).toEqual(['铃风公寓', '青空馆', '春山小舍'])
@@ -78,7 +83,7 @@ test('Campus search, station, tags, total monthly, size, bounds, incomplete fees
     )[0]?.id,
   ).toBe(first.id)
   expect(
-    rankHomes(homes, {
+    rankHomes(homes.slice(0, 20), {
       bounds: { west: 139.719, east: 139.721, south: 35.708, north: 35.7101 },
     }).visible.map((r) => r.id),
   ).toEqual([first.id])
@@ -93,8 +98,25 @@ test('Share URL allowlist drops activity, notes and untrusted query parameters',
     compareUrl([first.id]),
   )
 })
-test('Start on the real Leaflet map, budget controls and cost view without a login or fetch', async () => {
+test('First page shows the live map, sample homes and school search, and every link stays inside the demo', async () => {
   open('/')
+  expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
+  await waitFor(() => expect(screen.getAllByRole('button', { name: /¥\d+,000/ }).length).toBeGreaterThan(5))
+  expect(document.querySelector('.front-peek')?.getAttribute('href')).toBe('/rent/' + first.id)
+  expect(document.querySelectorAll('.homecard').length).toBe(4)
+  expect(sharePath('/', '')).toBe('/')
+  fireEvent.click(document.querySelectorAll('.story')[1]!)
+  expect(location.pathname).toBe('/guide/online-viewing')
+  expect(document.querySelector('h1')?.textContent).toBe(guides.zh[1]!.title)
+  cleanup()
+  open('/')
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: '早稻田大学' } })
+  fireEvent.submit(screen.getByRole('search'))
+  expect(location.pathname).toBe('/rent')
+  expect(new URLSearchParams(location.search).get('q')).toBe('早稻田大学')
+})
+test('Open the real Leaflet map, budget controls and cost view without a login or fetch', async () => {
+  open('/rent')
   const marker = await button(/铃风公寓.*75,000/)
   expect(marker.getAttribute('aria-pressed')).toBe('true')
   fireEvent.click(await button('图层'))
@@ -149,7 +171,7 @@ test('Cold comparison and disabled storage keep browsing available', async () =>
     expect(document.querySelectorAll('.at-compare-grid a').length).toBeGreaterThanOrEqual(2),
   )
   cleanup()
-  open('/')
+  open('/rent')
   const card = await button('收藏 · 铃风公寓')
   fireEvent.click(card)
   await waitFor(() => expect(card.getAttribute('aria-pressed')).toBe('true'))

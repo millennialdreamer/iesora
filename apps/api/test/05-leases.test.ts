@@ -159,6 +159,33 @@ test('CSV validation, duplicate draft, extraction, ranking, agreement and source
     a,
     422,
   )
+  // The Japanese sheet needs no IDs. Excel's Shift_JIS files work too.
+  const head = [
+    '物件名,都道府県,市区町村,公開住所（町丁目まで）,詳細住所（非公開）,間取り,専有面積（㎡）,階,総階数',
+    '賃料（円）,管理費（円）,物件説明,最寄駅,路線,駅徒歩（分）,外国籍可,留学生可,敷金（ヶ月）,クリーニング費（円）',
+  ].join(',')
+  const row = (open: string, stop = '早稲田駅') =>
+    '見本ハイツ,東京都,新宿区,早稲田町,早稲田町3-4,１Ｋ,23.6,2,5,"76,000",4000,見本,' +
+    stop +
+    ',東西線,5,' +
+    open +
+    ',可,1,22000'
+  const sheet = [head, row('可'), row('不可'), row('可', '存在しない')].join('\r\n')
+  const checked = await post('/partner/properties/import', await file('\uFEFF' + sheet), a)
+  assert.deepEqual(
+    checked.rows.map((r: any) => r.ok),
+    [true, false, false],
+  )
+  assert.match(checked.rows[0].warnings.join(), /駅の位置/)
+  assert.match(checked.rows[1].errors.join(), /外国籍可/)
+  assert.match(checked.rows[2].errors.join(), /最寄駅/)
+  const made = await db.property.findUniqueOrThrow({ where: { id: checked.rows[0].propertyId } })
+  assert.deepEqual([made.rent, made.layout, made.status], [76000, '1K', 'draft'])
+  assert.deepEqual([...made.tags].sort(), ['foreignerOk', 'studentOk'])
+  const { csvText } = await import('../src/listingSheet.js')
+  assert.equal(csvText(Buffer.from([0x95, 0xa8, 0x8c, 0x8f, 0x96, 0xbc])), '物件名')
+  // Homes that turn tenants from abroad away cannot be submitted.
+  await post('/properties/' + result.rows[0].propertyId + '/submit', {}, a, 422)
   const plan = await upload(a, 'property')
   const extracted = await post(
     '/partner/properties/extract',

@@ -81,7 +81,7 @@ test('conditional agent access, rejection, resubmission, approval, audit and rev
       totalFloors: 4,
       rent: 67000,
       mgmtFee: 3000,
-      tags: ['studentOk'],
+      tags: ['studentOk', 'foreignerOk'],
       description: '测试',
       stations: [{ stationId: station.id, walkMin: 5, line: station.lines[0] }],
     },

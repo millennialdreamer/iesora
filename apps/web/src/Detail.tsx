@@ -40,6 +40,7 @@ import { MoneyPlan } from './Money'
 import { HomeNotes } from './Notes'
 import { FloorPlan } from './FloorPlan'
 import { Surroundings } from './Surroundings'
+import { OutsideSearch } from './OutsideSearch'
 import { go, recall, useShell, useAction, useData, Section, Dialog, Loading } from './state'
 import { FavoriteButton, Tags } from './Home'
 import { ContactFields, readContact, readSlots, SlotFields, textOf, ReportAction } from './Controls'
@@ -579,6 +580,7 @@ export function PropertyView({
           </div>
           <FloorPlan p={p} />
           <Surroundings p={p} />
+          <OutsideSearch city={p.city} max={p.monthly} />
           {!staff && <HomeNotes p={p} />}
           <details className="notes">
             <summary>

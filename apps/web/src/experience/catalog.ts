@@ -12,10 +12,12 @@ import {
   transport,
 } from '../../../api/prisma/places'
 import surroundings from './around.json'
+import { moreHomes } from './moreHomes'
 import {
   calculateItems,
   sumCosts,
   cardMoney,
+  commute,
   findPlaces,
   matchHomes,
   nearSchool,
@@ -36,6 +38,7 @@ const key = (group: number, index: number) =>
   '1e5000' + String(group).padStart(2, '0') + '-0000-4000-8000-' + String(index + 1).padStart(12, '0')
 const cityOf = (s: string) => s.match(/^.+?[区市]/)?.[0] ?? s
 const prefecture = '東京都'
+const more = moreHomes(rows.length)
 export const agents: Agent[] = ['晴桥住研', '青叶房屋', '山手安居'].map((company, i) => ({
   id: key(4, i),
   company,
@@ -44,7 +47,8 @@ export const agents: Agent[] = ['晴桥住研', '青叶房屋', '山手安居'].
   creditScore: 62,
   dealCount: 1,
   reviewCount: 0,
-  activeListings: rows.filter((_, j) => j % 3 === i).length,
+  activeListings: Array.from({ length: rows.length + more.homes.length }).filter((_, j) => j % 3 === i)
+    .length,
   verified: true,
 }))
 export const stations: Station[] = rows.map((r, i) => {
@@ -59,6 +63,18 @@ export const stations: Station[] = rows.map((r, i) => {
     ...stationPoint(i),
   }
 })
+more.stations.forEach(({ nameJa, nameKana, nameZh, alias, line, lat, lng }, i) =>
+  stations.push({
+    id: key(2, 100 + i),
+    nameJa,
+    nameKana,
+    nameZh,
+    aliases: [alias],
+    lines: [line],
+    lat,
+    lng,
+  }),
+)
 export const schools: School[] = Object.entries(schoolInfo).map(([nameZh, str], i) => {
   const [nameJa, nameKana, nameEn, aliases] = str.split('|') as [string, string, string, string]
   const [lat, lng, city] = schoolSites[nameZh]!
@@ -98,32 +114,71 @@ export function translation(p: Property, lang: Lang) {
   const [ja, zh, en] = descriptions[(p.art - 1) % descriptions.length]!
   return { ja, zh, en }[lang]
 }
-export const homes: Property[] = rows.map(
-  ([title, area, school, nearestStation, , , walkMin, sizeSqm, layout, rent, mgmtFee, builtYear], art) => {
+type Draft = Pick<
+  Property,
+  'title' | 'city' | 'addressPublic' | 'walkMin' | 'sizeSqm' | 'layout' | 'rent' | 'mgmtFee' | 'lat' | 'lng'
+> & { station: Station; firstSchool: School; builtYear: number }
+const nearest = (p: { lat: number; lng: number }) =>
+  schools.reduce((a, b) => (commute(p, b).meters < commute(p, a).meters ? b : a))
+const drafts: Draft[] = [
+  ...rows.map(
+    ([title, area, school, , , , walkMin, sizeSqm, layout, rent, mgmtFee, builtYear], i): Draft => ({
+      title,
+      city: cityOf(area),
+      addressPublic: prefecture + area,
+      station: stations[i]!,
+      firstSchool: schools.find((s) => s.nameZh === school)!,
+      walkMin,
+      sizeSqm,
+      layout,
+      rent,
+      mgmtFee,
+      builtYear,
+      ...homePoint(i),
+    }),
+  ),
+  ...more.homes.map(
+    ({ title, place, station, walkMin, sizeSqm, layout, rent, mgmtFee, builtYear, lat, lng }): Draft => ({
+      title,
+      city: place.city,
+      addressPublic: prefecture + place.city + ' · ' + place.nameZh,
+      station: stations[rows.length + station]!,
+      firstSchool: nearest({ lat, lng }),
+      walkMin,
+      sizeSqm,
+      layout,
+      rent,
+      mgmtFee,
+      builtYear,
+      lat,
+      lng,
+    }),
+  ),
+]
+export const homes: Property[] = drafts.map(
+  ({ station, firstSchool, title, walkMin, sizeSqm, layout, rent, mgmtFee, builtYear, ...where }, art) => {
     const id = key(1, art),
-      station = stations[art]!,
-      firstSchool = schools.find((s) => s.nameZh === school)!,
       agent = agents[art % 3]!
     const fees = sumCosts(calculateItems(rent, fixtureFees(art, rent, mgmtFee)))
     priceSheets.set(id, fees)
     const dates = fixtureDates(art)
-    const createdAt = new Date(Date.now() - (0.5 + art) * 80000000).toISOString()
+    const createdAt = new Date(
+      Date.now() - (0.5 + (art < rows.length ? art : 5 + ((art * 13) % 40))) * 80000000,
+    ).toISOString()
     return {
       id,
       art: art + 1,
       title,
       agent,
       agentId: agent.id,
-      school,
+      school: firstSchool.nameZh,
       firstSchool,
       firstSchoolId: firstSchool.id,
-      nearestStation,
+      nearestStation: station.nameZh,
       stations: [{ stationId: station.id, station, line: station.lines[0]!, sort: 0, walkMin }],
       walkMin,
       prefecture,
-      city: cityOf(area),
-      addressPublic: prefecture + area,
-      ...homePoint(art),
+      ...where,
       buildingName: null,
       layout,
       sizeSqm,
@@ -177,13 +232,16 @@ const catalog = {
   async get<T>(path: string) {
     const school = path.match(/^\/schools\/([^/]+)$/)?.[1]
     if (school) return required(schools.find((s) => s.id === school)) as T
+    const top = path.match(/^\/schools\?limit=(\d+)$/)?.[1]
+    if (top) return { items: schools.slice(0, Number(top)) } as T
     throw Error('Unavailable in the public demo')
   },
   async properties(filter = {}) {
     return search(new URLSearchParams(queryString(filter)))
   },
   async around(id: string) {
-    return required((surroundings as Around[])[homes.findIndex((h) => h.id === id)])
+    // Shops and flood depth are real data, looked up for the first homes only.
+    return ((surroundings as Around[])[homes.findIndex((h) => h.id === id)] ?? null) as Around
   },
   async costs(id: string) {
     return required(priceSheets.get(id))

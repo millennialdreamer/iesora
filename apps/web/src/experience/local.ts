@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { polyString, railStop, readPoly, type Lang } from '@iesora/shared'
+import { guideSlugs, polyString, railStop, readPoly, type Lang } from '@iesora/shared'
 import { homes, schools, stations, agents } from './catalog'
 import { comparison, compareUrl, readBox, boxString } from '../atlas/query'
 import { tabStorage } from '../tabStorage'
@@ -77,10 +77,10 @@ export function sharePath(path: string, query: string) {
   }
   if (section === 'rent' && id && isHome(id))
     return '/rent/' + id + (page.endsWith('/costs') ? '/costs' : '')
-  if (section === 'guide') return '/guide/initial-costs'
+  if (section === 'guide') return '/guide/' + (guideSlugs.includes(id ?? '') ? id : guideSlugs[0])
   if (page === '/schools') return page
   if (section === 'agents' && id && agents.some((a) => a.id === id)) return '/agents/' + id
-  if (section !== 'rent' && section !== 'schools' && page !== '/') return '/'
+  if (section !== 'rent' && section !== 'schools') return '/'
   const base = section === 'schools' && schools.some((s) => s.id === id) ? '/schools/' + id : '/rent'
   const out = new URLSearchParams()
   // "need" comes from the visitor's own visa answers, so it never goes into a link.

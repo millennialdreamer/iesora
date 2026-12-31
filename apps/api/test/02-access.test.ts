@@ -239,7 +239,7 @@ test('draft, manual review, edits, extraction, de-list reason and property owner
       totalFloors: 5,
       rent: 72000,
       mgmtFee: 3000,
-      tags: ['studentOk'],
+      tags: ['studentOk', 'foreignerOk'],
       description: '步行可到',
       stations: extraction.draft.stations,
     },

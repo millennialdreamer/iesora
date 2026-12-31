@@ -41,6 +41,7 @@ export function Surroundings({ p }: { p: Property }) {
   const level = others.data && rentLevel(p, others.data)
   const flood = near.data && floodText(near.data.flood, lang)
   const rent = level && rentLevelText(level, lang)
+  if (near.data === null) return null
   return (
     <Section title={l('住在这里', '周辺の暮らし', 'Living here')}>
       {!near.data ? (
