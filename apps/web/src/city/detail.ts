@@ -94,7 +94,7 @@ export function verdicts(w: Want, r: Result, h: CityHome, lang: Lang): Verdict[]
   const answer = (f: Facet): [ok: string, off: string] => {
     switch (f) {
       case 'area':
-        return [areaName(h.area, lang), l('在隔壁', '隣の', 'Next door in ') + areaName(h.area, lang)]
+        return [areaName(h.area, lang), l('在', '', 'In ') + areaName(h.area, lang)]
       case 'line':
       case 'stop':
         return [stopName(stop, lang), l('最近是', '最寄りは', 'Nearest is ') + stopName(stop, lang)]
@@ -130,7 +130,9 @@ export function verdicts(w: Want, r: Result, h: CityHome, lang: Lang): Verdict[]
             .filter((v) => h.views & (1 << views.indexOf(v)))
             .map((v) => say(viewName[v], lang))
             .join('·'),
-          l('在附近但看不见', '近いが見えない', 'Close, no view'),
+          l('看不见', '', 'No ') +
+            w.views.map((v) => say(viewName[v], lang)).join('·') +
+            l('', 'は見えない', ' view'),
         ]
       case 'near': {
         const [all, no] = lack(
@@ -143,7 +145,7 @@ export function verdicts(w: Want, r: Result, h: CityHome, lang: Lang): Verdict[]
           },
           nearName,
         )
-        return [all, no + l('稍远', 'が少し遠い', ' a bit far')]
+        return [all, l('离', '', 'Far from ') + no + l('远', 'が遠い', '')]
       }
       case 'calm': {
         const [all, no] = lack(w.calm, (k) => h.far[k === 'rail' ? 5 : 6] >= calmLimit[k], calmName)
@@ -158,9 +160,11 @@ export function verdicts(w: Want, r: Result, h: CityHome, lang: Lang): Verdict[]
           off = t.find((x) => x.over || x.more)
         return [
           t.map((x) => min(x.minutes)).join(' / '),
-          off?.over
-            ? l('多 ', '+', '+') + min(off.over)
-            : l('要多换一次', '乗換が1回多い', 'One more change'),
+          !isFinite(off?.minutes ?? 0)
+            ? l('坐车到不了', '電車で行けない', 'No train there')
+            : off?.over
+              ? l('多 ', '+', '+') + min(off.over)
+              : l('要多换一次', '乗換が1回多い', 'One more change'),
         ]
       }
     }

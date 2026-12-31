@@ -35,15 +35,20 @@ import {
   WashingMachine,
   X,
 } from 'lucide-react'
-import { languages, lineColor, pick, samplePhotos, sunText, yen, type Lang } from '@iesora/shared'
+import { languages, lineColor, pick, yen, type Lang } from '@iesora/shared'
 import { useLook } from '../looks/look'
 import { siteAsset, SiteLink } from '../sitePaths'
-import { useShell } from '../state'
+import { go, useShell } from '../state'
 import { ThemeButton, useDark } from '../theme'
+import { HomeList, Marks, dotOf, fitName, type Fit } from './List'
+import { canDraw } from './canDraw'
 import { include, placeLabel, tripsOf, verdicts, waysOf } from './detail'
 import { cityInk, lineInk } from './ink'
 import { foundIcon, groupFacets, Panel, people, type Group } from './Panels'
+import type { Under } from './paper'
+import { photosOf } from './photos'
 import { litEdges, reach } from './reach'
+import { lineSign, signUrl } from './signs'
 import { Stage, Z12, type Aura, type Hit } from './Stage'
 import {
   areaName,
@@ -75,6 +80,8 @@ import {
   hints,
   isSet,
   nothing,
+  bargain,
+  bestOf,
   ranked,
   toHash,
   without,
@@ -105,11 +112,8 @@ const examples: Trio[] = [
   ['世田谷区 钢筋混凝土 安静', '世田谷区 鉄筋コンクリート 静か', 'Setagaya concrete quiet'],
   ['可养猫 步行5分 9万以内', 'ペット可 徒歩5分 9万円', 'pets walk 5 min 90k'],
 ]
-const photo = (id: number) => {
-  let h = Math.imul(id + 1, 0x9e3779b1)
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b)
-  return samplePhotos({ art: 21 + (((h ^ (h >>> 13)) >>> 0) % 997) })
-}
+/** Where the map was left, so coming back from a home does not start over. */
+let resting: { view: { cx: number; cy: number; scale: number }; picked?: number } | undefined
 /** What a set condition says on its button. */
 function brief(w: Want, g: Group, lang: Lang): string {
   const l = pick(lang),
@@ -275,6 +279,13 @@ export default function City() {
   const [want, put] = useState<Want>(() => fromHash(location.hash))
   const [group, open] = useState<Group>()
   const [picked, choose] = useState<number>()
+  /** The home under the pointer. Its card waits a moment before it goes, so the pointer can reach it. */
+  const [over, hover] = useState<number>()
+  const leaving = useRef(0)
+  const point = useCallback((id: number | undefined) => {
+    clearTimeout(leaving.current)
+    leaving.current = window.setTimeout(() => hover(id), id === undefined ? 220 : 60)
+  }, [])
   const [order, sort] = useState<Order>('best')
   const [pop, setPop] = useState<{ hit: Hit; at: XY }>()
   const [menu, showMenu] = useState(false)
@@ -291,15 +302,30 @@ export default function City() {
     const r = evaluate(slowWant)
     return { r, want: slowWant, hints: hints(slowWant, r) }
   }, [slowWant])
-  const all = useMemo(() => ranked(slow.want, slow.r, order), [slow, order])
-  /** The strip and the prices can turn to the near misses alone. */
-  const [nearOnly, turnNear] = useState(false)
   const list = useMemo(() => {
-    const near = nearOnly ? all.filter((i) => slow.r.state[i] === 1) : all
-    return near.length ? near : all
-  }, [all, nearOnly, slow])
+    const all = ranked(slow.want, slow.r, order)
+    // When nothing comes near, the closest of the rest are better than an empty strip.
+    return all.length ? all : ranked(slow.want, slow.r, order, 0).slice(0, 60)
+  }, [slow, order])
+  /** Which colour is listed in full. */
+  const [fit, turnFit] = useState<Fit>()
+  const rows = useMemo(
+    () => (fit === undefined ? undefined : ranked(slow.want, slow.r, order, fit)),
+    [slow, order, fit],
+  )
+  /** The home the last change led to. */
+  const [found, find] = useState<number>()
+  /** Set when the next change should leave the map where it is. */
+  const settle = useRef<{ want?: Want; busy: boolean; keep?: number }>({ busy: false })
+  const under = useRef<HTMLDivElement>(null)
   const latest = useRef({ want, result, group })
   latest.current = { want, result, group }
+  const enter = useCallback((id: number) => {
+    const { view } = stage.current!
+    resting = { view: { ...view }, picked: id }
+    go('/unit?id=' + id + toHash(latest.current.want))
+    history.replaceState({ map: true }, '')
+  }, [])
 
   const set = useCallback((w: Want, from?: XY, live?: boolean) => {
     cause.current = { from, live }
@@ -404,36 +430,89 @@ export default function City() {
     const s = new Stage(host.current!, {
       tap: (hit, at) => onHit.current?.(hit, at, false),
       spot: (hit, at) => onHit.current?.(hit, at, true),
+      enter,
       hover: (hit) => {
         s.setHot(hit?.kind === 'home' ? hit.id : undefined)
+        point(hit?.kind === 'home' ? hit.id : undefined)
         s.setHotArea(latest.current.group === 'place' && hit?.kind === 'area' ? hit.id : undefined)
       },
-      move: () => {},
+      move: () => {
+        if (stage.current?.dragging) hover(undefined)
+      },
     })
     stage.current = s
     const [w] = s.size
     const [cx, cy] = toXY(35.686, 139.735)
-    s.go({ cx, cy, scale: Z12 * (w > 1100 ? 1.12 : w > 700 ? 1 : 0.8) }, 0)
+    s.go(resting?.view ?? { cx, cy, scale: Z12 * (w > 1100 ? 1.12 : w > 700 ? 1 : 0.8) }, 0)
+    // The card needs the map to stand on, so it comes back after it.
+    if (resting?.picked !== undefined) choose(resting.picked)
+    if (resting) settle.current.want = latest.current.want
+    resting = undefined
     return () => {
       s.destroy()
       stage.current = undefined
     }
-  }, [])
+  }, [enter, point])
   const ink = useMemo(() => cityInk(look, dark), [look, dark])
   useEffect(() => {
     const s = stage.current!
     s.colours = world().lines.map((n) => lineInk(lineColor(n), ink.night))
     s.setInk(ink)
   }, [ink])
+  const paper = useRef<Under>(undefined)
+  const asked = useRef({ ink, lang })
+  asked.current = { ink, lang }
+  // The printed streets come in over the plain ground. Where they cannot, the plain ground stays.
+  useEffect(() => {
+    let gone = false
+    if (!canDraw()) return
+    void import('./paper')
+      .then(({ Under }) => {
+        if (gone || !under.current) return
+        const sheet = new Under(under.current, asked.current.ink, asked.current.lang, () => {
+          if (gone) return
+          paper.current = sheet
+          sheet.look(asked.current.ink, asked.current.lang)
+          stage.current?.setUnder(sheet)
+          under.current?.setAttribute('data-on', '')
+        })
+        close = () => sheet.remove()
+        if (gone) close()
+      })
+      .catch(() => {})
+    let close = () => {}
+    return () => {
+      gone = true
+      stage.current?.setUnder(undefined)
+      paper.current = undefined
+      close()
+    }
+  }, [])
+  useEffect(() => paper.current?.look(ink, lang), [ink, lang])
+  /** What each district has to offer: how many fit, and what they cost in the middle. */
+  const notes = useMemo(() => {
+    const { homes, areas } = world(),
+      rents: number[][] = areas.map(() => [])
+    homes.forEach((h) => slow.r.state[h.id] === 2 && rents[h.area]!.push(h.monthly))
+    return rents.map((x) => ({ n: x.length, mid: x.sort((a, b) => a - b)[x.length >> 1] ?? 0 }))
+  }, [slow])
   useEffect(() => {
     const { homes } = world()
     stage.current!.setText({
+      note: (i) => {
+        const { n, mid } = notes[i]!
+        return !n
+          ? pick(lang)('没有', 'なし', 'None')
+          : active
+            ? n + pick(lang)('套 · ', '件・', ' · ') + shortYen(mid, lang)
+            : pick(lang)('约 ', '約', '~') + shortYen(mid, lang)
+      },
       price: (i) => shortYen(homes[i]!.monthly, lang),
       area: (i) => areaName(i, lang),
       stop: (i) => stopName(i, lang),
       fuji: say(viewName.fuji, lang),
     })
-  }, [lang])
+  }, [lang, notes, active])
   // The map gives way to whatever covers it.
   useLayoutEffect(() => {
     const box = root.current!
@@ -443,14 +522,23 @@ export default function City() {
       const all = box.getBoundingClientRect()
       const top = box.querySelector('.cy-bar')?.getBoundingClientRect(),
         foot = box.querySelector('.cy-foot')?.getBoundingClientRect(),
-        side = box.querySelector('.cy-home')?.getBoundingClientRect(),
-        panel = box.querySelector(wide ? '.cy-panel' : '.cy-sheet')?.getBoundingClientRect()
-      const low = [foot, wide ? undefined : side, wide ? undefined : panel].filter((r) => r && r.height)
+        panel = box.querySelector(wide ? '.cy-panel' : '.cy-sheet')?.getBoundingClientRect(),
+        rows = box.querySelector('.cy-list')?.getBoundingClientRect()
+      box.style.setProperty('--low', (foot?.height ? all.bottom - foot.top : 0) + 'px')
+      const low = [foot, wide ? undefined : panel, wide ? undefined : rows].filter((r) => r && r.height)
       now.pad = {
         top: top ? top.bottom - all.top : 0,
         bottom: Math.max(0, ...low.map((r) => all.bottom - r!.top)),
-        left: wide && panel && panel.left - all.left < all.width / 3 ? panel.right - all.left : 0,
-        right: wide && side ? all.right - side.left : 0,
+        // A panel in the way leaves the wider side of the map free.
+        left:
+          wide && panel && panel.left + panel.right <= all.left + all.right ? panel.right - all.left : 0,
+        right: !wide
+          ? 0
+          : rows
+            ? all.right - rows.left
+            : panel && panel.left + panel.right > all.left + all.right
+              ? all.right - panel.left
+              : 0,
       }
     }
     measure()
@@ -463,7 +551,7 @@ export default function City() {
       clearTimeout(t)
       window.removeEventListener('resize', measure)
     }
-  }, [wide, group, picked, active, lang, want.dests.length])
+  }, [wide, group, active, lang, want.dests.length, fit])
 
   const before = useRef<Want>(undefined)
   useEffect(() => {
@@ -508,28 +596,13 @@ export default function City() {
       ...want.calm,
     ] as Aura[])
     s.setAura([...aura])
-    // Bring what was just chosen into view.
-    if (old && !live) {
-      const added = want.areas.filter((a) => !old.areas.includes(a))
-      const first = areas.find((a) => a.name === added[0])
-      if (first && latest.current.group === 'place') s.show(first.x, first.y)
-      else if (added.length)
-        s.fit(
-          chosen.flatMap(
-            (i) =>
-              [
-                [areas[i]!.box[0], areas[i]!.box[1]],
-                [areas[i]!.box[2], areas[i]!.box[3]],
-              ] as XY[],
-          ),
-        )
-      const goal = want.dests.find((d) => !old.dests.some((x) => x.lat === d.lat && x.lng === d.lng))
-      // The panel grows by a section first, and the pin has to clear it.
-      if (goal) setTimeout(() => stage.current?.show(...toXY(goal.lat, goal.lng)), 340)
-    }
+    if (live) settle.current.want = want
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [want, result])
-  useEffect(() => stage.current?.setOrder(active ? list.slice(0, 260) : list.slice(0, 900)), [list, active])
+  useEffect(() => {
+    const shown = fit && rows?.length ? rows : list
+    stage.current?.setOrder(shown.slice(0, active ? 260 : 900))
+  }, [list, rows, fit, active])
   useEffect(() => {
     const s = stage.current!
     if (picked === undefined) return s.setPicked(undefined, [])
@@ -537,31 +610,49 @@ export default function City() {
       ways = waysOf(want, result, h)
     s.setPicked(picked, ways)
   }, [picked, want, result])
+  /** From the list the map travels to the home. On the map it stays put, so a second tap finds the same home. */
+  const visitHome = (id: number) => {
+    choose(id)
+    setPop(undefined)
+    const h = world().homes[id]!
+    const pts = waysOf(latest.current.want, latest.current.result, h).flatMap((w): XY[] => [
+      ...w.stops.map((p): XY => [p.x, p.y]),
+      ...(w.to ? [w.to] : []),
+    ])
+    stage.current?.fit([[h.x, h.y - 60], [h.x, h.y], ...pts], 900, Z12 * 2 ** 2.4)
+  }
+  // Every change of the conditions leads to the best home there is now, or to the one that comes closest.
+  const busy = !wide && !!group
   useEffect(() => {
-    if (picked === undefined) return
-    const s = stage.current!,
-      h = world().homes[picked]!,
-      ways = waysOf(latest.current.want, latest.current.result, h)
-    const t = setTimeout(
-      () =>
-        s.fit(
-          [
-            [h.x, h.y],
-            ...ways.flatMap((w) => [...w.stops.map((p): XY => [p.x, p.y]), ...(w.to ? [w.to] : [])]),
-          ],
-          900,
-          Z12 * 2 ** 2.4,
-        ),
-      60,
-    )
+    const s = settle.current
+    if (!active) {
+      if (s.want && s.want !== want) choose(undefined)
+      s.want = want
+      find(undefined)
+      return
+    }
+    // On a phone the panel hides the map, so the trip is made again once it closes.
+    if (s.want === want && (busy || !s.busy)) return
+    const t = setTimeout(() => {
+      s.want = want
+      s.busy = busy
+      const id = s.keep ?? bestOf(want, result)
+      s.keep = undefined
+      if (id === undefined) return
+      find(id)
+      hover(undefined)
+      visitHome(id)
+    }, 420)
     return () => clearTimeout(t)
-  }, [picked])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [want, result, active, busy])
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setPop(undefined)
         open(undefined)
         choose(undefined)
+        turnFit(undefined)
         showMenu(false)
       }
       if (e.target instanceof HTMLInputElement) return
@@ -579,7 +670,7 @@ export default function City() {
   const showGroup = (g: Group | undefined) => {
     open(g)
     setPop(undefined)
-    if (!wide) choose(undefined)
+    if (g && fit !== undefined) turnFit(undefined)
   }
   const choosePlace = (f: Found) => {
     const { areas, lines, stops } = world()
@@ -598,6 +689,8 @@ export default function City() {
     world().homes.forEach((h) => result.state[h.id] === 2 && pts.push([h.x, h.y]))
     stage.current?.fit(pts)
   }
+  const shown = busy || (!wide && fit !== undefined) ? undefined : (over ?? picked)
+  const counts = { 2: result.lit, 1: result.near, 0: result.state.length - result.lit - result.near }
   const groupName = (g: Group) => say(groups.find((x) => x[0] === g)![1], lang)
   const panel = group && (
     <Panel
@@ -618,7 +711,9 @@ export default function City() {
       ref={root}
       data-night={ink.night ? '' : undefined}
       data-active={active ? '' : undefined}
+      data-list={fit === undefined ? undefined : ''}
     >
+      <div className="cy-paper" ref={under} aria-hidden="true" />
       <div
         className="cy-map"
         ref={host}
@@ -636,6 +731,29 @@ export default function City() {
             open={() => showGroup('trip')}
           />
         ))}
+        {shown !== undefined && (
+          <Peek
+            key={shown}
+            stage={stage}
+            id={shown}
+            held={shown === picked}
+            found={shown === found}
+            want={want}
+            r={result}
+            lang={lang}
+            set={(w, from) => {
+              settle.current.keep = shown
+              set(w, from)
+            }}
+            enter={enter}
+            stay={() => clearTimeout(leaving.current)}
+            leave={() => point(undefined)}
+            close={() => {
+              choose(undefined)
+              hover(undefined)
+            }}
+          />
+        )}
         {pop && (
           <Pop
             stage={stage}
@@ -792,37 +910,28 @@ export default function City() {
           <LocateFixed size={18} />
         </button>
       </div>
-      <div className="cy-foot" hidden={!wide && (!!group || picked !== undefined)}>
+      <div className="cy-foot" hidden={!wide && !!group}>
         <div className="cy-score" aria-live="polite">
           <p>
-            <button
-              type="button"
-              aria-pressed={active && !nearOnly}
-              disabled={!active}
-              onClick={() => turnNear(false)}
-            >
-              <i className="cy-dot" />
-              <b>
-                <Count value={result.lit} />
-              </b>
-              <span>
-                {active ? l('套合适', '件がぴったり', 'fit') : l('套房亮着', '件が点灯中', 'homes lit')}
-              </span>
-            </button>
-            {active && want.slack > 0 && (
+            {(active ? ([2, 1, 0] as Fit[]) : ([2] as Fit[])).map((f) => (
               <button
                 type="button"
-                aria-pressed={nearOnly}
-                title={l('下面只看差一点的', '下に惜しい部屋だけ表示', 'List only the near misses')}
-                onClick={() => turnNear(!nearOnly)}
+                key={f}
+                aria-pressed={fit === f}
+                title={l('列出全部', 'すべて一覧で見る', 'List them all')}
+                onClick={() => {
+                  open(undefined)
+                  setPop(undefined)
+                  turnFit(fit === f ? undefined : f)
+                }}
               >
-                <i className="cy-dot cy-ring" />
+                <i className={dotOf(f)} />
                 <b>
-                  <Count value={result.near} />
+                  <Count value={counts[f]} />
                 </b>
-                <span>{l('套差一点', '件が惜しい', 'nearly fit')}</span>
+                <span>{active ? say(fitName[f], lang) : l('套房源', '件の部屋', 'homes')}</span>
               </button>
-            )}
+            ))}
           </p>
           {active && (
             <div
@@ -839,8 +948,8 @@ export default function City() {
                 >
                   {
                     [
-                      l('只看合适', 'ぴったりだけ', 'Exact only'),
-                      l('差一点也亮', '惜しいも', 'Near misses'),
+                      l('只看符合', '条件どおり', 'Exact only'),
+                      l('差一点也看', 'ほぼ合うも', 'Near misses'),
                       l('再放宽', 'もっと広く', 'Wider'),
                     ][s]
                   }
@@ -887,7 +996,7 @@ export default function City() {
             </button>
           )}
         </div>
-        {active ? (
+        {fit !== undefined ? null : active ? (
           <Strip
             list={list}
             r={slow.r}
@@ -896,16 +1005,17 @@ export default function City() {
             order={order}
             sort={sort}
             picked={picked}
-            choose={choose}
+            choose={visitHome}
+            enter={enter}
             hot={(id) => stage.current?.setHot(id)}
           />
         ) : (
           <div className="cy-start">
             <p>
               {l(
-                '说说你要什么，合适的留着亮，差一点的变暗。',
-                '希望を選ぶと、合う部屋だけ明るく残ります。',
-                'Say what you need. Homes that fit stay lit, near misses dim.',
+                '说说你要什么。深绿是符合，浅绿是相对符合，灰色是不符合。',
+                '濃い緑は条件どおり、薄い緑はほぼ合う、灰色は合わない部屋です。',
+                'Say what you need. Deep green fits, light green nearly fits, grey does not.',
               )}
             </p>
             <div>
@@ -926,6 +1036,27 @@ export default function City() {
           </div>
         )}
       </div>
+      {fit !== undefined && rows && (
+        <HomeList
+          fit={fit}
+          turn={turnFit}
+          counts={counts}
+          list={rows}
+          r={slow.r}
+          want={slow.want}
+          lang={lang}
+          order={order}
+          sort={sort}
+          picked={picked}
+          choose={(id) => {
+            if (!wide) turnFit(undefined)
+            visitHome(id)
+          }}
+          enter={enter}
+          hot={(id) => stage.current?.setHot(id)}
+          close={() => turnFit(undefined)}
+        />
+      )}
       {!wide && panel && (
         <div className="cy-sheet">
           <p className="cy-live">
@@ -933,7 +1064,7 @@ export default function City() {
             <b>{result.lit.toLocaleString('en-US')}</b>
             {active && want.slack > 0 && (
               <>
-                <i className="cy-dot cy-ring" />
+                <i className={dotOf(1)} />
                 <b>{result.near.toLocaleString('en-US')}</b>
               </>
             )}
@@ -941,20 +1072,9 @@ export default function City() {
           {panel}
         </div>
       )}
-      {picked !== undefined && (
-        <Home
-          key={picked}
-          id={picked}
-          want={want}
-          r={result}
-          lang={lang}
-          set={set}
-          close={() => choose(undefined)}
-          list={list}
-          choose={choose}
-        />
-      )}
-      <p className="cy-credit">{l('示例房源', '架空の物件', 'Sample homes')} · © OpenStreetMap</p>
+      <p className="cy-credit">
+        {l('示例房源', '架空の物件', 'Sample homes')} · © OpenStreetMap · OpenMapTiles · OpenFreeMap
+      </p>
     </div>
   )
 }
@@ -982,7 +1102,7 @@ function DestPin({
   const drag = useRef<{ x: number; y: number; moved: boolean; frame: number }>(undefined)
   const [x, y] = toXY(d.lat, d.lng)
   useEffect(() => stage.current?.pin(el.current!, [x, y]), [stage, x, y])
-  const move = (e: { clientX: number; clientY: number }) => {
+  const move = (e: { clientX: number; clientY: number }, live = true) => {
     const box = el.current!.parentElement!.getBoundingClientRect(),
       s = stage.current!,
       at = s.toWorld(e.clientX - box.left, e.clientY - box.top)
@@ -1000,7 +1120,7 @@ function DestPin({
     const p = world().stops[near]!,
       snap = far * s.view.scale < 12
     const place = snap ? { name: p.ja, lat: p.lat, lng: p.lng } : { name: '~' + p.ja, lat, lng }
-    set({ ...want, dests: want.dests.map((v, n) => (n === i ? { ...v, ...place } : v)) }, at, true)
+    set({ ...want, dests: want.dests.map((v, n) => (n === i ? { ...v, ...place } : v)) }, at, live)
   }
   return (
     <button
@@ -1022,8 +1142,10 @@ function DestPin({
         cancelAnimationFrame(g.frame)
         g.frame = requestAnimationFrame(() => move({ clientX, clientY }))
       }}
-      onPointerUp={() => {
-        if (drag.current && !drag.current.moved) open()
+      onPointerUp={(e) => {
+        if (drag.current) cancelAnimationFrame(drag.current.frame)
+        if (drag.current?.moved) move(e, false)
+        else if (drag.current) open()
         drag.current = undefined
       }}
       onPointerCancel={() => (drag.current = undefined)}
@@ -1269,6 +1391,7 @@ function Strip({
   sort,
   picked,
   choose,
+  enter,
   hot,
 }: {
   list: number[]
@@ -1279,6 +1402,7 @@ function Strip({
   sort: (o: Order) => void
   picked?: number
   choose: (id: number) => void
+  enter: (id: number) => void
   hot: (id: number | undefined) => void
 }) {
   const l = pick(lang),
@@ -1323,13 +1447,14 @@ function Strip({
               key={id}
               data-near={full ? undefined : ''}
               aria-pressed={picked === id}
-              onClick={() => choose(id)}
+              onClick={(e) => e.detail < 2 && choose(id)}
+              onDoubleClick={() => enter(id)}
               onPointerEnter={(e) => e.pointerType === 'mouse' && hot(id)}
               onPointerLeave={() => hot(undefined)}
               onFocus={() => hot(id)}
               onBlur={() => hot(undefined)}
             >
-              <img src={siteAsset(photo(id)[0]!.small)} alt="" loading="lazy" />
+              <img src={siteAsset(photosOf(id)[0]!.small)} alt="" loading="lazy" />
               <span>
                 <b>{shortYen(h.monthly, lang)}</b>
                 <em>
@@ -1340,7 +1465,7 @@ function Strip({
                   {l('走 ' + s.walk + ' 分', '徒歩' + s.walk + '分', s.walk + ' min')}
                 </em>
                 {off ? (
-                  <i>{off.map((v) => v.short).join(' · ')}</i>
+                  <i data-bad="">{off.map((v) => v.short).join(' · ')}</i>
                 ) : want.dests.length ? (
                   <strong>
                     <TrainFront size={13} />
@@ -1364,157 +1489,125 @@ function Strip({
     </div>
   )
 }
-function Home({
+/** A small card on the map: a picture and what matters. Twice, or the button, opens the home itself. */
+function Peek({
+  stage,
   id,
+  held,
+  found,
   want,
   r,
   lang,
   set,
+  enter,
+  stay,
+  leave,
   close,
-  list,
-  choose,
 }: {
+  stage: Ref
   id: number
+  held: boolean
+  found: boolean
   want: Want
   r: Result
   lang: Lang
   set: Setter
+  enter: (id: number) => void
+  stay: () => void
+  leave: () => void
   close: () => void
-  list: number[]
-  choose: (id: number) => void
 }) {
   const l = pick(lang),
-    h = world().homes[id]!,
-    s = h.stops[r.via[id]!]!
-  const checks = verdicts(want, r, h, lang),
-    trips = tripsOf(want, r, h),
-    state = r.state[id]!
+    { homes, stops, lines } = world(),
+    h = homes[id]!,
+    s = h.stops[r.via[id]!]!,
+    state = r.state[id]!,
+    el = useRef<HTMLElement>(null)
+  useLayoutEffect(() => stage.current?.pin(el.current!, [h.x, h.y]), [stage, h, state])
+  const cheap = bargain(h)
   const fix = useMemo(() => {
     if (state === 2 || !r.fails[id]) return
-    const next = include(want, r, h)
-    return { next, gain: evaluate(next).lit - r.lit }
+    const next = include(want, r, h),
+      then = evaluate(next)
+    return then.state[id] === 2 ? { next, gain: then.lit - r.lit } : undefined
   }, [want, r, h, id, state])
-  const pics = photo(id),
-    [shot, turn] = useState(0)
-  const at = list.indexOf(id)
-  const sun = sunText(faces[h.face]!, lang)
-  const step = (n: number) => {
-    const next = list[at + n]
-    if (next !== undefined) choose(next)
-  }
+  const age = 2026 - h.built
+  /** The line to catch: the one that was counted, or simply the first at the station. */
+  const first = tripsOf(want, r, h)[0]?.legs[0]?.line ?? stops[s.stop]!.lines[0]!
   return (
-    <aside className="cy-home" aria-label={l('房源', '物件', 'Home')} data-state={state}>
-      <button type="button" className="cy-x" aria-label={l('收起', '閉じる', 'Close')} onClick={close}>
-        <X size={18} />
-      </button>
-      <button
-        type="button"
-        className="cy-shot"
-        aria-label={l('下一张照片', '次の写真', 'Next photo')}
-        onClick={() => turn((shot + 1) % pics.length)}
-      >
-        <img src={siteAsset(pics[shot]!.large)} alt="" />
-        <span>
-          {pics.map((p, i) => (
-            <i key={p.kind} data-on={i === shot ? '' : undefined} />
-          ))}
-        </span>
-      </button>
-      <div className="cy-facts">
-        <p className="cy-price">
-          <b>{yen(h.monthly)}</b>
-          <small>{l('/月 含管理费', '/月 管理費込', '/mo with fees')}</small>
-        </p>
-        <p>
-          {areaName(h.area, lang)} · {layouts[h.layout]} {h.sqm}㎡ ·{' '}
-          {say(buildName[builds[h.build]!], lang)} ·{' '}
-          {h.built >= 2026
-            ? l('新房', '新築', 'New')
-            : l(2026 - h.built + ' 年', '築' + (2026 - h.built) + '年', 2026 - h.built + ' yr')}{' '}
-          · {h.floor}/{h.floors}
-          {l(' 楼', '階', 'F')}
-        </p>
-        <p>
-          {h.stops.slice(0, 3).map((x, i) => (
-            <span key={x.stop} className={x.stop === s.stop ? 'cy-via' : ''}>
-              {i ? ' · ' : ''}
-              {stopName(x.stop, lang)} {l('走 ' + x.walk + ' 分', '徒歩' + x.walk + '分', x.walk + ' min')}
-            </span>
-          ))}
-        </p>
-        {sun && <p>{sun}</p>}
-        {trips.map((t, i) => (
-          <div className="cy-trip" key={i}>
-            <header>
-              <span>{placeLabel(want.dests[i]!, lang)}</span>
-              <b>
-                {t.minutes}
-                {l(' 分钟', '分', ' min')}
-              </b>
-            </header>
-            <div>
-              {t.onFoot ? (
-                <span className="cy-foot-part" style={{ flexGrow: 1 }}>
-                  <Footprints size={13} />
-                  {l('走过去', '徒歩', 'On foot')}
-                </span>
-              ) : (
-                <>
-                  <span className="cy-foot-part" style={{ flexGrow: t.walk }}>
-                    <Footprints size={13} />
-                    {t.walk}
-                  </span>
-                  {t.legs.map((g, n) => (
-                    <span
-                      key={n}
-                      style={{
-                        flexGrow: Math.max(3, g.minutes),
-                        background: lineColor(world().lines[g.line]!),
-                      }}
-                    >
-                      {lineLabel(g.line, lang)}
-                    </span>
-                  ))}
-                  {t.last > 0 && (
-                    <span className="cy-foot-part" style={{ flexGrow: t.last }}>
-                      <Footprints size={13} />
-                      {t.last}
-                    </span>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        ))}
-        {checks.length > 0 && (
-          <ul className="cy-checks">
-            {checks.map((v) => (
-              <li key={v.facet} data-ok={v.ok ? '' : undefined}>
-                {v.ok ? <Check size={14} /> : <i className="cy-dot cy-ring" />}
-                <span>{say(facetName[v.facet], lang)}</span>
-                <b>{v.text}</b>
-              </li>
-            ))}
-          </ul>
-        )}
-        {fix && (
-          <button type="button" className="cy-fix" onClick={() => set(fix.next, [h.x, h.y])}>
-            <Sparkles size={16} />
-            {l('放宽到它也亮', 'この部屋も点灯させる', 'Light this one too')}
-            <b>+{fix.gain}</b>
+    <aside
+      className="cy-peek"
+      ref={el}
+      data-card
+      data-held={held ? '' : undefined}
+      data-state={state}
+      aria-label={l('房源', '物件', 'Home')}
+      onPointerEnter={stay}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && leave()}
+      onDoubleClick={() => enter(id)}
+    >
+      <div className="cy-face">
+        <img src={siteAsset(photosOf(id)[0]!.small)} alt="" draggable={false} />
+        {held && (
+          <button type="button" className="cy-x" aria-label={l('收起', '閉じる', 'Close')} onClick={close}>
+            <X size={16} />
           </button>
         )}
-        {at >= 0 && (
-          <div className="cy-turn">
-            <button type="button" disabled={at < 1} onClick={() => step(-1)}>
-              {l('上一套', '前へ', 'Previous')}
-            </button>
-            <span>{at >= 0 ? at + 1 + ' / ' + list.length : ''}</span>
-            <button type="button" disabled={at < 0 || at >= list.length - 1} onClick={() => step(1)}>
-              {l('下一套', '次へ', 'Next')}
-            </button>
-          </div>
+      </div>
+      {found && (
+        <p className="cy-top1" data-fit={state}>
+          {state === 2
+            ? l('最划算的一套', 'いちばんお得', 'Best value')
+            : l(
+                '没有完全符合的，这套最接近',
+                '条件どおりはなし。いちばん近い部屋',
+                'Nothing fits fully. This is closest',
+              )}
+          {state === 2 && cheap >= 3 && (
+            <span>{l('比同区便宜 ', '区の相場より−', 'Below area by ') + cheap}%</span>
+          )}
+        </p>
+      )}
+      <p className="cy-cost">
+        <b>{yen(h.monthly)}</b>
+        <span>
+          {layouts[h.layout]} · {h.sqm}㎡
+        </span>
+      </p>
+      <p>
+        <img src={signUrl(lineSign(lines[first]!))} alt="" />
+        {stopName(s.stop, lang)} {l('走 ' + s.walk + ' 分', '徒歩' + s.walk + '分', s.walk + ' min walk')}
+        {want.dests.length > 0 && (
+          <strong>
+            <TrainFront size={14} />
+            {r.trips.map((t) => Math.round(t[id]!)).join(' / ')}
+            {l(' 分', '分', ' min')}
+          </strong>
         )}
+      </p>
+      <p>
+        {say(buildName[builds[h.build]!], lang)} ·{' '}
+        {age < 1 ? l('新房', '新築', 'New') : l(age + ' 年', '築' + age + '年', age + ' yr')} · {h.floor}/
+        {h.floors}
+        {l(' 楼', '階', 'F')} ·{' '}
+        {l(
+          '朝' + say(faceName[faces[h.face]!], lang),
+          say(faceName[faces[h.face]!], lang) + '向き',
+          say(faceName[faces[h.face]!], lang) + '-facing',
+        )}
+      </p>
+      {state < 2 && <Marks h={h} r={r} want={want} lang={lang} only />}
+      <div className="cy-acts">
+        {fix && (
+          <button type="button" onClick={() => set(fix.next, [h.x, h.y])}>
+            <Sparkles size={14} />
+            {l('放宽到它', '条件に含める', 'Include it')} <b>+{fix.gain}</b>
+          </button>
+        )}
+        <button type="button" className="cy-main" onClick={() => enter(id)}>
+          {l('看详情', '詳しく見る', 'See the home')}
+          <ArrowRight size={15} />
+        </button>
       </div>
     </aside>
   )

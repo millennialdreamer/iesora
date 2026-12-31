@@ -10,14 +10,23 @@ if (pages) {
   assert.match(html, /src="\/iesora-campus\/assets\//)
   assert.doesNotMatch(html, /\b(?:src|href)="\/(?!iesora-campus\/)/)
 }
-assert.match(html, /connect-src 'none'/)
+// The street map is the one thing pages may load from elsewhere.
+assert.match(html, /connect-src https:\/\/tiles\.openfreemap\.org; worker-src blob:;/)
 assert.match(html, /form-action 'none'/)
 const notices = readFileSync(resolve(output, 'licenses.txt'), 'utf8')
-for (const text of ['millennialdreamer', 'OpenStreetMap', 'Leaflet', 'Lucide', 'Meta Platforms']) {
+for (const text of [
+  'millennialdreamer',
+  'OpenStreetMap',
+  'Leaflet',
+  'Lucide',
+  'Meta Platforms',
+  'MapLibre',
+]) {
   assert(notices.includes(text), 'Missing license or attribution for ' + text)
 }
 const paths = new Map([
   ['home', '认识住晴'],
+  ['unit', '房源详情和周围地图'],
   ['rent', '按学校找房的地图'],
   ['compare', '房源对比'],
   ['schools', '按学校找房'],
@@ -94,7 +103,11 @@ for (const entry of files) {
     'Unexpected public file ' + name,
   )
   if (/\.(webp|woff2)$/.test(name)) continue
-  const data = readFileSync(target, 'utf8')
+  // The map library is the only code that may ask for anything over the network.
+  const data = readFileSync(target, 'utf8').replace(
+    /^assets\/maplibre-/.test(name) ? /\bfetch\(/g : /$^/,
+    '',
+  )
   assert.doesNotMatch(
     data,
     /\/api\/v1|\/admin\b|\/partner\b|\/auth\/|\/apply\b|DATABASE_URL|SECRET_KEY|@example\.test|licenseFileKey|addressFull|totpSecret|accessToken|refreshToken|serviceFeeRateBp|\/Users\/|sourceMappingURL|127\.0\.0\.1|localhost|fetch\(|XMLHttpRequest\(|WebSocket\(/,

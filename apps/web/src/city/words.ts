@@ -101,7 +101,7 @@ const areaEnglish =
     ' ',
   )
 /** One character at a time, so spaces and marks in a name stay as they are. */
-const hans = (s: string) => s.replace(/[\u4e00-\u9fff]/g, (c) => foldText(c))
+export const hans = (s: string) => s.replace(/[\u4e00-\u9fff]/g, (c) => foldText(c))
 export const areaName = (i: number, lang: Lang) => {
   const { name } = world().areas[i]!
   return lang === 'ja' ? name : lang === 'zh' ? hans(name) : areaEnglish[i]!

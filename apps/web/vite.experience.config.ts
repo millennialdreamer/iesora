@@ -26,13 +26,13 @@ export default defineConfig({
     cssCodeSplit: false,
     modulePreload: false,
     rollupOptions: {
-      output: { inlineDynamicImports: true },
+      output: { manualChunks: (id) => (id.includes('/maplibre-gl/') ? 'maplibre' : undefined) },
       treeshake: { moduleSideEffects: (id) => !id.endsWith('/packages/shared/src/validation.ts') },
     },
     outDir: relative('../../.local/experience-build'),
     emptyOutDir: true,
     sourcemap: false,
-    chunkSizeWarningLimit: 650,
+    chunkSizeWarningLimit: 1100,
   },
   preview: { host: '127.0.0.1', port: 5177, strictPort: true },
 })

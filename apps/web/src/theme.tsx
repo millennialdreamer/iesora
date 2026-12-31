@@ -5,10 +5,10 @@ import { saveDevice, useDeviceStore } from './device'
 import { usePath, useShell } from './state'
 import { LookButton, useLook } from './looks/look'
 
-/** Follows the system until the visitor picks a side. The city of lights opens at night. */
+/** Follows the system until the visitor picks a side. The map and its homes open in daylight. */
 export function useDark() {
   const { theme } = useDeviceStore(),
-    city = /^\/(\?|$)/.test(usePath())
+    map = /^\/(unit\/?)?(\?|$)/.test(usePath())
   const [system, set] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false)
   useEffect(() => {
     const q = window.matchMedia?.('(prefers-color-scheme: dark)')
@@ -17,7 +17,7 @@ export function useDark() {
     q.addEventListener('change', update)
     return () => q.removeEventListener('change', update)
   }, [])
-  return theme ? theme === 'dark' : city || system
+  return theme ? theme === 'dark' : !map && system
 }
 export function useTheme() {
   const dark = useDark(),

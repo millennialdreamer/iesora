@@ -1,5 +1,5 @@
 import { SiteLink, appPath, sitePath, siteAsset } from '../sitePaths'
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import {
   ChevronDown,
   Globe2,
@@ -27,9 +27,12 @@ import '../finder.css'
 import { ThemeButton, useTheme } from '../theme'
 import './experience.css'
 import '../ui.css'
-import City from '../city/City'
+import { unitId } from '../city/unitId'
 import '../looks/looks.css'
 import '../looks/city.css'
+import '../looks/unit.css'
+const City = lazy(() => import('../city/City'))
+const Unit = lazy(() => import('../city/Unit'))
 
 const noop = () => {}
 function Language() {
@@ -298,10 +301,21 @@ export function Experience() {
         </SiteLink>
       </Empty>
     )
+  const unit = page === '/unit' ? unitId(query) : undefined
+  if (unit !== undefined)
+    return (
+      <Context.Provider value={shell}>
+        <Suspense fallback={null}>
+          <Unit key={unit} id={unit} />
+        </Suspense>
+      </Context.Provider>
+    )
   if (city)
     return (
       <Context.Provider value={shell}>
-        <City />
+        <Suspense fallback={null}>
+          <City />
+        </Suspense>
       </Context.Provider>
     )
   return (

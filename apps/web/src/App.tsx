@@ -52,7 +52,10 @@ import './finder.css'
 import './ui.css'
 import './looks/looks.css'
 import './looks/city.css'
+import './looks/unit.css'
+import { unitId } from './city/unitId'
 const City = lazy(() => import('./city/City'))
+const Unit = lazy(() => import('./city/Unit'))
 const Rentals = lazy(() => import('./atlas/AtlasPage'))
 const Workspace = lazy(() => import('./Workspace'))
 const Lease = lazy(() => import('./Lease'))
@@ -232,6 +235,7 @@ export function App() {
   const [path = '', query = ''] = url.slice(1).split('?')
   const [page = '', sub = ''] = path.split('/')
   const atlas = (page === 'rent' && !sub) || (page === 'schools' && !!sub)
+  const unit = page === 'unit' ? unitId(query) : undefined
   const [session, setSession] = useState(() => sessionStorage.getItem(tokenKey))
   const [user, setUser] = useState<User | null>(null)
   const [loading, load] = useState(!!session || !!localStorage.getItem(loginHint))
@@ -470,10 +474,8 @@ export function App() {
     <Context.Provider value={ctx}>
       {page === 'map' ? (
         <MapOnly id={sub} />
-      ) : !page ? (
-        <Suspense fallback={<Loading />}>
-          <City />
-        </Suspense>
+      ) : !page || unit !== undefined ? (
+        <Suspense fallback={<Loading />}>{page ? <Unit key={unit} id={unit!} /> : <City />}</Suspense>
       ) : (
         <>
           <Header page={page} atlas={atlas} />

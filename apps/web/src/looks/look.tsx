@@ -22,7 +22,8 @@ if (typeof document !== 'undefined') {
   document.documentElement.dataset.look = isLook(look) ? look : 'b'
   document.documentElement.dataset.theme =
     theme ??
-    (appPath(location.pathname) === '/' || window.matchMedia?.('(prefers-color-scheme: dark)').matches
+    (!/^\/(unit\/?)?$/.test(appPath(location.pathname)) &&
+    window.matchMedia?.('(prefers-color-scheme: dark)').matches
       ? 'dark'
       : 'light')
 }

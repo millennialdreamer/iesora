@@ -6,19 +6,23 @@
 
 - 地理数据 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，遵循 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。仓库的 [区域数据](scripts/maps/data/) 随附下载来源、校验值和处理方式，数据本身沿用其开放数据许可。
 - 矢量格式 © [OpenMapTiles](https://openmaptiles.org/schema/)（CC BY）。数据由 [OpenFreeMap](https://openfreemap.org/) 提供。本仓库重绘了颜色、道路、地名和图层取舍。地图和文档截图中的地理信息沿用以上署名。
+- 首页和房源详情页在线载入 [OpenFreeMap](https://openfreemap.org/) 的矢量图块和字形，用 [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js)（BSD-3-Clause）绘制。
 - 详细在线图层由 [OpenStreetMap 标准瓦片服务](https://operations.osmfoundation.org/policies/tiles/) 提供。使用者需要遵循其服务规范，仓库不存储该服务的 PNG 图块。
 
 ## 数据
 
-| 用在哪里                                                                                                                | 来源与许可                                                                                                                                                                                                                                                           |
-| ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 学校、车站坐标，电车线网（[railData.ts](packages/shared/src/railData.ts)，由 [build.mjs](scripts/rail/build.mjs) 生成） | [Wikidata](https://www.wikidata.org/)，[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。通学分钟数是按线网和距离算出的估计，不是时刻表                                                                                                                 |
-| 超市、便利店、医院、派出所等周边（[around.json](apps/api/data/around.json)）                                            | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。这份整理后的数据沿用 ODbL                                                                                                       |
-| 水灾图层和「可能淹到几楼」                                                                                              | [ハザードマップポータルサイト](https://disaportal.gsi.go.jp/)（国土交通省・国土地理院）洪水浸水想定区域（想定最大規模），按[该站使用条款](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/copyright.html)注明出处。文字说明由本项目根据图层颜色加工 |
-| 「帮我选街区」的大概房租（[areas.ts](packages/shared/src/areas.ts)）                                                    | [総務省統計局「令和5年住宅・土地統計調査」](https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040210057&fileKind=0)第121-2表，民营借家每叠月租，不含 0 日元。按 8 叠、小户型系数 1.18 估算，加工由本项目完成                                           |
-| 人民币对照                                                                                                              | [Frankfurter](https://frankfurter.dev/)，欧洲央行参考汇率，界面标注汇率日期                                                                                                                                                                                          |
+| 用在哪里                                                                                                                                                                                | 来源与许可                                                                                                                                                                                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 学校、车站坐标，电车线网（[railData.ts](packages/shared/src/railData.ts)，由 [build.mjs](scripts/rail/build.mjs) 生成）                                                                 | [Wikidata](https://www.wikidata.org/)，[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。通学分钟数是按线网和距离算出的估计，不是时刻表                                                                                                                 |
+| 超市、便利店、医院、派出所等周边（[around.json](apps/api/data/around.json)）                                                                                                            | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。这份整理后的数据沿用 ODbL                                                                                                       |
+| 首页的电车轨道和详情页的周边店铺设施（[tracks.data.ts](apps/web/src/city/tracks.data.ts)、[around.data.ts](apps/web/src/city/around.data.ts)，由 [osm.mts](scripts/city/osm.mts) 生成） | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)，经 [Overpass API](https://overpass-api.de/) 取得。两份整理后的数据沿用 ODbL                                                     |
+| 水灾图层和「可能淹到几楼」                                                                                                                                                              | [ハザードマップポータルサイト](https://disaportal.gsi.go.jp/)（国土交通省・国土地理院）洪水浸水想定区域（想定最大規模），按[该站使用条款](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/copyright.html)注明出处。文字说明由本项目根据图层颜色加工 |
+| 「帮我选街区」的大概房租（[areas.ts](packages/shared/src/areas.ts)）                                                                                                                    | [総務省統計局「令和5年住宅・土地統計調査」](https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040210057&fileKind=0)第121-2表，民营借家每叠月租，不含 0 日元。按 8 叠、小户型系数 1.18 估算，加工由本项目完成                                           |
+| 人民币对照                                                                                                                                                                              | [Frankfurter](https://frankfurter.dev/)，欧洲央行参考汇率，界面标注汇率日期                                                                                                                                                                                          |
 
 `apps/web/public/rooms/` 的空房和摆家具示例图由 AI 生成，不对应任何真实房间，界面标注为 AI 图。
+
+地图上的店铺和电车标志由本项目按各家配色用文字和简单图形画成，不是官方图稿。名称和商标归各自公司所有。
 
 ## 字体
 
@@ -26,7 +30,7 @@
 
 ## 软件
 
-[浏览器发行声明](apps/web/public/licenses.txt) 包含项目、React、React DOM、Scheduler、Leaflet、Lucide React、Zod 和两种字体的许可原文。它随网站静态文件一起发布。
+[浏览器发行声明](apps/web/public/licenses.txt) 包含项目、React、React DOM、Scheduler、Leaflet、MapLibre GL JS、Lucide React、Zod 和两种字体的许可原文。它随网站静态文件一起发布。
 
 [应用版本锁](package-lock.json) 和 [制图工具版本锁](scripts/maps/package-lock.json) 记录依赖版本、来源、完整性与许可元数据。安装后可在各依赖包内查看完整声明。Expo 原生客户端、React Native、Prisma、Sharp、矢量解析器及随附资源沿用上游许可。发布安装包或重新打包这些依赖时也应附带实际分发版本的许可与资源声明。
 

@@ -1,6 +1,7 @@
 import { railNet, type RailStop } from '@iesora/shared'
 import { areas as areaRows, ground as groundRows } from './ground.data'
 import { homes as homeRows } from './homes.data'
+import { tracks } from './tracks.data'
 
 /** Map units: a zoom-12 tile is 2048 wide, one unit is about 3.9 m. The city is 6 by 4 tiles. */
 export const TILE = 2048
@@ -210,6 +211,17 @@ export function world(): World {
   net.links.forEach((links, a) => {
     for (const { to: b, line } of links) {
       if (a > b || edgeAt.has(edgeKey(line, a, b))) continue
+      // The real track where the map has one, otherwise a bend drawn from the stations around it.
+      const real = tracks[edgeKey(line, a, b)]
+      if (real) {
+        const n = unpack(real),
+          path: XY[] = []
+        let x = 0,
+          y = 0
+        for (let i = 0; i < n.length; i += 2) path.push([(x += n[i]!) / 4, (y += n[i + 1]!) / 4])
+        edgeAt.set(edgeKey(line, a, b), edges.push({ a, b, line, path }) - 1)
+        continue
+      }
       const s = stops[a]!,
         t = stops[b]!,
         len = Math.hypot(t.x - s.x, t.y - s.y) / 3
@@ -228,6 +240,16 @@ export function world(): World {
       edgeAt.set(edgeKey(line, a, b), edges.push({ a, b, line, path }) - 1)
     }
   })
+  // Real tracks may stop at either end of a platform; the next stretch is carried on to where the last one stopped.
+  const ends = new Map<string, XY>()
+  for (const e of edges)
+    for (const last of [false, true]) {
+      const key = e.line + ':' + (last ? e.b : e.a),
+        p = e.path[last ? e.path.length - 1 : 0]!,
+        q = ends.get(key)
+      if (!q) ends.set(key, p)
+      else if (Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.5) e.path[last ? 'push' : 'unshift'](q)
+    }
   return (made = { homes, areas, stops, lines: net.lines, edges, edgeAt })
 }
 export function insideArea(a: Area, x: number, y: number) {

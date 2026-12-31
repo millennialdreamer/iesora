@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { evaluate, fromHash, hints, nothing, toHash, type Dest, type Want } from '../src/city/want'
+import {
+  bestOf,
+  evaluate,
+  fromHash,
+  hints,
+  nothing,
+  ranked,
+  toHash,
+  type Dest,
+  type Want,
+} from '../src/city/want'
 import { legsFrom, litEdges, reach } from '../src/city/reach'
 import { include, verdicts } from '../src/city/detail'
 import { readSentence, search } from '../src/city/words'
@@ -172,6 +182,30 @@ describe('city lights', () => {
       expect(off.length).toBeGreaterThan(0)
       expect(off.every((v) => v.text)).toBe(true)
       expect([h.id, evaluate(include(w, r, h)).state[h.id]]).toEqual([h.id, 2])
+    }
+  })
+  it('leads to the best value that fits, or to the closest home when none does', () => {
+    const some = want({ budget: 80000, walk: 5, dests: [to('新宿', 30, 0)] }),
+      r = evaluate(some)
+    expect(r.state[bestOf(some, r)!]).toBe(2)
+    expect(bestOf(some, r)).toBe(ranked(some, r)[0])
+    const hard = want({ budget: 30000, sqm: 70, walk: 1, floor: 30, views: ['sea'] }),
+      none = evaluate(hard)
+    expect([none.lit, none.near]).toEqual([0, 0])
+    const best = bestOf(hard, none)!
+    expect(none.gap[best]).toBeLessThan(Math.min(...none.gap) + 0.6)
+  })
+  it('puts every home in exactly one of the three lists', () => {
+    const w = want({ budget: 80000, walk: 5, dests: [to('新宿', 30, 0)] }),
+      r = evaluate(w)
+    const lists = ([2, 1, 0] as const).map((f) => ranked(w, r, 'cheap', f))
+    expect(lists.map((x) => x.length)).toEqual([r.lit, r.near, 9000 - r.lit - r.near])
+    expect(new Set(lists.flat()).size).toBe(9000)
+    // Whatever is not a full fit says which condition it misses.
+    for (const i of [...lists[1]!, ...lists[2]!.slice(0, 500)]) {
+      const off = verdicts(w, r, world().homes[i]!, 'zh').filter((v) => !v.ok)
+      expect(off.length).toBeGreaterThan(0)
+      for (const v of off) expect(v.text).not.toMatch(/NaN|Infinity|undefined/)
     }
   })
 })

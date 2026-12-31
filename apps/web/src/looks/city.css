@@ -13,31 +13,31 @@
   user-select: none;
   -webkit-user-select: none;
 }
-:root[data-look='a'] .cy {
+:root[data-look='a'] :is(.cy, .un) {
   --lamp: #234a9f;
   --round: 4px;
 }
-:root[data-look='b'] .cy {
+:root[data-look='b'] :is(.cy, .un) {
   --lamp: #f0501e;
 }
-:root[data-look='c'] .cy {
+:root[data-look='c'] :is(.cy, .un) {
   --lamp: #e2411e;
   --round: 16px;
 }
-:root[data-look='d'] .cy {
-  --lamp: #c98f00;
+:root[data-look='d'] :is(.cy, .un) {
+  --lamp: #007a5e;
   --round: 6px;
 }
-:root[data-theme='dark'][data-look='a'] .cy {
+:root[data-theme='dark'][data-look='a'] :is(.cy, .un) {
   --lamp: #f6c628;
 }
-:root[data-theme='dark'][data-look='b'] .cy {
+:root[data-theme='dark'][data-look='b'] :is(.cy, .un) {
   --lamp: #ffc23d;
 }
-:root[data-theme='dark'][data-look='c'] .cy {
+:root[data-theme='dark'][data-look='c'] :is(.cy, .un) {
   --lamp: #ffc91f;
 }
-:root[data-theme='dark'][data-look='d'] .cy {
+:root[data-theme='dark'][data-look='d'] :is(.cy, .un) {
   --lamp: #f2c230;
 }
 :where(.cy) button {
@@ -825,7 +825,8 @@
   color: inherit;
   opacity: 1;
 }
-.cy-score p button + button[aria-pressed='true'] {
+.cy-score p button[aria-pressed='true'],
+.cy-score p button:hover {
   background: var(--tint);
 }
 .cy-score p span {
@@ -837,14 +838,13 @@
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: var(--lamp);
-  box-shadow: 0 0 9px var(--lamp);
+  background: var(--fit);
 }
 .cy-ring {
-  background: none;
-  border: 2px solid var(--lamp);
-  box-shadow: none;
-  opacity: 0.75;
+  background: var(--nearly);
+}
+.cy-gone {
+  background: var(--gone);
 }
 .cy-slack button {
   padding: 5px 12px;
@@ -982,9 +982,6 @@
   height: 92px;
   object-fit: cover;
 }
-.cy-card[data-near] img {
-  filter: brightness(0.6) saturate(0.6);
-}
 .cy-card > span {
   display: grid;
   align-content: center;
@@ -1007,7 +1004,12 @@
   font-weight: 700;
 }
 .cy-card i {
-  color: var(--hot-text);
+  justify-self: start;
+  max-width: 100%;
+  padding: 0 5px;
+  border: 1.5px solid var(--bad);
+  border-radius: 5px;
+  color: var(--bad);
   font-weight: 600;
 }
 
@@ -1186,81 +1188,129 @@
   color: var(--sun-ink);
 }
 
-/* One home */
-.cy-home {
+/* The printed map under the homes */
+.cy > .cy-paper {
   position: absolute;
-  z-index: 6;
-  top: 128px;
-  right: 16px;
-  bottom: 192px;
-  width: 340px;
-  overflow: auto;
-  overscroll-behavior: contain;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.cy-paper[data-on] {
+  opacity: 1;
+}
+
+/* A home at a glance */
+.cy-peek {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  width: 252px;
+  padding-bottom: 10px;
+  overflow: hidden;
   border-radius: var(--round);
   background: var(--panel);
-  box-shadow: var(--shade);
-  animation: cy-side 0.22s ease-out;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--cast) 10%, transparent),
+    0 14px 40px color-mix(in srgb, var(--cast) 34%, transparent);
+  cursor: pointer;
+  animation: cy-pop 0.16s ease-out;
 }
+@keyframes cy-pop {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+.cy-peek[data-held] {
+  box-shadow:
+    0 0 0 2px var(--lamp),
+    0 14px 40px color-mix(in srgb, var(--cast) 34%, transparent);
+}
+.cy-face {
+  position: relative;
+}
+.cy-face > img {
+  display: block;
+  width: 100%;
+  height: 132px;
+  object-fit: cover;
+}
+.cy-face .cy-x {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 30px;
+  height: 30px;
+  background: var(--panel);
+}
+.cy-peek p {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 12px;
+  padding-top: 5px;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.cy-peek p > img {
+  width: 19px;
+  height: 19px;
+}
+.cy-peek p strong {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  color: var(--ink);
+}
+.cy-peek .cy-cost {
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: 9px;
+  color: var(--ink);
+}
+.cy-cost b {
+  font: 900 23px/1 var(--number);
+}
+.cy-cost span {
+  font-weight: 700;
+}
+.cy-acts {
+  display: flex;
+  gap: 7px;
+  margin: 10px 12px 0;
+}
+.cy-acts button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 1;
+  height: 35px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: calc(var(--round) - 5px);
+  background: none;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.cy-acts .cy-main {
+  border-color: var(--sun);
+  background: var(--sun);
+}
+.cy .cy-acts .cy-main {
+  color: var(--sun-ink);
+}
+
+/* A journey, stop by stop */
 @keyframes cy-side {
   from {
     opacity: 0;
     translate: 24px 0;
   }
-}
-.cy-home > .cy-x {
-  position: absolute;
-  z-index: 1;
-  top: 8px;
-  right: 8px;
-  background: var(--panel);
-}
-.cy-shot {
-  position: relative;
-  display: block;
-  width: 100% !important;
-  height: 150px;
-  padding: 0;
-  border: 0;
-  background: var(--paper);
-}
-.cy-shot img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.cy-shot span {
-  position: absolute;
-  bottom: 9px;
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: center;
-  gap: 5px;
-}
-.cy-shot i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #fff9;
-}
-.cy-shot i[data-on] {
-  background: #fff;
-  box-shadow: 0 0 0 1.5px #0006;
-}
-.cy-facts {
-  display: grid;
-  gap: 7px;
-  padding: 14px 16px 16px;
-}
-.cy-price b {
-  margin-right: 5px;
-  font: 900 29px/1 var(--number);
-}
-.cy-price small {
-  color: var(--muted);
-}
-.cy-via {
-  font-weight: 700;
 }
 .cy-trip {
   display: grid;
@@ -1304,64 +1354,209 @@
   color: var(--ink);
   text-shadow: none;
 }
-.cy-checks {
-  display: grid;
+/* What fits and what does not. city/ink.ts draws the map in the same colours. */
+:is(.cy, .un) {
+  --fit: #08734a;
+  --nearly: #74cf9f;
+  --gone: #a3a9b3;
+  --bad: #d3281c;
+}
+:root[data-theme='dark'] :is(.cy, .un) {
+  --fit: #22b877;
+  --nearly: #b4ecd0;
+  --gone: #6d7890;
+  --bad: #ff8576;
+}
+:is(.cy, .un) .cy-marks {
+  display: flex;
+  flex-wrap: wrap;
   gap: 5px;
-  margin-top: 7px !important;
-  padding-top: 10px !important;
-  border-top: 1px solid var(--line);
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
-.cy-checks li {
-  display: grid;
-  grid-template-columns: 16px 66px 1fr;
+.cy-marks li {
+  display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font-size: 13px;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 7px;
+  border: 1.5px solid transparent;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--fit) 9%, transparent);
+  font-size: 12px;
+  line-height: 1.45;
 }
-.cy-checks li span {
-  color: var(--muted);
+.cy-marks svg {
+  flex: none;
+  color: var(--fit);
 }
-.cy-checks li:not([data-ok]) b {
-  color: var(--hot-text);
+.cy-marks span {
+  flex: none;
+  color: var(--sub);
 }
-.cy-checks svg {
-  color: var(--lamp);
-}
-.cy-fix {
-  position: sticky;
-  bottom: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  height: 42px;
-  border: 0;
-  border-radius: calc(var(--round) - 4px);
-  background: var(--sun);
-}
-.cy .cy-fix {
-  color: var(--sun-ink);
+.cy-marks b {
   font-weight: 700;
 }
-.cy-turn {
+.cy-marks [data-bad] {
+  border-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 8%, transparent);
+}
+.cy-marks [data-bad] :is(b, svg) {
+  color: var(--bad);
+}
+.un .cy-marks li {
+  padding: 5px 11px;
+  font-size: 13.5px;
+}
+.cy-peek .cy-marks {
+  padding: 5px 12px 0;
+}
+.cy-peek .cy-top1 {
+  justify-content: space-between;
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--fit);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.cy-peek .cy-top1[data-fit='1'] {
+  background: var(--nearly);
+  color: #0c3323;
+}
+.cy-peek .cy-top1[data-fit='0'] {
+  background: #59606d;
+}
+
+/* Every home of one colour */
+.cy-list {
+  position: absolute;
+  z-index: 5;
+  top: 128px;
+  right: 16px;
+  bottom: calc(var(--low) + 10px);
+  display: flex;
+  flex-direction: column;
+  width: 440px;
+  overflow: hidden;
+  border-radius: var(--round);
+  background: var(--panel);
+  box-shadow: var(--shade);
+  animation: cy-drop 0.18s ease-out;
+}
+.cy[data-list] .cy-zoom {
+  right: 468px;
+}
+.cy-list > header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  padding: 10px 10px 6px 12px;
+}
+.cy-list > header div {
+  display: flex;
+  flex: 1;
+  gap: 3px;
+}
+.cy-list > header button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-size: 13.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.cy-list > header b {
+  font-variant-numeric: tabular-nums;
+}
+.cy-list [aria-selected='true'] {
+  background: var(--tint);
+}
+.cy-list > header .cy-x {
+  position: static;
+  padding: 8px;
+  box-shadow: none;
+}
+.cy-by {
+  display: flex;
+  gap: 14px;
+  padding: 2px 18px 9px;
+  border-bottom: 1px solid var(--line);
+}
+.cy .cy-by button {
+  padding: 2px 0;
+  border: 0;
+  background: none;
   color: var(--muted);
   font-size: 13px;
 }
-.cy-turn button {
-  padding: 6px 0;
+.cy .cy-by [aria-pressed='true'] {
+  color: var(--ink);
+  font-weight: 800;
+}
+.cy-rows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cy-item {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
   border: 0;
+  border-left: 4px solid var(--fit);
+  border-bottom: 1px solid var(--line);
   background: none;
+  text-align: left;
 }
-.cy .cy-turn button {
-  color: var(--link);
-  font-weight: 600;
+.cy-item[data-fit='1'] {
+  border-left-color: var(--nearly);
 }
-.cy .cy-turn button:disabled {
-  opacity: 0.35;
+.cy-item[data-fit='0'] {
+  border-left-color: var(--gone);
+}
+.cy-item:hover,
+.cy-item[aria-pressed='true'] {
+  background: var(--tint);
+}
+.cy-item img {
+  width: 112px;
+  aspect-ratio: 5 / 4;
+  object-fit: cover;
+  border-radius: calc(var(--round) - 5px);
+}
+.cy-item > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.cy-item p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 9px;
+  font-size: 13px;
+}
+.cy-item p > b {
+  font: 900 21px/1.1 var(--number);
+}
+.cy-item p strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.cy-item p em {
+  color: var(--fit);
+  font-style: normal;
+  font-weight: 800;
 }
 
 @media (max-width: 1180px) and (min-width: 821px) {
@@ -1536,6 +1731,44 @@
       opacity: 0;
     }
   }
+  .cy-score > p {
+    justify-content: space-between;
+    width: 100%;
+    gap: 0;
+  }
+  .cy-score p button {
+    gap: 4px;
+    margin: 0 -4px;
+    padding: 3px 5px 4px;
+    font-size: 13px;
+  }
+  .cy-score p b {
+    font-size: 21px;
+  }
+  .cy-list > header button {
+    gap: 5px;
+    padding: 7px 7px;
+    font-size: 13px;
+  }
+  .cy-list {
+    z-index: 6;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: auto;
+    height: 72vh;
+    height: 72dvh;
+    border-radius: 18px 18px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: cy-up 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .cy-item {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
+  .cy-item img {
+    width: 96px;
+  }
   .cy-sheet .cy-panel {
     max-height: 46vh;
     max-height: 46dvh;
@@ -1557,21 +1790,6 @@
   }
   .cy-finder ul {
     max-height: 200px;
-  }
-  .cy-home {
-    top: auto;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: auto;
-    max-height: 52vh;
-    max-height: 52dvh;
-    border-radius: 18px 18px 0 0;
-    padding-bottom: env(safe-area-inset-bottom);
-    animation: cy-up 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
-  }
-  .cy-shot {
-    height: 132px;
   }
   .cy-compass {
     grid-template-columns: 1fr auto;

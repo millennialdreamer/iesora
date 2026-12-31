@@ -13,15 +13,18 @@ const black = "'Iesora Black'," + sans
 const own: Record<Look, [day: Own, night: Own]> = {
   a: [
     {
+      land: '#f3f4f0',
+      water: '#c9dbe3',
+      park: '#dbe7d2',
       lit: '#234a9f',
       core: '#234a9f',
       near: '#5f7fc4',
       tag: '#1a1c1b',
       tagInk: '#f1f3ef',
-      panel: '#f1f3ef',
+      panel: '#ffffff',
       ink: '#1a1c1b',
-      river: '#4f86c9',
-      green: '#6fa05c',
+      river: '#3f7fc9',
+      green: '#5f9a4c',
       number: thin,
     },
     {
@@ -39,9 +42,12 @@ const own: Record<Look, [day: Own, night: Own]> = {
   ],
   b: [
     {
+      land: '#f6f4ef',
+      water: '#aed8f1',
+      park: '#d2e8c3',
       lit: '#f0501e',
       core: '#f0501e',
-      near: '#ee8a5c',
+      near: '#ee7f4e',
       tag: '#14213a',
       tagInk: '#ffffff',
       panel: '#ffffff',
@@ -65,6 +71,9 @@ const own: Record<Look, [day: Own, night: Own]> = {
   ],
   c: [
     {
+      land: '#fff6df',
+      water: '#8dbdff',
+      park: '#c0e6b4',
       lit: '#e2411e',
       core: '#e2411e',
       near: '#d9694c',
@@ -91,16 +100,18 @@ const own: Record<Look, [day: Own, night: Own]> = {
   ],
   d: [
     {
-      night: true,
-      lit: '#f2c230',
-      core: '#fff4c4',
-      near: '#c99a3a',
-      tag: '#f2c230',
-      tagInk: '#151a23',
-      panel: '#151a23',
-      ink: '#f1f0ea',
-      river: '#55b4e8',
-      green: '#4fc79b',
+      land: '#f2f1ec',
+      water: '#b9d6e4',
+      park: '#d3e5cd',
+      lit: '#007a5e',
+      core: '#007a5e',
+      near: '#3d9a83',
+      tag: '#151a23',
+      tagInk: '#f2c230',
+      panel: '#ffffff',
+      ink: '#151a23',
+      river: '#1b7fb8',
+      green: '#2f8f5a',
       number: thin,
     },
     {
@@ -117,6 +128,11 @@ const own: Record<Look, [day: Own, night: Own]> = {
     },
   ],
 }
+/** The same three greens and greys in every look: fits, nearly fits, does not. looks/city.css has them too. */
+const fits = [
+  { lit: '#08734a', core: '#08734a', near: '#74cf9f', off: '#a3a9b3', out: 'rgba(120,128,142,.5)' },
+  { lit: '#22b877', core: '#d6ffe9', near: '#b4ecd0', off: '#6d7890', out: 'rgba(150,165,195,.45)' },
+] as const
 /** Mixes two #rrggbb colours. */
 export function blend(a: string, b: string, k: number) {
   const x = parseInt(a.slice(1), 16),
@@ -125,8 +141,9 @@ export function blend(a: string, b: string, k: number) {
   return '#' + [16, 8, 0].map((s) => part(s).toString(16).padStart(2, '0')).join('')
 }
 export function cityInk(look: Look, dark: boolean): Ink {
-  const { land, water, park, ink } = mapInk[look][dark ? 1 : 0],
-    mine = own[look][dark ? 1 : 0],
+  const mine = own[look][dark ? 1 : 0],
+    { ink } = mapInk[look][dark ? 1 : 0],
+    { land, water, park } = { ...mapInk[look][dark ? 1 : 0], ...mine },
     night = mine.night ?? dark
   return {
     night,
@@ -136,11 +153,12 @@ export function cityInk(look: Look, dark: boolean): Ink {
     road: blend(land, night ? '#8fa3cc' : '#ffffff', night ? 0.13 : 0.75),
     rail: blend(land, ink, night ? 0.34 : 0.42),
     border: ink,
-    name: blend(ink, mine.ink, 0.45),
+    name: blend(ink, mine.ink, 0.6),
     halo: land,
-    out: night ? 'rgba(170,190,230,.2)' : 'rgba(40,50,80,.2)',
     font: sans,
     ...mine,
+    accent: mine.lit,
+    ...(night ? fits[1] : fits[0]),
   }
 }
 /** Some line colours are too deep for a night map, so those are lifted. */

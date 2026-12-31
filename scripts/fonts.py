@@ -11,7 +11,7 @@ root = pathlib.Path(__file__).resolve().parent.parent
 text = set(map(chr, range(32, 127))) | set('¥　、。，！？：；（）「」『』《》·…—–～・％²→←↑↓“”‘’〜ー')
 for folder in ('packages/shared/src', 'apps/web/src', 'apps/mobile/src', 'apps/api/prisma'):
     for f in (root / folder).rglob('*'):
-        if f.suffix in ('.ts', '.tsx') and f.name not in ('railData.ts', 'placeNames.ts'):
+        if f.suffix in ('.ts', '.tsx') and f.name not in ('railData.ts', 'placeNames.ts') and not f.name.endswith('.data.ts'):
             text |= set(re.findall(r'[\u3000-\u30ff\u4e00-\u9fff\uff00-\uffef]', f.read_text('utf8')))
 out = root / 'apps/web/public/fonts'
 app = root / 'apps/mobile/assets/fonts'

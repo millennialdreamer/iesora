@@ -1,3 +1,4 @@
+import { codeOf, lineSign, ownerOf, ownerSign, signImage } from './signs'
 import type { LitEdge } from './reach'
 import type { Result } from './want'
 import {
@@ -27,6 +28,10 @@ export type Ink = {
   halo: string
   /** A home that fits, the hot centre of its light, and one that nearly fits. */
   lit: string
+  /** Homes that do not fit. */
+  off: string
+  /** The look's own strong colour. */
+  accent: string
   core: string
   near: string
   out: string
@@ -54,6 +59,8 @@ type Box = [x: number, y: number, w: number, h: number]
 export type Handlers = {
   tap: (hit: Hit, at: XY) => void
   spot: (hit: Hit, at: XY) => void
+  /** Tapped twice on a home. */
+  enter: (id: number) => void
   hover: (hit: Hit | undefined) => void
   move: () => void
 }
@@ -111,6 +118,45 @@ function along(edge: number, k: number): XY {
     q = (d - at[i - 1]!) / (at[i]! - at[i - 1]! || 1)
   return [a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q]
 }
+/** Lines that run between the same two stations are drawn next to each other, not on top. */
+let lanes: number[] | undefined
+const moved = new Map<string, Path2D>()
+function beside(i: number, z: number, wide: number) {
+  const { edges } = world()
+  if (!lanes) {
+    const by = new Map<string, number[]>()
+    edges.forEach((e, n) => {
+      const k = e.a + '-' + e.b
+      by.set(k, [...(by.get(k) ?? []), n])
+    })
+    lanes = edges.map((e, n) => {
+      const all = by.get(e.a + '-' + e.b)!
+      return all.indexOf(n) - (all.length - 1) / 2
+    })
+  }
+  const lane = lanes[i]!
+  // Further in, the real tracks are far enough apart.
+  if (!lane || z > 14.2) return track(i).path
+  const step = Math.round(z * 4),
+    key = i + ':' + step
+  let p = moved.get(key)
+  if (p) return p
+  p = new Path2D()
+  const { path } = edges[i]!,
+    by = lane * wide * 1.15
+  path.forEach(([x, y], n) => {
+    const a = path[Math.max(0, n - 1)]!,
+      b = path[Math.min(path.length - 1, n + 1)]!,
+      d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+      u = x - ((b[1] - a[1]) / d) * by,
+      v = y + ((b[0] - a[0]) / d) * by
+    if (n) p!.lineTo(u, v)
+    else p!.moveTo(u, v)
+  })
+  if (moved.size > 4000) moved.clear()
+  moved.set(key, p)
+  return p
+}
 const CELL = 128
 let grid: Map<number, number[]> | undefined
 const cellOf = (x: number, y: number) => Math.floor(x / CELL) * 1000 + Math.floor(y / CELL)
@@ -129,6 +175,8 @@ function homesNear(x: number, y: number, r: number) {
   return out
 }
 
+/** A map printed under the lights that follows the same view. */
+export type Sheet = { view: (v: View) => void; resize: () => void }
 export class Stage {
   view: View = { cx: 0, cy: 0, scale: Z12 }
   /** Room taken by panels, so things are brought into the part that shows. */
@@ -146,7 +194,14 @@ export class Stage {
   private settle = 0
   private lastFx = 0
   private ink!: Ink
-  private lamp = { lit: document.createElement('canvas'), near: document.createElement('canvas') }
+  private lamp = {
+    lit: document.createElement('canvas'),
+    near: document.createElement('canvas'),
+    off: document.createElement('canvas'),
+    litFar: document.createElement('canvas'),
+    nearFar: document.createElement('canvas'),
+  }
+  private under: Sheet | undefined
   private litA: Float32Array
   private nearA: Float32Array
   private litB: Float32Array
@@ -181,6 +236,7 @@ export class Stage {
     price: (_: number) => '',
     area: (_: number) => '',
     stop: (_: number) => '',
+    note: (_: number) => '',
     fuji: '',
   }
   constructor(
@@ -223,6 +279,13 @@ export class Stage {
     this.top.remove()
   }
 
+  /** Streets and names come from another map once it has loaded. Until then the ground is drawn here. */
+  setUnder(under: Sheet | undefined) {
+    this.under = under
+    under?.view(this.view)
+    this.stale.base = true
+    this.wake()
+  }
   /* What to show */
   setInk(ink: Ink) {
     this.ink = ink
@@ -262,12 +325,14 @@ export class Stage {
     this.redraw()
   }
   setTrips(edges: Stage['edges'], max: number, replay: boolean) {
+    if (!edges.length !== !this.edges.length) this.stale.base = true
     this.edges = edges.sort((a, b) => b.near - a.near)
     this.waveMax = max
     if (replay) this.wave = performance.now()
     this.redraw()
   }
   setLines(lines: number[]) {
+    if (!lines.length !== !this.lines.size) this.stale.base = true
     this.lines = new Set(lines)
     this.redraw()
   }
@@ -399,6 +464,7 @@ export class Stage {
     this.base.style.height = h * (1 + this.margin * 2) + 'px'
     if (!first) this.view = this.hold(this.view)
     this.stale = { base: true, top: true, fx: true }
+    this.under?.resize()
     this.moved()
     this.wake()
   }
@@ -410,10 +476,20 @@ export class Stage {
       this.wake()
     }, 110)
     for (const [el, at] of this.anchors) this.place(el, at)
+    this.under?.view(this.view)
     this.on.move()
   }
   private place(el: HTMLElement, at: XY) {
-    const [x, y] = this.toScreen(...at)
+    let [x, y] = this.toScreen(...at)
+    if (el.dataset.card !== undefined) {
+      // A card sits above its home, or below when there is no room, and never leaves the screen.
+      const w = el.offsetWidth,
+        h = el.offsetHeight,
+        { top, right, bottom, left } = this.pad
+      const up = y - h - 40 > top || y - top > this.h - bottom - y
+      x = clamp(x - w / 2, left + 8, Math.max(left + 8, this.w - right - w - 8))
+      y = up ? Math.max(top + 6, y - h - 40) : Math.min(y + 20, this.h - bottom - h - 6)
+    }
     el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`
   }
   private redraw() {
@@ -518,8 +594,11 @@ export class Stage {
     this.drawn = { ...view }
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalAlpha = 1
-    ctx.fillStyle = ink.land
-    ctx.fillRect(0, 0, this.base.width, this.base.height)
+    if (this.under) ctx.clearRect(0, 0, this.base.width, this.base.height)
+    else {
+      ctx.fillStyle = ink.land
+      ctx.fillRect(0, 0, this.base.width, this.base.height)
+    }
     this.aim(ctx, this.margin)
     const tiles = this.tiles(view, this.margin * 2)
     const fill = (layer: GroundLayer, colour: string, alpha = 1) => {
@@ -534,18 +613,20 @@ export class Stage {
       for (const t of tiles) ctx.stroke(shape(layer, t, false))
     }
     ctx.lineJoin = ctx.lineCap = 'round'
-    fill('park', ink.park)
-    if (z > 12.4) fill('campus', ink.border, 0.14)
-    if (z > 13.2) fill('hospital', ink.border, 0.2)
-    fill('sea', ink.water)
-    fill('river', ink.water)
-    fill('pond', ink.water)
-    line('stream', ink.water, clamp((z - 10) * 0.7, 1, 3))
-    const wide = clamp((z - 11) * 0.55 + 0.5, 0.5, 5)
-    if (z > 13.6) line('lane', ink.road, wide * 0.55, clamp((z - 13.6) * 0.9, 0, 0.7))
-    if (z > 12.2) line('middle', ink.road, wide * 0.7, clamp((z - 12.2) * 0.7, 0, 0.8))
-    line('main', ink.road, wide, 0.85)
-    line('highway', ink.road, wide * 1.3, 1)
+    if (!this.under) {
+      fill('park', ink.park)
+      if (z > 12.4) fill('campus', ink.border, 0.14)
+      if (z > 13.2) fill('hospital', ink.border, 0.2)
+      fill('sea', ink.water)
+      fill('river', ink.water)
+      fill('pond', ink.water)
+      line('stream', ink.water, clamp((z - 10) * 0.7, 1, 3))
+      const wide = clamp((z - 11) * 0.55 + 0.5, 0.5, 5)
+      if (z > 13.6) line('lane', ink.road, wide * 0.55, clamp((z - 13.6) * 0.9, 0, 0.7))
+      if (z > 12.2) line('middle', ink.road, wide * 0.7, clamp((z - 12.2) * 0.7, 0, 0.8))
+      line('main', ink.road, wide, 0.85)
+      line('highway', ink.road, wide * 1.3, 1)
+    }
     // City limits
     ctx.strokeStyle = ink.border
     ctx.lineWidth = 1 * px
@@ -556,22 +637,28 @@ export class Stage {
       for (const ring of a.rings) ring.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
     ctx.stroke()
     ctx.setLineDash([])
-    // Every railway, quietly: a lit line has to have been there all along.
-    ctx.strokeStyle = ink.rail
-    ctx.globalAlpha = 0.75
-    ctx.lineWidth = clamp((z - 10) * 0.55, 0.8, 2.4) * px
-    world().edges.forEach((_, i) => ctx.stroke(track(i).path))
-    if (z > 12.3) {
-      ctx.fillStyle = ink.land
-      ctx.globalAlpha = 1
-      ctx.lineWidth = 1.2 * px
-      const r = clamp((z - 11) * 1.1, 1.4, 4) * px
+    // Every railway in its own colour. When a journey is asked for, the lines that do not serve it step back.
+    const { edges, stops } = world(),
+      busy = this.edges.length > 0 || this.lines.size > 0,
+      fat = clamp((z - 9.4) * 0.92, 1.3, 6)
+    for (const pass of [0, 1])
+      edges.forEach((e, i) => {
+        ctx.strokeStyle = pass ? this.colours[e.line]! : ink.halo
+        ctx.globalAlpha = busy ? (pass ? 0.3 : 0.5) : pass ? 1 : 0.9
+        ctx.lineWidth = (pass ? fat : fat + 2.2) * px
+        ctx.stroke(beside(i, z, fat * px))
+      })
+    ctx.globalAlpha = 1
+    for (const s of stops) {
+      const n = s.lines.length
+      if (!n || (z < 11.2 && n < 6) || (z < 12 && n < 3)) continue
+      const r = (n > 2 ? clamp((z - 9.6) * 1.35, 2.6, 7) : clamp((z - 10.6) * 1.3, 1.6, 5.4)) * px
       ctx.beginPath()
-      for (const s of world().stops) {
-        ctx.moveTo(s.x + r, s.y)
-        ctx.arc(s.x, s.y, r, 0, 7)
-      }
+      ctx.arc(s.x, s.y, r, 0, 7)
+      ctx.fillStyle = ink.night ? ink.panel : '#fff'
       ctx.fill()
+      ctx.strokeStyle = n > 1 ? ink.ink : this.colours[s.lines[0]!]!
+      ctx.lineWidth = clamp((z - 9) * 0.45, 1.1, 2.6) * px
       ctx.stroke()
     }
     this.shiftBase()
@@ -585,47 +672,85 @@ export class Stage {
     this.base.style.transform = `translate(${x}px,${y}px) scale(${k})`
   }
 
-  /* The lights */
+  /* The homes */
   private lamps() {
-    const { lit, core, near, night } = this.ink,
-      R = 48
+    const { lit, near, off, night, panel } = this.ink,
+      R = 48,
+      paper = night ? panel : '#fff'
     const make = (c: HTMLCanvasElement, draw: (g: CanvasRenderingContext2D) => void) => {
       c.width = c.height = R * 2
       const g = c.getContext?.('2d')
       if (!g) return
       g.translate(R, R)
+      g.lineJoin = 'round'
       draw(g)
     }
-    // The bulb is a quarter of the sprite; the rest is its glow.
-    make(this.lamp.lit, (g) => {
-      const glow = g.createRadialGradient(0, 0, 6, 0, 0, R)
-      glow.addColorStop(0, alpha(lit, night ? 0.55 : 0.4))
-      glow.addColorStop(0.35, alpha(lit, night ? 0.2 : 0.13))
-      glow.addColorStop(1, alpha(lit, 0))
-      g.fillStyle = glow
-      g.fillRect(-R, -R, R * 2, R * 2)
-      const bulb = g.createRadialGradient(0, 0, 0, 0, 0, 12)
-      bulb.addColorStop(0, core)
-      bulb.addColorStop(night ? 0.45 : 0.2, night ? core : lit)
-      bulb.addColorStop(1, lit)
-      g.fillStyle = bulb
+    const house = (g: CanvasRenderingContext2D) => {
       g.beginPath()
-      g.arc(0, 0, 12, 0, 7)
+      g.moveTo(0, -15)
+      g.lineTo(15, -2.5)
+      g.lineTo(11, -2.5)
+      g.lineTo(11, 11)
+      g.lineTo(-11, 11)
+      g.lineTo(-11, -2.5)
+      g.lineTo(-15, -2.5)
+      g.closePath()
+    }
+    const door = (g: CanvasRenderingContext2D, colour: string) => {
+      g.fillStyle = colour
+      g.fillRect(-3.2, 1.5, 6.4, 9.5)
+    }
+    // Each mark takes a quarter of its picture, whatever its shape. Far out it is a dot, close up a house.
+    make(this.lamp.lit, (g) => {
+      g.shadowColor = 'rgba(10,20,45,.35)'
+      g.shadowBlur = 5
+      g.shadowOffsetY = 2
+      house(g)
+      g.strokeStyle = paper
+      g.lineWidth = 6
+      g.stroke()
+      g.shadowColor = 'transparent'
+      g.fillStyle = lit
       g.fill()
-      if (!night) {
-        g.strokeStyle = '#fff'
-        g.lineWidth = 2.6
-        g.stroke()
-      }
+      door(g, paper)
     })
     make(this.lamp.near, (g) => {
-      g.strokeStyle = near
-      g.lineWidth = 4.4
-      g.beginPath()
-      g.arc(0, 0, 10, 0, 7)
-      g.fillStyle = alpha(near, 0.18)
-      g.fill()
+      house(g)
+      g.strokeStyle = paper
+      g.lineWidth = 8
       g.stroke()
+      g.fillStyle = near
+      g.fill()
+      door(g, paper)
+    })
+    make(this.lamp.off, (g) => {
+      house(g)
+      g.strokeStyle = paper
+      g.lineWidth = 6
+      g.stroke()
+      g.fillStyle = off
+      g.fill()
+      door(g, paper)
+    })
+    make(this.lamp.litFar, (g) => {
+      g.beginPath()
+      g.arc(0, 0, 14.5, 0, 7)
+      g.fillStyle = paper
+      g.fill()
+      g.beginPath()
+      g.arc(0, 0, 10.5, 0, 7)
+      g.fillStyle = lit
+      g.fill()
+    })
+    make(this.lamp.nearFar, (g) => {
+      g.beginPath()
+      g.arc(0, 0, 12, 0, 7)
+      g.fillStyle = paper
+      g.fill()
+      g.beginPath()
+      g.arc(0, 0, 9, 0, 7)
+      g.fillStyle = near
+      g.fill()
     })
   }
   /** How big a light is, in pixels. A few answers can afford to be larger than nine thousand. */
@@ -638,12 +763,12 @@ export class Stage {
     const lit = this.crowd(performance.now())
     const z = zoomOf(this.view.scale)
     const steps = [
-      [0, 1.5],
-      [80, 1.4],
-      [400, 1.1],
-      [1500, 0.9],
-      [4000, 0.76],
-      [9000, 0.7],
+      [0, 1.7],
+      [80, 1.6],
+      [600, 1.5],
+      [1500, 1.15],
+      [4000, 0.66],
+      [9000, 0.58],
     ] as const
     const n = Math.max(
         1,
@@ -652,7 +777,7 @@ export class Stage {
       a = steps[n - 1]!,
       b = steps[n]!,
       crowd = a[1] + ((b[1] - a[1]) * (lit - a[0])) / (b[0] - a[0])
-    return clamp(1.9 * 1.5 ** (z - 11.7) * crowd, 1.2, 7.5)
+    return clamp(2.2 * 1.5 ** (z - 11.7) * crowd, 1.5, 9.5)
   }
   private paintTop(now: number) {
     this.stale.top = false
@@ -669,7 +794,10 @@ export class Stage {
     const moving = now < this.busy
     const lit: number[] = [],
       near: number[] = []
-    const dim = r * 0.42
+    const dim = Math.min(2.6, r * 0.42),
+      small = Math.min(r, 6) * 2.5,
+      far = r < 4.4,
+      pic = { lit: far ? this.lamp.litFar : this.lamp.lit, near: far ? this.lamp.nearFar : this.lamp.near }
     ctx.fillStyle = ink.out
     ctx.globalAlpha = 1
     for (const o of homes) {
@@ -686,29 +814,30 @@ export class Stage {
       }
       if (a > 0.02) lit.push(x, y, a)
       if (b > 0.02) near.push(x, y, b)
-      if (a < 0.5 && b < 0.3) ctx.fillRect(x - dim, y - dim, dim * 2, dim * 2)
+      if (a < 0.5 && b < 0.3) {
+        if (far || !this.filtering || zoomOf(scale) < 13.7) ctx.fillRect(x - dim, y - dim, dim * 2, dim * 2)
+        else ctx.drawImage(this.lamp.off, x - small, y - small, small * 2, small * 2)
+      }
     }
     const sprite = r * 4
     for (let i = 0; i < near.length; i += 3) {
-      ctx.globalAlpha = 0.2 + near[i + 2]! * 0.75
-      ctx.drawImage(this.lamp.near, near[i]! - sprite, near[i + 1]! - sprite, sprite * 2, sprite * 2)
+      ctx.globalAlpha = 0.8 + near[i + 2]! * 0.2
+      ctx.drawImage(pic.near, near[i]! - sprite, near[i + 1]! - sprite, sprite * 2, sprite * 2)
     }
-    if (ink.night) ctx.globalCompositeOperation = 'lighter'
-    const faint = this.filtering ? 1 : 0.8
+    const faint = this.filtering || !far ? 1 : 0.72
     for (let i = 0; i < lit.length; i += 3) {
-      // A light that has just come on overshoots a little before it settles.
+      // A home that has just come on overshoots a little before it settles.
       const a = lit[i + 2]!,
         s = sprite * (a < 1 ? 0.6 + a * 0.75 - Math.max(0, a - 0.7) * 1.1 : 1)
       ctx.globalAlpha = Math.min(1, a) * faint
-      ctx.drawImage(this.lamp.lit, lit[i]! - s, lit[i + 1]! - s, s * 2, s * 2)
+      ctx.drawImage(pic.lit, lit[i]! - s, lit[i + 1]! - s, s * 2, s * 2)
     }
-    ctx.globalCompositeOperation = 'source-over'
     ctx.globalAlpha = 1
     this.paintNames(ctx)
   }
   private paintNames(ctx: CanvasRenderingContext2D) {
     const { ink, w, h } = this,
-      { areas, stops, homes } = world(),
+      { areas, homes } = world(),
       z = zoomOf(this.view.scale)
     const taken: Box[] = []
     const free = (b: Box) =>
@@ -772,46 +901,84 @@ export class Stage {
       shown += this.tagged.length - before
     }
     // Places
-    const label = (text: string, x: number, y: number, size: number, weight: number, colour = ink.name) => {
-      ctx.font = weight + ' ' + size + 'px ' + ink.font
-      const tw = ctx.measureText(text).width,
-        box: Box = [x - tw / 2 - 3, y - size / 2 - 2, tw + 6, size + 4]
-      if (!free(box)) return false
-      taken.push(box)
-      ctx.strokeStyle = ink.halo
-      ctx.lineWidth = 3.4
-      ctx.strokeText(text, x, y)
-      ctx.fillStyle = colour
-      ctx.fillText(text, x, y)
-      return true
-    }
-    if (z < 13.7) {
+    if (z < 13.3) {
       const list = areas.map((_, i) => i)
       if (this.counts) list.sort((a, b) => this.counts![b]! - this.counts![a]!)
       list.sort((a, b) => Number(this.chosen.includes(b)) - Number(this.chosen.includes(a)))
       for (const i of list) {
         const a = areas[i]!,
           [x, y] = this.toScreen(a.x, a.y),
-          on = this.chosen.includes(i) || this.hotArea === i
-        const n = this.counts?.[i]
-        label(
-          this.text.area(i) + (n === undefined ? '' : ' ' + n),
-          x,
-          y,
-          z < 11.9 ? 12 : 13.5,
-          on ? 800 : 650,
-          on ? ink.lit : n === 0 ? ink.border : ink.ink,
-        )
+          on = this.chosen.includes(i) || this.hotArea === i,
+          none = this.counts?.[i] === 0,
+          name = this.text.area(i),
+          note = this.text.note(i)
+        ctx.font = '750 13px ' + ink.font
+        const wide = ctx.measureText(name).width
+        ctx.font = '600 11.5px ' + ink.font
+        const tw = Math.max(wide, note ? ctx.measureText(note).width : 0) + 18,
+          th = note ? 37 : 23,
+          box: Box = [x - tw / 2, y - th / 2, tw, th]
+        if (!free(box)) continue
+        taken.push([box[0] - 4, box[1] - 4, tw + 8, th + 8])
+        ctx.globalAlpha = none ? 0.6 : 0.93
+        ctx.fillStyle = on ? ink.lit : ink.panel
+        ctx.beginPath()
+        ctx.roundRect?.(...box, 9)
+        ctx.fill()
+        ctx.globalAlpha = none ? 0.6 : 1
+        ctx.fillStyle = on ? ink.panel : ink.ink
+        ctx.font = '750 13px ' + ink.font
+        ctx.fillText(name, x, note ? y - 8 : y + 0.5)
+        if (note) {
+          ctx.fillStyle = on ? ink.panel : none ? ink.name : ink.lit
+          ctx.font = '600 11.5px ' + ink.font
+          ctx.fillText(note, x, y + 9)
+        }
+        ctx.globalAlpha = 1
       }
     }
-    if (z > 12)
-      for (const s of [...stops].sort((a, b) => b.lines.length - a.lines.length)) {
-        if (s.lines.length < (z < 12.5 ? 5 : z < 13 ? 4 : z < 13.5 ? 2 : 0)) break
+    // Stations carry the signs people follow on the platform.
+    if (z > 11.4)
+      for (const s of this.ranks) {
+        const n = s.lines.length
+        if (!n || n < (z < 12 ? 6 : z < 12.6 ? 4 : z < 13.2 ? 3 : z < 13.8 ? 2 : 1)) break
         const [x, y] = this.toScreen(s.x, s.y)
         if (x < 0 || y < 0 || x > w || y > h) continue
-        label(this.text.stop(s.id), x, y + 13, z > 13.6 ? 12.5 : 11.5, 600)
+        const { lines } = world(),
+          close = z > 13.7,
+          size = close ? 17 : 15
+        const signs = close
+          ? [...new Map(s.lines.map((i) => [codeOf(lines[i]!) + ownerOf(lines[i]!), lines[i]!])).values()]
+              .slice(0, 7)
+              .map((l) => ['line:' + l, () => lineSign(l)] as const)
+          : [...new Set(s.lines.map((i) => ownerOf(lines[i]!)))]
+              .slice(0, 3)
+              .map((o) => ['owner:' + o, () => ownerSign(o)] as const)
+        const text = this.text.stop(s.id),
+          font = (n > 3 || close ? '750 ' : '650 ') + (close ? 13.5 : 12.5) + 'px ' + ink.font
+        ctx.font = font
+        const tw = ctx.measureText(text).width,
+          row = signs.length * (size + 2),
+          all = close ? Math.max(tw, row) : tw + row + 3,
+          box: Box = [x - all / 2 - 3, y + 8, all + 6, close ? 38 : 19]
+        if (!free(box)) continue
+        taken.push(box)
+        const mid = close ? y + 17 : y + 18
+        const left = close ? x - row / 2 : x - all / 2
+        signs.forEach(([key, svg], i) => {
+          const pic = signImage(key, svg, () => this.redraw())
+          if (pic)
+            ctx.drawImage(pic, left + i * (size + 2), close ? y + 28 : mid - size / 2 - 0.5, size, size)
+        })
+        ctx.strokeStyle = ink.halo
+        ctx.lineWidth = 3.6
+        ctx.fillStyle = ink.ink
+        const at = close ? x : left + row + 3 + tw / 2
+        ctx.strokeText(text, at, mid)
+        ctx.fillText(text, at, mid)
       }
   }
+  private ranks = [...world().stops].sort((a, b) => b.lines.length - a.lines.length)
 
   /* What moves */
   private paintFx(now: number) {
@@ -941,7 +1108,7 @@ export class Stage {
       edges.forEach((e, i) => {
         if (!this.lines.has(e.line)) return
         drawn.add(i)
-        const p = track(i).path
+        const p = beside(i, z, wide * px)
         ctx.strokeStyle = colours[e.line]!
         ctx.globalAlpha = (0.25 + beat * 0.12) * quiet
         ctx.lineWidth = wide * 3.4 * px
@@ -1121,7 +1288,7 @@ export class Stage {
       for (const id of homesNear(x, y, d / this.view.scale)) {
         const o = homes[id]!,
           state = this.litB[id]! + this.nearB[id]!
-        if (!state && z < 14) continue
+        if (!state && z < 12.9) continue
         const far = Math.hypot(o.x - x, o.y - y) * this.view.scale + (this.litB[id] ? 0 : 3)
         if (far < d) {
           d = far
@@ -1157,6 +1324,7 @@ export class Stage {
     const el = this.host,
       held = new Map<number, XY>()
     let start: XY | undefined,
+      spot0: XY = [0, 0],
       moved = false,
       press = 0,
       last = 0,
@@ -1218,7 +1386,7 @@ export class Stage {
       }
       if (held.size === 1) {
         if (!moved && start && Math.hypot(p[0] - start[0], p[1] - start[1]) < 5) return
-        moved = true
+        moved = this.dragging = true
         const dx = p[0] - old[0],
           dy = p[1] - old[1],
           dt = Math.max(1, e.timeStamp - last)
@@ -1256,6 +1424,7 @@ export class Stage {
       if (!held.delete(e.pointerId)) return
       clearTimeout(press)
       if (held.size) return
+      this.dragging = false
       if (moved) {
         if (e.timeStamp - last < 60 && Math.hypot(...v) > 2 && !this.still)
           this.slide = { vx: v[0], vy: v[1] }
@@ -1264,13 +1433,16 @@ export class Stage {
       }
       if (e.type !== 'pointerup') return
       const p = local(e)
-      if (e.timeStamp - tapped < 300) {
+      const hit = this.hit(...p, e.pointerType === 'mouse' ? 9 : 16)
+      if (e.timeStamp - tapped < 380 && Math.hypot(p[0] - spot0[0], p[1] - spot0[1]) < 24) {
         tapped = 0
-        this.zoom(2, p)
+        if (hit.kind === 'home') this.on.enter(hit.id)
+        else this.zoom(2, p)
         return
       }
       tapped = e.timeStamp
-      this.on.tap(this.hit(...p, e.pointerType === 'mouse' ? 9 : 16), p)
+      spot0 = p
+      this.on.tap(hit, p)
     }
     listen('pointerup', end)
     listen('pointercancel', end)
@@ -1303,6 +1475,7 @@ export class Stage {
     this.hotArea = i
     this.redraw()
   }
+  dragging = false
   get size(): XY {
     return [this.w, this.h]
   }

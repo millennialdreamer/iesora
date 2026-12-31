@@ -123,9 +123,14 @@ export function without(w: Want, f: Facet): Want {
 }
 
 /* How far off a home is. 0 fits, up to 1 is close enough to glow, above 1 is out. */
-const OUT = 9
+const OUT = 4
 const over = (value: number, limit: number, room: number) =>
-  value <= limit ? 0 : value - limit <= room ? 0.12 + (0.88 * (value - limit)) / room : OUT
+  value <= limit
+    ? 0
+    : value - limit <= room
+      ? 0.12 + (0.88 * (value - limit)) / room
+      : // Out of reach, but some are further out than others.
+        1.9 + Math.min(6, (value - limit) / room)
 /** Concrete and steel-reinforced concrete are close relatives; wood and concrete are not. */
 const buildGap = (a: number, b: number) => [0, 0.3, 0.55, 0.7, 0.8][Math.abs(a - b)]!
 const roomGap = [
@@ -154,6 +159,8 @@ export type Result = {
   state: Uint8Array
   /** How strongly a nearly matching home glows, 0 to 1. */
   glow: Float32Array
+  /** How far off a home is in all, 0 when it fits. Orders the homes that are out as well. */
+  gap: Float32Array
   fails: Int32Array
   /** The station each home was judged by, as an index into its own list. */
   via: Int8Array
@@ -189,7 +196,7 @@ const footMinutes = (h: CityHome, d: { x: number; y: number }) =>
 export function evaluate(w: Want): Result {
   const { homes, lines, stops } = world(),
     n = homes.length
-  const room = [0.0001, 1, 1.8][w.slack]!
+  const room = w.slack === 2 ? 1.8 : 1
   const lineIds = new Set(w.lines.map((l) => lines.indexOf(l)))
   const stopIds = new Set(stops.filter((s) => w.stops.includes(s.ja)).map((s) => s.id))
   const onLine = stops.map((s) => !lineIds.size || s.lines.some((l) => lineIds.has(l)))
@@ -207,6 +214,7 @@ export function evaluate(w: Want): Result {
   const byStation = lineIds.size || stopIds.size || dests.length || w.walk !== undefined
   const state = new Uint8Array(n),
     glow = new Float32Array(n),
+    gap = new Float32Array(n),
     fails = new Int32Array(n),
     via = new Int8Array(n)
   const trips = dests.map(() => new Float32Array(n))
@@ -308,6 +316,7 @@ export function evaluate(w: Want): Result {
       })
     }
     fails[i] = bad
+    gap[i] = sum + Math.max(0, misses - 1) * 0.4 + (bad & must ? 20 : 0)
     if (!bad) {
       state[i] = 2
       glow[i] = 1
@@ -323,7 +332,7 @@ export function evaluate(w: Want): Result {
   }
   const blocked: Result['blocked'] = {}
   for (const f of facets) if (isSet(w, f)) blocked[f] = single.get(bit(f)) ?? 0
-  return { state, glow, fails, via, trips, lit, near, blocked }
+  return { state, glow, gap, fails, via, trips, lit, near, blocked }
 }
 const [
   AREA,
@@ -516,8 +525,21 @@ export function hints(w: Want, r: Result): Hint[] {
 }
 
 export type Order = 'best' | 'cheap' | 'fast' | 'large' | 'new'
-/** Full matches first, then the closest misses. */
-export function ranked(w: Want, r: Result, order: Order = 'best'): number[] {
+const sizeRent = (h: CityHome) => h.monthly / (12000 + h.sqm * 2300)
+let middles: number[] | undefined
+/** What a home of this size usually costs in each district, as a share of the city's. */
+function middle(area: number) {
+  if (!middles) {
+    const all: number[][] = world().areas.map(() => [])
+    for (const h of world().homes) all[h.area]!.push(sizeRent(h))
+    middles = all.map((x) => x.sort((a, b) => a - b)[x.length >> 1] ?? 1)
+  }
+  return middles[area]!
+}
+/** How many per cent cheaper than homes of its size in the same district. Below zero is dearer. */
+export const bargain = (h: CityHome) => Math.round((1 - sizeRent(h) / middle(h.area)) * 100)
+/** Full matches first, then the closest misses. With `only`, just the homes of that state. */
+export function ranked(w: Want, r: Result, order: Order = 'best', only?: 0 | 1 | 2): number[] {
   const { homes } = world()
   const trip = (i: number) => r.trips.reduce((a, t) => a + t[i]!, 0)
   const limit = w.dests.reduce((a, d) => a + d.max, 0) || 1
@@ -529,7 +551,8 @@ export function ranked(w: Want, r: Result, order: Order = 'best'): number[] {
     if (order === 'fast') return (w.dests.length ? trip(i) : 0) * 100 + h.stops[r.via[i]!]!.walk
     // Rent for the space, time on the way, the walk and the age, each about as heavy as people treat them.
     return (
-      (h.monthly / (12000 + h.sqm * 2300)) * 0.5 +
+      sizeRent(h) * 0.35 +
+      (sizeRent(h) / middle(h.area)) * 0.3 +
       (w.dests.length ? (trip(i) / limit) * 0.35 : 0) +
       h.stops[r.via[i]!]!.walk * 0.012 +
       (2026 - h.built) * 0.006 -
@@ -538,9 +561,14 @@ export function ranked(w: Want, r: Result, order: Order = 'best'): number[] {
   }
   const list: [number, number][] = []
   r.state.forEach((s, i) => {
-    if (s) list.push([i, (s === 2 ? 0 : 1e9 + (order === 'best' ? (1 - r.glow[i]!) * 100 : 0)) + score(i)])
+    if (only === undefined ? s : s === only)
+      list.push([i, (2 - s) * 1e9 + (s < 2 && order === 'best' ? r.gap[i]! * 2 : 0) + score(i)])
   })
   return list.sort((a, b) => a[1] - b[1]).map(([i]) => i)
+}
+/** The home to look at first: the best value that fits, or the one that comes closest when none does. */
+export function bestOf(w: Want, r: Result): number | undefined {
+  return ranked(w, r, 'best', r.lit ? 2 : r.near ? 1 : 0)[0]
 }
 /** What each option of a group would light, with every other condition kept. */
 export function tally(
