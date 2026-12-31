@@ -36,6 +36,9 @@ import { Costs } from '../Detail'
 import { saveDevice, useDeviceStore, type HideReason } from '../device'
 import { Gallery, useCover } from './Gallery'
 import { atlasCopy } from './copy'
+import { SunRoom, SunTag } from '../looks/Sun'
+import { Belt } from '../looks/Belt'
+import { useLook } from '../looks/look'
 export function PreviewArt({ p }: { p: Property }) {
   const cover = useCover(p)
   return (
@@ -195,7 +198,8 @@ export function AtlasCard({
   list,
 }: CardProps) {
   const { lang, t } = useShell()
-  const { seen } = useDeviceStore()
+  const { seen } = useDeviceStore(),
+    look = useLook()
   const c = atlasCopy(lang),
     total = knownInitial(p),
     gap = budgetGap(p, ceiling)
@@ -226,7 +230,17 @@ export function AtlasCard({
       }}
     >
       <div className="at-card-body">
-        <Gallery p={p} href={href} />
+        {look === 'd' && (
+          <b className="lk-min">
+            {p.trip?.minutes ?? minutes}
+            <small>{c.l('分', '分', 'min')}</small>
+          </b>
+        )}
+        <div className="lk-shot">
+          <Gallery p={p} href={href} />
+          <SunTag p={p} />
+        </div>
+        {look === 'a' && <SunRoom orientation={p.orientation} plain />}
         <div className="at-card-content">
           <div className="at-card-head">
             <h3>
@@ -250,7 +264,12 @@ export function AtlasCard({
           <div className="at-rent">
             <strong>{yen(p.monthly)}</strong> / {t('month')} <span>{c.mgmt}</span>
           </div>
-          <div className="at-first">
+          <button
+            type="button"
+            className="at-first"
+            aria-label={c.details + ' · ' + p.title}
+            onClick={showFees}
+          >
             {total === undefined ? (
               <b className="at-pending">{c.pending}</b>
             ) : (
@@ -266,7 +285,8 @@ export function AtlasCard({
                 )}
               </>
             )}
-          </div>
+            <ChevronRight className="at-first-go" size={14} />
+          </button>
           <div className="at-transport">
             {p.trip && (
               <b title={p.trip.rail ? legText(p.trip.rail, lang) : undefined}>
@@ -284,6 +304,7 @@ export function AtlasCard({
               {walk} · {p.layout} · {p.sizeSqm} m²
             </span>
           </div>
+          {p.trip && <Belt trip={p.trip} />}
           <StatusPills p={p} />
         </div>
       </div>

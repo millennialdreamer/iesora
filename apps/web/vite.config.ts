@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { css } from './darkTheme'
+import { css } from './tones'
 const target = process.env.API_ORIGIN ?? 'http://127.0.0.1:4310'
 const proxy = { '/api': { target, ws: true } }
 const escapeAttr = (s: string) =>

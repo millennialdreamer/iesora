@@ -3,6 +3,7 @@ import { Moon, Sun } from 'lucide-react'
 import { pick } from '@iesora/shared'
 import { saveDevice, useDeviceStore } from './device'
 import { useShell } from './state'
+import { LookButton, useLook } from './looks/look'
 
 /** Follows the system until the visitor picks a side. */
 export function useDark() {
@@ -18,10 +19,15 @@ export function useDark() {
   return theme ? theme === 'dark' : system
 }
 export function useTheme() {
-  const dark = useDark()
+  const dark = useDark(),
+    look = useLook()
   useEffect(() => {
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-  }, [dark])
+    const root = document.documentElement
+    root.dataset.theme = dark ? 'dark' : 'light'
+    root.dataset.look = look
+    const bar = getComputedStyle(root).getPropertyValue('--bar').trim()
+    if (bar) document.querySelector('meta[name=theme-color]')?.setAttribute('content', bar)
+  }, [dark, look])
 }
 export function ThemeButton() {
   const dark = useDark()
@@ -31,14 +37,17 @@ export function ThemeButton() {
     ? l('切换到日间', 'ライトモードにする', 'Light mode')
     : l('切换到夜间', 'ダークモードにする', 'Dark mode')
   return (
-    <button
-      type="button"
-      className="at-theme"
-      title={text}
-      aria-label={text}
-      onClick={() => saveDevice({ theme: dark ? 'light' : 'dark' })}
-    >
-      {dark ? <Sun size={18} /> : <Moon size={18} />}
-    </button>
+    <>
+      <LookButton />
+      <button
+        type="button"
+        className="at-theme"
+        title={text}
+        aria-label={text}
+        onClick={() => saveDevice({ theme: dark ? 'light' : 'dark' })}
+      >
+        {dark ? <Sun size={18} /> : <Moon size={18} />}
+      </button>
+    </>
   )
 }

@@ -161,6 +161,7 @@ test('Detail · open a non-active card, preserve selection on return and sort, k
   const { next } = await sample()
   show('/rent')
   const card = await screen.findByRole('link', { name: '查看房源详情 · ' + next.title })
+  await waitFor(() => expect(search().get('initialMax')).toBe('270000'))
   fireEvent.click(card)
   await screen.findByRole('heading', { name: next.title })
   const back = screen.getByRole('link', { name: t('back') })

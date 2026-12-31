@@ -1,20 +1,14 @@
 import { siteAsset, SiteLink } from './sitePaths'
-import { lazy, Suspense, useState, type ComponentProps, type FormEvent } from 'react'
+import { lazy, Suspense, useMemo, useState, type ComponentProps, type FormEvent } from 'react'
 import {
   ArrowRight,
-  ArrowUpRight,
-  BookOpen,
   ChevronRight,
   Clock3,
   Compass,
   Heart,
   Home as House,
-  MapPin,
-  Map as MapIcon,
   Search,
   TrainFront,
-  Wallet,
-  GraduationCap,
   Newspaper,
 } from 'lucide-react'
 import {
@@ -38,6 +32,9 @@ import { atlasCopy } from './atlas/copy'
 import { AreaGuide } from './Areas'
 import { NewsBar } from './atlas/Plans'
 import { useCover } from './atlas/Gallery'
+import { Front } from './looks/Fronts'
+import { SunTag } from './looks/Sun'
+import { Belt } from './looks/Belt'
 
 const HomeMap = lazy(() => import('./HomeMap'))
 export function FavoriteButton({ p }: { p: Property }) {
@@ -96,6 +93,7 @@ export function HomeCard({ p }: { p: Property }) {
             style={cover.plan ? { objectFit: 'contain' } : undefined}
           />
           {cover.sample && <small className="at-home-kind">{cover.label}</small>}
+          <SunTag p={p} />
         </div>
         <div className="cardbody">
           <div className="cardprice">
@@ -111,6 +109,7 @@ export function HomeCard({ p }: { p: Property }) {
             {stopOf(p, lang)} · {t('walk')} {p.walkMin} {t('minUnit')}
             <span className="dot" /> {schoolOf(p, lang)}
           </p>
+          {p.trip && <Belt trip={p.trip} />}
           <p className="initial">
             {p.commute
               ? t('commute') + ' · ' + t('approx') + ' ' + p.commute.walkMin + ' ' + t('minUnit')
@@ -188,47 +187,27 @@ export function Home() {
   const schools = useData('popular', (api) => api.get<{ items: School[] }>('/schools?limit=4'))
 
   const homes = useData('all-homes', (api) => api.all<Property>('/properties?mode=all&limit=50'))
+  const all = useData('all-schools', (api) => api.all<School>('/schools?limit=50'))
   const [guiding, guide] = useState(false)
   const search = (q: string) => go('/rent?' + queryString({ q }))
   const feed = guides[lang]
-  const icons = [Wallet, GraduationCap, MapPin]
   const l = pick(lang)
   return (
     <>
-      <section className="front">
-        <div className="front-text">
-          <h1>{t('hero')}</h1>
-          <SearchForm onSearch={search} />
-          <div className="front-popular">
-            <span>{t('popular')}</span>
-            {schools.data?.items.map((s) => (
-              <button key={s.id} onClick={() => go('/schools/' + s.id)}>
-                {localized(s, lang)}
-              </button>
-            ))}
-          </div>
-          <div className="front-ways">
-            <SiteLink href="/rent" aria-label={atlasCopy(lang).find}>
-              <MapIcon size={19} />
-              {atlasCopy(lang).find}
-            </SiteLink>
-            <button type="button" onClick={() => guide(true)}>
-              <Compass size={19} />
-              {l(
-                '不知道住哪？帮我选一带',
-                'エリアが決まらない方へ',
-                'Not sure where to live? Let us suggest',
-              )}
+      <Front homes={homes.data} schools={all.data ?? []} />
+      <section className="lk-more">
+        <SearchForm onSearch={search} />
+        <div className="front-popular">
+          {schools.data?.items.map((s) => (
+            <button key={s.id} onClick={() => go('/schools/' + s.id)}>
+              {localized(s, lang)}
             </button>
-          </div>
+          ))}
         </div>
-        {homes.data ? (
-          <Suspense fallback={<div className="front-map" />}>
-            <HomeMap rows={homes.data} />
-          </Suspense>
-        ) : (
-          <div className="front-map" />
-        )}
+        <button type="button" className="lk-help" onClick={() => guide(true)}>
+          <Compass size={18} />
+          {l('不知道住哪？答四个问题', '住む街に迷ったら、4つの質問', 'Not sure where? Four questions')}
+        </button>
       </section>
       {guiding && (
         <HomeGuide
@@ -252,6 +231,15 @@ export function Home() {
       >
         {resource.data ? <Homes items={resource.data.slice(0, 4)} /> : <Loading {...resource} />}
       </Section>
+      <Section title={l('在地图上看', '地図で見る', 'On the map')}>
+        {homes.data ? (
+          <Suspense fallback={<div className="front-map" />}>
+            <HomeMap rows={homes.data} />
+          </Suspense>
+        ) : (
+          <div className="front-map" />
+        )}
+      </Section>
       <section className="front-town">
         <img src={siteAsset('/photos/town-01.webp')} alt="" loading="lazy" />
         <div>
@@ -271,43 +259,55 @@ export function Home() {
       <div className="feedgrid">
         <Section title={t('news')}>
           <div className="stories">
-            {feed.map(({ title }, i) => {
-              const Icon = icons[i] || BookOpen
-              return (
-                <button className="story" key={title} onClick={() => go('/guide/' + guideSlugs[i])}>
-                  <span className={'illustration art' + i}>
-                    <Icon size={25} strokeWidth={1.75} />
-                  </span>
-                  <b>{title}</b>
-                  <ChevronRight size={18} />
-                </button>
-              )
-            })}
-          </div>
-        </Section>
-        <Section title={t('activity')}>
-          <div className="activity">
-            {resource.data?.slice(4, 7).map((p) => (
-              <SiteLink href={'/rent/' + p.id} key={p.id}>
-                <Thumb p={p} />
-                <span>
-                  <b>{p.title}</b>
-                  <span className="muted small flex">
-                    {schoolOf(p, lang)} · {p.layout} · {yen(p.monthly)}
-                  </span>
-                </span>
-                <ArrowUpRight size={18} />
-              </SiteLink>
+            {feed.map(({ title }, i) => (
+              <button className="story" key={title} onClick={() => go('/guide/' + guideSlugs[i])}>
+                <img src={siteAsset('/photos/town-0' + (i + 2) + '-s.webp')} alt="" loading="lazy" />
+                <b>{title}</b>
+                <ChevronRight size={18} />
+              </button>
             ))}
           </div>
         </Section>
+        {homes.data && <WardRents rows={homes.data} />}
       </div>
     </>
   )
 }
-function Thumb({ p }: { p: Property }) {
-  const cover = useCover(p)
-  return <img className="newicon" src={cover.src} onError={cover.onError} alt="" loading="lazy" />
+/** Which part of the city is cheaper: the middle rent of each ward, lowest first. */
+function WardRents({ rows }: { rows: Property[] }) {
+  const { lang } = useShell()
+  const l = pick(lang)
+  const wards = useMemo(() => {
+    const by = new Map<string, number[]>()
+    for (const p of rows) by.set(p.city, [...(by.get(p.city) ?? []), p.monthly])
+    const all = [...by]
+      .map(([city, rents]) => ({
+        city,
+        count: rents.length,
+        rent: rents.sort((a, b) => a - b)[Math.floor((rents.length - 1) / 2)]!,
+      }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8)
+    return all.sort((a, b) => a.rent - b.rent)
+  }, [rows])
+  const top = Math.max(...wards.map((w) => w.rent))
+  if (wards.length < 3) return null
+  return (
+    <Section title={l('哪一带更便宜', '家賃が手頃なエリア', 'Where rent is lower')}>
+      <div className="wards">
+        {wards.map((w) => (
+          <SiteLink key={w.city} href={'/rent?' + queryString({ view: 'map', area: w.city })}>
+            <b>{w.city}</b>
+            <i>
+              <i style={{ width: (w.rent / top) * 100 + '%' }} />
+            </i>
+            <span>{yen(w.rent)}</span>
+            <small>{l(w.count + ' 套', w.count + '件', w.count + ' homes')}</small>
+          </SiteLink>
+        ))}
+      </div>
+    </Section>
+  )
 }
 export function Community() {
   const { t } = useShell()

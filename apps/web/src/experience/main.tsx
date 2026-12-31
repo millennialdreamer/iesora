@@ -26,6 +26,8 @@ import '../atlas/atlas.css'
 import '../finder.css'
 import { ThemeButton, useTheme } from '../theme'
 import './experience.css'
+import '../ui.css'
+import '../looks/looks.css'
 
 const noop = () => {}
 function Language() {
@@ -297,8 +299,14 @@ export function Experience() {
     <Context.Provider value={shell}>
       <Header atlas={atlas} active={active} detail={detail} share={() => share(true)} />
       <main className={atlas ? 'at-main' : 'wrap sample-wrap'}>
-        {!atlas && !front && (
-          <div className="sample-top">
+        {!atlas && temporary && (
+          <p role="status" className="sample-note">
+            {volatile}
+          </p>
+        )}
+        {content}
+        {!atlas && (
+          <footer className="sample-foot">
             <span>
               {l(
                 '公开体验 · 房源和中介均为虚构',
@@ -306,15 +314,10 @@ export function Experience() {
                 'Public demo · Fictional listings and agents',
               )}
             </span>
-            {section !== 'guide' && <SiteLink href="/guide/initial-costs">{c.guide}</SiteLink>}
-          </div>
+            <SiteLink href="/guide/initial-costs">{c.guide}</SiteLink>
+            <SiteLink href="/agents">{t('agents')}</SiteLink>
+          </footer>
         )}
-        {!atlas && temporary && (
-          <p role="status" className="sample-note">
-            {volatile}
-          </p>
-        )}
-        {content}
       </main>
       {sharing && (
         <ShareSheet url={location.origin + sitePath(sharePath(page, query))} close={() => share(false)} />

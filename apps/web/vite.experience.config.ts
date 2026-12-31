@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
-import { css } from './darkTheme'
+import { css } from './tones'
 const relative = (s: string) => fileURLToPath(new URL(s, import.meta.url))
 export default defineConfig({
   mode: 'experience',

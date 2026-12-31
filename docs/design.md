@@ -10,17 +10,18 @@
 
 ## 布局与交互
 
-| 场景 | 行为 | 维护位置 |
-| --- | --- | --- |
-| 桌面 | 顶部导航与条件条，左侧列表、右侧地图。鼠标悬停可反查房源，点击价签和卡片保持同一个选中状态。可切换列表或展开地图 | [AtlasPage](../apps/web/src/atlas/AtlasPage.tsx)、[AtlasCard](../apps/web/src/atlas/AtlasCard.tsx) |
-| 手机 | 首屏保留学校、双预算、步行与地图，底部单卡可上拉切换列表，价签和选房卡联动。对比入口最多接收三套房 | [Web 布局](../apps/web/src/atlas/atlas.css)、[NativeAtlas](../apps/mobile/src/NativeAtlas.tsx)、[移动卡片](../apps/mobile/src/NativeAtlasCard.tsx) |
-| 地图 | 区分当前位置与已应用搜索区域。平移缩放后由用户主动选择「搜索此区域」，清除区域保留其他条件。价签重叠时展开选择，步行圈和通学连线只作估算 | [地图交互](../apps/web/src/atlas/AtlasMap.tsx)、[价签](../packages/shared/src/placePins.ts)、[底图](../apps/web/src/atlas/campusBasemap.ts) |
-| 费用 | 月支出含管理费。首次入住总额包含首月。缺项提示向中介确认。超过预算具体展示超出多少，可以按差额调整。查看费用只读，提交申请另开表单并确认 | [计算规则](../packages/shared/src/rentalMath.ts)、[分组逻辑](../packages/shared/src/atlasBudget.ts)、[详情](../apps/web/src/Detail.tsx) |
-| 语言和分享 | 中、日、英，避免长文案挤掉数字。分享可发链接或文字。公开版仅传筛选、房源和比较信息，设备记录留在对应站点和浏览器里 | [词典](../packages/shared/src/strings.ts)、[地图短文案](../apps/web/src/atlas/copy.ts)、[分享参数](../apps/web/src/experience/local.ts) |
+| 场景       | 行为                                                                                                                                     | 维护位置                                                                                                                                           |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 桌面       | 顶部导航与条件条，左侧列表、右侧地图。鼠标悬停可反查房源，点击价签和卡片保持同一个选中状态。可切换列表或展开地图                         | [AtlasPage](../apps/web/src/atlas/AtlasPage.tsx)、[AtlasCard](../apps/web/src/atlas/AtlasCard.tsx)                                                 |
+| 手机       | 首屏保留学校、双预算、步行与地图，底部单卡可上拉切换列表，价签和选房卡联动。对比入口最多接收三套房                                       | [Web 布局](../apps/web/src/atlas/atlas.css)、[NativeAtlas](../apps/mobile/src/NativeAtlas.tsx)、[移动卡片](../apps/mobile/src/NativeAtlasCard.tsx) |
+| 地图       | 区分当前位置与已应用搜索区域。平移缩放后由用户主动选择「搜索此区域」，清除区域保留其他条件。价签重叠时展开选择，步行圈和通学连线只作估算 | [地图交互](../apps/web/src/atlas/AtlasMap.tsx)、[价签](../packages/shared/src/placePins.ts)、[底图](../apps/web/src/atlas/campusBasemap.ts)        |
+| 费用       | 月支出含管理费。首次入住总额包含首月。缺项提示向中介确认。超过预算具体展示超出多少，可以按差额调整。查看费用只读，提交申请另开表单并确认 | [计算规则](../packages/shared/src/rentalMath.ts)、[分组逻辑](../packages/shared/src/atlasBudget.ts)、[详情](../apps/web/src/Detail.tsx)            |
+| 语言和分享 | 中、日、英，避免长文案挤掉数字。分享可发链接或文字。公开版仅传筛选、房源和比较信息，设备记录留在对应站点和浏览器里                       | [词典](../packages/shared/src/strings.ts)、[地图短文案](../apps/web/src/atlas/copy.ts)、[分享参数](../apps/web/src/experience/local.ts)            |
 
 ## 视觉和资产
 
-- **颜色**　`#10685e` 用于核心动作和预算内提示，`#153432` 用于标题正文，`#142f3f` 强调价格，`#516968` 用于次级信息，`#d9e4e0` 分隔。选中价签用暖色，并配合选中形状、位置和文字，超预算直接写差额。
+- **四套外观**　晴间志（安静的杂志）、几点有太阳（默认，午后的房间）、晴窗东京（蓝底插画和拱窗）、通学线（线路图和时刻表）。首页、找房页、详情页的排版各不相同，房源、筛选、收藏和对比共用。右上角调色盘切换，选择记在本机。
+- **颜色**　四套的颜色见 [looks.css](../apps/web/src/looks/looks.css)。以下是最早一版和手机 App 的配色。`#10685e` 用于核心动作和预算内提示，`#153432` 用于标题正文，`#142f3f` 强调价格，`#516968` 用于次级信息，`#d9e4e0` 分隔。选中价签用暖色，并配合选中形状、位置和文字，超预算直接写差额。
 - **数字**　金额以整数日元计算。卡片使用千位分隔、等宽数字和「含管理费」「含首月」说明。短筛选项使用万日元，明细、差额和确认界面保留整数。
 - **插画**　[房间和户型](../packages/shared/src/art/room.ts)、[校园标记](../packages/shared/src/art/atlasArt.ts)、[城市轮廓](../packages/shared/src/art/skyline.ts) 采用原创参数化图形。室内、外观和户型均为虚构示意。图标在 [Web 资源](../apps/web/public/) 和 [Expo 资源](../apps/mobile/assets/) 中。
 - **地图署名**　保留地图角落的 OpenFreeMap、© OpenMapTiles、© OpenStreetMap 署名。参见[地图重建说明](../scripts/maps/data/README.md)和[第三方声明](../THIRD_PARTY_NOTICES.md)。

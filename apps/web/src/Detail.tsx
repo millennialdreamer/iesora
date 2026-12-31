@@ -34,7 +34,7 @@ import {
   schoolOf,
 } from '@iesora/shared'
 import { atlasCopy } from './atlas/copy'
-import { Gallery, PhotoViewer } from './atlas/Gallery'
+import { PhotoViewer, PhotoWall } from './atlas/Gallery'
 import { markSeen } from './device'
 import { MoneyPlan } from './Money'
 import { HomeNotes } from './Notes'
@@ -43,6 +43,9 @@ import { Surroundings } from './Surroundings'
 import { OutsideSearch } from './OutsideSearch'
 import { go, recall, useShell, useAction, useData, Section, Dialog, Loading } from './state'
 import { FavoriteButton, Tags } from './Home'
+import { SunPlan, SunTag } from './looks/Sun'
+import { SchoolWay } from './looks/Belt'
+import { ShareCard } from './looks/ShareCard'
 import { ContactFields, readContact, readSlots, SlotFields, textOf, ReportAction } from './Controls'
 const PropertyMap = lazy(() => import('./PropertyMap'))
 
@@ -314,11 +317,9 @@ export function Detail({ id }: { id: string }) {
     return known && !info.error ? (
       <>
         <BackLine />
+        <PhotoWall p={known} />
         <div className="details" aria-busy="true">
           <div className="detailmain">
-            <div className="featureimage">
-              <Gallery p={known} large />
-            </div>
             <div className="heading">
               <h1>{known.title}</h1>
               <p className="at-skeleton-lines" role="status" aria-label={t('loading')}>
@@ -403,12 +404,11 @@ export function PropertyView({
   return (
     <>
       <BackLine />
+      <PhotoWall p={p} open={setZoom}>
+        <FavoriteButton p={p} />
+      </PhotoWall>
       <div className="details">
         <div className="detailmain">
-          <div className="featureimage">
-            <Gallery p={p} large open={setZoom} />
-            <FavoriteButton p={p} />
-          </div>
           <div className="heading">
             <div className="at-detail-title">
               <h1>{p.title}</h1>
@@ -446,8 +446,10 @@ export function PropertyView({
                 </SiteLink>
               )}
             </div>
+            <SunTag p={p} />
             <Tags p={p} />
           </div>
+          <SchoolWay p={p} school={p.firstSchool ?? undefined} />
           <dl className="facts">
             {facts.map(([k, v]) => (
               <div key={k}>
@@ -537,6 +539,35 @@ export function PropertyView({
           </div>
         </aside>
         <div className="detailmore">
+          <nav
+            className="detail-nav"
+            aria-label={pick(lang)('本页内容', 'このページの内容', 'On this page')}
+          >
+            {(
+              [
+                ['home-sun', '太阳', '日当たり', 'Sun'],
+                ['home-fees', '费用', '費用', 'Costs'],
+                ['property-map', '地图', '地図', 'Map'],
+                ['home-plan', '房间', '間取り', 'Rooms'],
+                ['home-area', '周边', '周辺', 'Area'],
+              ] as const
+            ).map(([to, zh, ja, en]) => (
+              <button
+                type="button"
+                key={to}
+                onClick={() =>
+                  document.getElementById(to)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }
+              >
+                {pick(lang)(zh, ja, en)}
+              </button>
+            ))}
+          </nav>
+          <div id="home-sun" />
+          <Section title={pick(lang)('太阳几点照进来', '日の入る時間', 'When the sun comes in')}>
+            <SunPlan p={p} />
+          </Section>
+          <div id="home-fees" />
           <Section title={t('fees')}>
             <Costs fees={fees} />
             <MoneyPlan p={p} fees={fees} />
@@ -578,7 +609,9 @@ export function PropertyView({
               </Suspense>
             </Section>
           </div>
+          <div id="home-plan" />
           <FloorPlan p={p} />
+          <div id="home-area" />
           <Surroundings p={p} />
           <OutsideSearch city={p.city} max={p.monthly} />
           {!staff && <HomeNotes p={p} />}
@@ -594,6 +627,7 @@ export function PropertyView({
               ))}
             </ol>
           </details>
+          <ShareCard p={p} />
           {reporting}
         </div>
       </div>

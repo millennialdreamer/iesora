@@ -8,6 +8,8 @@ import assert from 'node:assert/strict'
 import { VectorTile } from './maps/node_modules/@mapbox/vector-tile/index.js'
 import Pbf from './maps/node_modules/pbf/index.js'
 import sharp from 'sharp'
+// The picture holds masks, not colours: red is water, green is parks, blue is roads and names.
+// src/looks/look.tsx turns them into the colours of each appearance.
 const root = resolve('scripts/maps/data'),
   check = process.argv.includes('--check')
 const shipped = resolve('apps/web/experience/maps'),
@@ -38,10 +40,10 @@ const clean = (s) =>
   typeof s === 'string' &&
   s.length <= 11 &&
   /^[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー・\w ]+$/u.test(s)
-for (const name of sources) {
+const draw = async (name) => {
   const [z] = name.split('-').map(Number)
   const file = resolve(out, name.replace('.pbf', '.webp'))
-  if (!check && existsSync(file) && !process.argv.includes('--refresh')) continue
+  if (!check && existsSync(file) && !process.argv.includes('--refresh')) return
   let data = readFileSync(resolve(root, name))
   if (data[0] === 31) data = gunzipSync(data)
   const { layers } = new VectorTile(new Pbf(data))
@@ -98,7 +100,7 @@ for (const name of sources) {
           continue
         placed.push({ x, y, name })
         labels.push(
-          `<text transform="translate(${x} ${y}) rotate(${angle})" font-size="${layer === 'place' ? 31 : 23}" stroke="#ffffff" stroke-opacity=".77" stroke-width="5" paint-order="stroke" fill="${layer === 'place' ? '#26414b' : '#7d8a8c'}" text-anchor="middle">${esc(name)}</text>`,
+          `<text transform="translate(${x} ${y}) rotate(${angle})" font-size="${layer === 'place' ? 31 : 23}" stroke="#000" stroke-opacity=".8" stroke-width="5" paint-order="stroke" fill="${layer === 'place' ? '#00f' : '#0000b4'}" text-anchor="middle">${esc(name)}</text>`,
         )
         continue
       }
@@ -140,14 +142,21 @@ for (const name of sources) {
       ? `<path fill="none" stroke="${color}" stroke-width="${width * scale}" d="${lines[key]}" ${more}/>`
       : ''
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${W}" viewBox="0 0 4096 4096" stroke-linecap="round" stroke-linejoin="round">
- <rect width="4096" height="4096" fill="#f4f3ef"/>${fill('commercial', '#efede8')}${fill('campus', '#e9ebe2')}${fill('park', '#cfe2c6')}
- ${fill('water', '#bfd9e4')}${stroke('river', '#bfd9e4', 9)}
- ${stroke('lane', '#fbfaf8', 2.6)}${stroke('street', '#ffffff', 4.4)}
- ${stroke('main', '#dcd7cb', 9)}${stroke('major', '#dcd7cb', 12)}
- ${stroke('main', '#ffffff', 6.4)}${stroke('major', '#ffffff', 9.2)}
- ${stroke('rail', '#8fa0a8', 4.6)}${stroke('rail', '#ffffff', 2.2, 'stroke-dasharray="' + 7 * scale + ' ' + 7 * scale + '"')}
+ <rect width="4096" height="4096" fill="#000"/>${fill('park', '#0f0')}
+ ${fill('water', '#f00')}${stroke('river', '#f00', 9)}
+ ${stroke('lane', '#00001c', 2.4)}${stroke('street', '#00002c', 3.4)}
+ ${stroke('main', '#000046', 6)}${stroke('major', '#00005c', 8.5)}
  <g font-family="Hiragino Sans, Noto Sans CJK JP, sans-serif">${labels.join('')}</g></svg>`
-  const info = await sharp(Buffer.from(svg)).webp({ quality: 83, effort: 4 }).toFile(file)
+  // Eight steps per mask keep edges smooth enough and the file a third of the size.
+  const { data: pixels, info: raw } = await sharp(Buffer.from(svg))
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  for (let i = 0; i < pixels.length; i++)
+    pixels[i] = Math.round(Math.round((pixels[i] * 7) / 255) * (255 / 7))
+  const info = await sharp(pixels, { raw: { width: raw.width, height: raw.height, channels: 3 } })
+    .webp({ lossless: true, effort: 6 })
+    .toFile(file)
   if (check) {
     const ref = await sharp(resolve(shipped, name.replace('.pbf', '.webp'))).metadata()
     assert.equal(ref.format, 'webp')
@@ -157,3 +166,9 @@ for (const name of sources) {
   }
   console.log(name, info.size, labels.length + ' labels')
 }
+const queue = [...sources]
+await Promise.all(
+  Array.from({ length: 4 }, async () => {
+    while (queue.length) await draw(queue.shift())
+  }),
+)

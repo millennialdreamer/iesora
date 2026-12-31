@@ -2,8 +2,7 @@ export type MapRect = { x: number; y: number; w: number; h: number }
 export type PinInput = { id: string; x: number; y: number; w: number; h: number }
 
 const EDGE = 5,
-  GAP = 5,
-  MERGE_DIST_SQ = 100
+  GAP = 5
 
 const clamp = (v: number, lo: number, hi: number): number =>
   lo <= hi ? Math.min(hi, Math.max(lo, v)) : Math.max(0, (lo + hi) / 2)
@@ -22,6 +21,8 @@ export function placePins(
   width: number,
   height: number,
   obstacles: readonly MapRect[] = [],
+  /** Homes closer than this many pixels share one price tag. */
+  merge = 10,
 ): { id: string; x: number; y: number; ids: string[] }[] {
   type Placed = { id: string; ax: number; ay: number; rect: MapRect; ids: string[] }
   const placed: Placed[] = []
@@ -37,7 +38,7 @@ export function placePins(
         nearest = p
       }
     }
-    if (nearest !== undefined && bestDist <= MERGE_DIST_SQ) {
+    if (nearest !== undefined && bestDist <= merge * merge) {
       nearest.ids.push(pin.id)
       continue
     }

@@ -692,26 +692,6 @@ button.am-pin:hover {
     scale: 1.12;
   }
 }
-.dark-map .am-pin:not(.is-picked) {
-  background: #1d3530;
-  box-shadow:
-    0 3px 10px #0009,
-    0 0 0 1.5px #6fb3a3;
-}
-.dark-map .am-base .leaflet-control-attribution {
-  background: #16211ee6;
-  color: #c9d6d2;
-}
-.dark-map .am-base .leaflet-control-attribution a {
-  color: #8fd6c5;
-}
-.dark-map .am-base {
-  background: #1b2423;
-}
-.dark-map .am-base .leaflet-tile-pane,
-.dark-map .am-base .leaflet-campus-base-pane {
-  filter: invert(1) hue-rotate(180deg) brightness(0.92) saturate(0.45);
-}
 .atlas-map.small-map .am-extra {
   left: 144px;
   gap: 6px;

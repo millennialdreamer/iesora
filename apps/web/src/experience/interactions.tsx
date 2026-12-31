@@ -1,3 +1,4 @@
+import { Homes } from '../Home'
 import { SavedHomes } from '../Shared'
 import { SiteLink, sitePath } from '../sitePaths'
 import { useState } from 'react'
@@ -18,6 +19,8 @@ import { PropertyView, Costs } from '../Detail'
 import { atlasCopy } from '../atlas/copy'
 import { homes, priceSheets, translation } from './catalog'
 import { lastMap, type Entry } from './local'
+import { Calendar } from '../looks/parts'
+import { QuickQuestions } from '../looks/Questions'
 
 type Close = { close: () => void }
 type Kind = 'inquiry' | 'viewing'
@@ -186,6 +189,7 @@ function Request({
         }}
       >
         <DemoNote />
+        {asking && <QuickQuestions message={message} set={setMessage} />}
         {asking ? (
           <label>
             {t('question')}
@@ -215,19 +219,16 @@ function Request({
                 </button>
               ))}
             </div>
-            <label>
-              {l('看房日期 · 日本时间', '内見日・日本時間', 'Date · Japan time')}
-              <input
-                type="date"
-                required
-                value={date}
-                min={tomorrow}
-                onChange={(e) => {
-                  chooseDate(e.target.value)
-                  mark(false)
-                }}
-              />
-            </label>
+            <Calendar
+              value={date}
+              min={tomorrow}
+              max={jstDate(new Date(Date.now() + 60 * 86400000))}
+              set={(v) => {
+                chooseDate(v)
+                mark(false)
+              }}
+            />
+            <p className="small muted">{l('时间是日本时间', '日本時間です', 'Japan time')}</p>
             <div className="sample-slots">
               {['10:00', '11:00', '13:00', '14:00', '15:00', '16:00'].map((v) => (
                 <button
@@ -252,6 +253,12 @@ function Request({
           {asking
             ? l('保存模拟咨询', '問い合わせを保存', 'Save demo inquiry')
             : l('保存模拟预约', '内見を保存', 'Save demo viewing')}
+          {!asking && ' '}
+          {!asking && (
+            <small>
+              {Number(date.slice(5, 7))}/{Number(date.slice(8))} {time}
+            </small>
+          )}
         </button>
       </form>
     </Dialog>
@@ -292,6 +299,11 @@ export function DevicePage({
     { l } = c
   const liked = homes.filter((h) => favoriteIds.has(h.id))
   const empty = saved ? !liked.length : !entries.length
+  const next = entries
+    .filter(
+      (r): r is Extract<Entry, { kind: 'tour' }> => r.kind === 'tour' && Date.parse(r.slot) > Date.now(),
+    )
+    .sort((a, b) => Date.parse(a.slot) - Date.parse(b.slot))[0]
   return (
     <div className="flow">
       <h1>{saved ? c.save : l('本机记录', 'この端末の履歴', 'Local activity')}</h1>
@@ -321,11 +333,27 @@ export function DevicePage({
           <SiteLink className="btn fit" href={lastMap()}>
             {c.back}
           </SiteLink>
+          {saved && (
+            <section className="saved-ideas">
+              <h2>{l('先从这几套看起', 'まずはこの物件から', 'Start with these')}</h2>
+              <Homes items={homes.slice(0, 4)} />
+            </section>
+          )}
         </Empty>
       ) : saved ? (
         <SavedHomes homes={liked} />
       ) : (
         <div className="sample-entries">
+          {next && (
+            <SiteLink className="lk-next" href={'/rent/' + next.home}>
+              <small>{l('下一件事', '次の予定', 'Next')}</small>
+              <b>{tokyoTime(next.slot)}</b>
+              <span>
+                {l('去看 ', '内見：', 'Viewing ')}
+                {homes.find((h) => h.id === next.home)!.title} · {t(next.mode)}
+              </span>
+            </SiteLink>
+          )}
           {entries.map((r) => {
             const h = homes.find((v) => v.id === r.home)!
             return (

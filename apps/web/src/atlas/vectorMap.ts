@@ -2,49 +2,47 @@ import type L from 'leaflet'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import '@maplibre/maplibre-gl-leaflet'
 import * as Leaflet from 'leaflet'
+import type { MapInk } from '../looks/look'
 import type { Map as GlMap, StyleSpecification } from 'maplibre-gl'
 
-type Look = { dark: boolean; lang: string }
+type Look = { ink: MapInk; dark: boolean; lang: string }
 type Layer = StyleSpecification['layers'][number]
 const source = import.meta.env.VITE_MAP_STYLE_URL || 'https://tiles.openfreemap.org/styles/positron'
 export const credit =
   '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>'
 
-const day = {
-  land: '#f4f3ef',
-  town: '#efede8',
-  green: '#cfe2c6',
-  water: '#bfd9e4',
-  building: '#e7e4dc',
-  edge: '#dcd8cf',
-  minor: '#ffffff',
-  major: '#ffffff',
-  casing: '#dcd7cb',
-  rail: '#8fa0a8',
-  gap: '#f4f3ef',
-  text: '#53646b',
-  place: '#26414b',
-  halo: '#f8f7f4',
-}
-const night: typeof day = {
-  land: '#192120',
-  town: '#1c2524',
-  green: '#1d3029',
-  water: '#122c36',
-  building: '#222c2b',
-  edge: '#2b3635',
-  minor: '#2c3736',
-  major: '#3a4746',
-  casing: '#192120',
-  rail: '#5a6a6c',
-  gap: '#192120',
-  text: '#94a5a4',
-  place: '#cfdbd8',
-  halo: '#151c1b',
+/** Mix two colours; the map needs only a few and the rest follow. */
+const mix = (a: string, b: string, k: number) =>
+  '#' +
+  [1, 3, 5]
+    .map((i) =>
+      Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')
+const palette = ({ land, water, park, ink }: MapInk, dark: boolean) => {
+  const road = dark ? mix(land, ink, 0.2) : mix(land, '#ffffff', 0.85)
+  return {
+    land,
+    town: mix(land, ink, 0.04),
+    green: park,
+    water,
+    building: mix(land, ink, 0.1),
+    edge: mix(land, ink, 0.18),
+    minor: road,
+    major: dark ? mix(land, ink, 0.32) : '#ffffff',
+    casing: mix(land, ink, dark ? 0 : 0.2),
+    rail: mix(land, ink, 0.45),
+    gap: land,
+    text: ink,
+    place: dark ? mix(ink, '#ffffff', 0.45) : mix(ink, '#101820', 0.5),
+    halo: land,
+  }
 }
 /** A quiet street map: prices stay the loudest thing on it. Names follow the signs people see in Japan. */
-export function quiet(style: StyleSpecification, { dark, lang }: Look): StyleSpecification {
-  const c = dark ? night : day
+export function quiet(style: StyleSpecification, { ink, dark, lang }: Look): StyleSpecification {
+  const c = palette(ink, dark)
   const name = (lang === 'en'
     ? ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']]
     : ['coalesce', ['get', 'name:ja'], ['get', 'name']]) as unknown as string
@@ -145,7 +143,8 @@ export async function addStreets(map: L.Map, look: Look, ready: () => void, aliv
   layer.addTo(map)
   map.attributionControl?.addAttribution(credit)
   const gl = layer.getMaplibreMap() as unknown as GlMap
-  gl.once('load', ready)
+  // Not on load: the street names come a moment later, and the map would look empty until then.
+  gl.once('idle', ready)
   return {
     look: (next: Look) => gl.setStyle(quiet(style, next)),
     remove: () => {

@@ -197,10 +197,23 @@ function Said({ text }: { text: string }) {
   const { lang, toast } = useShell()
   const [other, show] = useState<string>()
   const from = languageOf(text)
+  useEffect(() => {
+    show(undefined)
+    if (!canTranslate() || from === lang) return
+    let live = true
+    void translate(text, lang, from).then(
+      (x) => live && show(x),
+      () => {},
+    )
+    return () => {
+      live = false
+    }
+  }, [text, lang, from])
   return (
     <>
-      <p>{text}</p>
-      {other && <p className="said">{other}</p>}
+      {/* Your language leads; what was really written stays underneath. */}
+      <p>{other ?? text}</p>
+      {other && <p className="said">{text}</p>}
       {canTranslate() && from !== lang && !other && (
         <button
           type="button"

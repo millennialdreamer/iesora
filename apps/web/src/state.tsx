@@ -1,3 +1,4 @@
+import { EmptyArt } from './looks/parts'
 import { appPath, sitePath } from './sitePaths'
 import {
   createContext,
@@ -11,7 +12,7 @@ import {
   type RefObject,
   type TouchEvent,
 } from 'react'
-import { X, LoaderCircle } from 'lucide-react'
+import { X } from 'lucide-react'
 import {
   ApiError,
   createApi,
@@ -150,17 +151,26 @@ export function Loading({ error, reload }: { error?: string; reload?: () => void
           </button>
         </>
       ) : (
-        <>
-          <LoaderCircle className="spin" size={22} />
-          {t('loading')}
-        </>
+        <span className="lk-ghosts" aria-label={t('loading')}>
+          {[0, 1, 2].map((i) => (
+            <span key={i}>
+              <i />
+              <i />
+              <i />
+            </span>
+          ))}
+        </span>
       )}
     </div>
   )
 }
 export function Empty({ children }: { children?: ReactNode }) {
   const { t } = useShell()
-  return <div className="empty">{children || t('none')}</div>
+  return (
+    <div className="empty">
+      <EmptyArt>{children || t('none')}</EmptyArt>
+    </div>
+  )
 }
 /** On a phone, drag the title bar down to put the sheet away. */
 function usePullDown(ref: RefObject<HTMLDialogElement | null>, close: () => void) {

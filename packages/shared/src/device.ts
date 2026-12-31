@@ -13,6 +13,9 @@ export type SavedSearch = {
   prices: Record<string, number>
 }
 export type Note = { text: string; stars: number; marks: Record<string, boolean>; at: string }
+/** Four complete appearances of the same site. */
+export const looks = ['a', 'b', 'c', 'd'] as const
+export type Look = (typeof looks)[number]
 export type Device = {
   hidden: Record<string, HideReason>
   seen: string[]
@@ -20,6 +23,7 @@ export type Device = {
   searches: SavedSearch[]
   notes: Record<string, Note>
   theme?: 'light' | 'dark'
+  look?: Look
   moveIn?: string
   recent: string[]
   visit?: { at: string; ids: string[]; prices: Record<string, number> }

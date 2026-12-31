@@ -1,4 +1,5 @@
-import { campusBasemap } from './campusBasemap'
+import { campusBasemap, railLayer } from './campusBasemap'
+import { mapInk, useLook } from '../looks/look'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -22,7 +23,15 @@ const setView = (map: L.Map, frame: AtlasFrame, reset = false) => {
     return
   }
   const points = [...frame.homes]
-  const bounds = L.latLngBounds(points.map(toPair))
+  // With homes all over the city, open on the middle of them rather than on the whole plain.
+  const wide = points.length > 60 && !frame.school && !frame.station && !frame.poly
+  const cut = (key: 'lat' | 'lng', at: number) => {
+    const line = points.map((p) => p[key]).sort((a, b) => a - b)
+    return line[Math.round((line.length - 1) * at)]!
+  }
+  const bounds = wide
+    ? L.latLngBounds([cut('lat', 0.14), cut('lng', 0.24)], [cut('lat', 0.86), cut('lng', 0.9)])
+    : L.latLngBounds(points.map(toPair))
   if (frame.school) bounds.extend(toPair(frame.school))
   if (frame.station) bounds.extend(toPair(frame.station))
   for (const p of frame.poly ?? []) bounds.extend(toPair(p))
@@ -30,10 +39,10 @@ const setView = (map: L.Map, frame: AtlasFrame, reset = false) => {
     map.setView([35.699, 139.729], 12, { animate: false })
     return
   }
-  const left = Math.round(Math.min(size.x * 0.21, small ? 72 : 180))
-  const right = Math.round(Math.min(size.x * 0.18, small ? 62 : 155))
-  const top = Math.round(Math.min(size.y * 0.29, small ? 96 : 142))
-  const bottom = Math.round(Math.min(size.y * 0.24, small ? 66 : 118))
+  const left = Math.round(Math.min(size.x * 0.14, small ? 56 : 110))
+  const right = Math.round(Math.min(size.x * 0.14, small ? 56 : 110))
+  const top = Math.round(Math.min(size.y * 0.26, small ? 92 : 124))
+  const bottom = Math.round(Math.min(size.y * 0.2, small ? 60 : 90))
   map.fitBounds(bounds, {
     maxZoom: 16,
     animate: false,
@@ -53,9 +62,12 @@ const readBounds = (map: L.Map): AtlasBounds => {
 }
 export function useStreetMap(frame: AtlasFrame, detail: boolean) {
   const node = useRef<HTMLDivElement>(null)
+  const ink = mapInk[useLook()][frame.dark ? 1 : 0]
+  const colours = useRef(ink)
   const ref = useRef<L.Map | null>(null)
   const layer = useRef<L.TileLayer | null>(null)
   const streets = useRef<Streets | undefined>(undefined)
+  const recolour = useRef<((ink: typeof colours.current) => void) | undefined>(undefined)
   const latest = useRef(frame)
   const [view, refresh] = useState<{ map: L.Map; size: L.Point }>()
   const [area, mark] = useState<AtlasBounds>()
@@ -88,7 +100,8 @@ export function useStreetMap(frame: AtlasFrame, detail: boolean) {
   ])
   useEffect(() => {
     latest.current = frame
-  }, [frame])
+    colours.current = ink
+  }, [frame, ink])
   useEffect(() => {
     const el = node.current
     if (!el) return
@@ -175,7 +188,7 @@ export function useStreetMap(frame: AtlasFrame, detail: boolean) {
       tiles.on('load', update)
       if (import.meta.env.MODE === 'experience') {
         tiles.options.attribution = ''
-        campusBasemap(map, tiles, (ready) => {
+        recolour.current = campusBasemap(map, tiles, colours.current, (ready) => {
           localReady = ready
           if (active && ready) change('tiles')
         })
@@ -193,7 +206,7 @@ export function useStreetMap(frame: AtlasFrame, detail: boolean) {
               return m
                 .addStreets(
                   map,
-                  { dark: !!latest.current.dark, lang: latest.current.lang },
+                  { ink: colours.current, dark: !!latest.current.dark, lang: latest.current.lang },
                   () => {
                     localReady = true
                     window.clearTimeout(spare)
@@ -225,14 +238,17 @@ export function useStreetMap(frame: AtlasFrame, detail: boolean) {
       window.cancelAnimationFrame(raf)
       streets.current?.remove()
       streets.current = undefined
+      recolour.current = undefined
       ref.current?.remove()
       ref.current = null
       layer.current = null
     }
   }, [fit, redraw])
   useEffect(() => {
-    streets.current?.look({ dark: !!frame.dark, lang: frame.lang })
-  }, [frame.dark, frame.lang])
+    recolour.current?.(ink)
+    streets.current?.look({ ink, dark: !!frame.dark, lang: frame.lang })
+  }, [ink, frame.dark, frame.lang])
+  useEffect(() => (view?.map ? railLayer(view.map, ink) : undefined), [view?.map, ink])
   // Expanding a detail map must keep the same Leaflet instance and the user's zoom.
   useEffect(() => {
     if (!view?.map) return

@@ -73,7 +73,9 @@ const ShowButton = ({ n, disabled }: { n: number; disabled?: boolean }) => {
   return (
     <button className="at-cta" disabled={disabled} aria-live="polite">
       <Search size={16} />
-      {pick(lang)('看 ' + n + ' 套', n + '件を見る', 'Show ' + countLabel(n, lang))}
+      <span className="lk-tick" key={n}>
+        {pick(lang)('看 ' + n + ' 套', n + '件を見る', 'Show ' + countLabel(n, lang))}
+      </span>
     </button>
   )
 }
@@ -293,6 +295,57 @@ function SearchArea({
     </div>
   )
 }
+/** How many homes sit at each price. Drag the limit and the button below keeps count. */
+function PriceCurve({
+  field,
+  value,
+  set,
+  count,
+}: {
+  field: Money
+  value: string
+  set: (v: string) => void
+  count: Count
+}) {
+  const { lang } = useShell()
+  const [low, high, step] = field === 'rentMax' ? [40000, 160000, 5000] : [100000, 600000, 25000]
+  const bars = useMemo(() => {
+    const marks = Array.from({ length: (high - low) / step + 1 }, (_, i) => low + i * step)
+    const upTo = marks.map((v) => count({ [field]: String(v) }).fit)
+    return marks.map((v, i) => ({ v, n: upTo[i]! - (upTo[i - 1] ?? 0) }))
+    // The curve shows all homes under the other filters, so it is worked out once per opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [field])
+  const top = Math.max(1, ...bars.map((b) => b.n))
+  const now = Number(value) || high
+  return (
+    <div className="lk-curve">
+      <p>
+        {pick(lang)('最多', '上限', 'Up to')}{' '}
+        <b>{value ? yen(now) : pick(lang)('不限', '指定なし', 'any')}</b>
+      </p>
+      <div aria-hidden="true">
+        {bars.map((b) => (
+          <i
+            key={b.v}
+            className={b.v <= now ? 'in' : ''}
+            style={{ height: Math.max(3, (b.n / top) * 100) + '%' }}
+          />
+        ))}
+      </div>
+      <input
+        type="range"
+        min={low}
+        max={high}
+        step={step}
+        value={Math.min(high, Math.max(low, now))}
+        aria-label={pick(lang)('价格上限', '上限額', 'Price limit')}
+        aria-valuetext={yen(now)}
+        onChange={(e) => set(e.target.value)}
+      />
+    </div>
+  )
+}
 function OptionPane({
   field,
   value,
@@ -309,6 +362,7 @@ function OptionPane({
   const [draft, set] = useState(value === undefined ? '' : String(value))
   return (
     <div className="at-custom">
+      <PriceCurve field={field} value={draft} set={set} count={count} />
       <div className="at-options">
         {options[field].map((v) => (
           <button type="button" key={v} aria-pressed={v === value} onClick={() => apply(String(v))}>

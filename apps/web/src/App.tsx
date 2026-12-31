@@ -49,6 +49,8 @@ import './styles.css'
 import './v1.css'
 import './atlas/atlas.css'
 import './finder.css'
+import './ui.css'
+import './looks/looks.css'
 const Rentals = lazy(() => import('./atlas/AtlasPage'))
 const Workspace = lazy(() => import('./Workspace'))
 const Lease = lazy(() => import('./Lease'))

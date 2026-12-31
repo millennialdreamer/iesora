@@ -1,3 +1,4 @@
+import { Calendar } from './looks/parts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { UploadCloud } from 'lucide-react'
 import {
@@ -283,36 +284,64 @@ export function ContactFields({ optional = false }: { optional?: boolean }) {
 export function readContact(fd: FormData): Contact {
   return { method: textOf(fd, 'method') as Channel, value: textOf(fd, 'contact') }
 }
+const slotTimes = ['10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00']
 export function SlotFields() {
   const { t } = useShell()
-  const [count, set] = useState(1)
+  const day = (n: number) => jstDate(new Date(Date.now() + n * 86400000))
+  const [slots, set] = useState([day(1) + 'T14:00'])
+  const [at, open] = useState(0)
+  const [date = '', time = ''] = (slots[at] ?? slots[0]!).split('T')
+  const edit = (value: string) => set((all) => all.map((x, i) => (i === at ? value : x)))
   return (
-    <div className="flow">
+    <div className="flow lk-slots">
       <small>{t('slotHint')}</small>
-      {Array.from({ length: count }, (_, i) => (
-        <div className="flex" key={i}>
-          <label className="grow">
-            {t('slot')} {i + 1}
-            <input
-              type="datetime-local"
-              name="slot"
-              min={jstDate(new Date(Date.now() + 86400000)) + 'T00:00'}
-              max={jstDate(new Date(Date.now() + 14 * 86400000)) + 'T23:14'}
-              required
-            />
-          </label>
-          {i > 0 && i === count - 1 && (
-            <button type="button" className="soft" onClick={() => set((n) => n - 1)}>
-              −
-            </button>
-          )}
-        </div>
-      ))}
-      {count < 3 && (
-        <button type="button" className="link fit" onClick={() => set((n) => n + 1)}>
-          ＋ {t('addSlot')}
-        </button>
-      )}
+      <div className="chips">
+        {slots.map((x, i) => (
+          <button type="button" className="chip" key={i} aria-pressed={i === at} onClick={() => open(i)}>
+            {t('slot')} {i + 1} · {Number(x.slice(5, 7))}/{Number(x.slice(8, 10))} {x.slice(11)}
+            <input type="hidden" name="slot" value={x} />
+          </button>
+        ))}
+        {slots.length < 3 && (
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              set([...slots, day(Math.min(14, slots.length + 1)) + 'T14:00'])
+              open(slots.length)
+            }}
+          >
+            ＋ {t('addSlot')}
+          </button>
+        )}
+        {slots.length > 1 && (
+          <button
+            type="button"
+            className="link"
+            aria-label={'− ' + t('slot') + ' ' + (at + 1)}
+            onClick={() => {
+              set(slots.filter((_, i) => i !== at))
+              open(0)
+            }}
+          >
+            −
+          </button>
+        )}
+      </div>
+      <Calendar key={at} value={date} min={day(1)} max={day(14)} set={(d) => edit(d + 'T' + time)} />
+      <div className="chips">
+        {slotTimes.map((x) => (
+          <button
+            type="button"
+            className="chip"
+            key={x}
+            aria-pressed={x === time}
+            onClick={() => edit(date + 'T' + x)}
+          >
+            {x}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

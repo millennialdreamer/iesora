@@ -1,18 +1,9 @@
+import { EmptyArt } from '../looks/parts'
 import { OutsideSearch } from '../OutsideSearch'
 import { appPath, SiteLink } from '../sitePaths'
 import { tabStorage } from '../tabStorage'
 import { useEffect, useMemo, useRef, useState, lazy, Suspense, type PointerEvent } from 'react'
-import {
-  ChevronDown,
-  ChevronRight,
-  ArrowUpDown,
-  EyeOff,
-  List,
-  Map as MapIcon,
-  Plus,
-  X,
-  SlidersHorizontal,
-} from 'lucide-react'
+import { ChevronDown, ChevronRight, ArrowUpDown, EyeOff, List, Map as MapIcon, Plus, X } from 'lucide-react'
 import {
   countHomes,
   filterChips,
@@ -466,7 +457,7 @@ export default function AtlasPage({ query, schoolId: routeId }: { query: string;
                 )}
                 {!n ? (
                   <div className="at-no-homes">
-                    <SlidersHorizontal />
+                    <EmptyArt />
                     <h3>{t('noMatch')}</h3>
                     {narrow && !list && (
                       <SaveSearch params={params} schoolId={schoolId} chips={chips} homes={homes.fit} />

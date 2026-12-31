@@ -155,7 +155,7 @@ test('Viewing time in JST, no contact data and no side effects on cost view', as
   fireEvent.click(await button(t('reserve')))
   fireEvent.click(await button('15:00'))
   expect(document.querySelector('input[type=tel],input[type=email]')).toBeNull()
-  fireEvent.click(await button('保存模拟预约'))
+  fireEvent.click(await button(/^保存模拟预约.* 15:00$/))
   fireEvent.click(await button('查看本机记录'))
   expect(await screen.findByText(/15:00 JST/)).toBeTruthy()
 })
@@ -175,4 +175,28 @@ test('Cold comparison and disabled storage keep browsing available', async () =>
   const card = await button('收藏 · 铃风公寓')
   fireEvent.click(card)
   await waitFor(() => expect(card.getAttribute('aria-pressed')).toBe('true'))
+})
+test('Four appearances switch at once, are remembered, and carry the same homes', async () => {
+  open('/')
+  const heading = () => document.querySelector('h1')?.textContent
+  const seen = new Set([heading()])
+  for (const [name, look] of [
+    ['晴间志', 'a'],
+    ['晴窗东京', 'c'],
+    ['通学线', 'd'],
+  ] as const) {
+    // The desktop bar and the phone bar each have the switch.
+    fireEvent.click((await screen.findAllByRole('button', { name: '换外观' }))[0]!)
+    fireEvent.click(await button(new RegExp(name)))
+    await waitFor(() => expect(document.documentElement.dataset.look).toBe(look))
+    expect(JSON.parse(localStorage.getItem('iesora.device.v1')!).look).toBe(look)
+    seen.add(heading())
+    expect(document.querySelectorAll('.homecard').length).toBe(4)
+  }
+  expect(seen.size).toBe(4)
+  cleanup()
+  open('/rent/' + first.id)
+  expect(await screen.findByRole('heading', { name: first.title })).toBeTruthy()
+  expect(document.documentElement.dataset.look).toBe('d')
+  expect(await screen.findByText('太阳几点照进来')).toBeTruthy()
 })

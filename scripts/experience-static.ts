@@ -61,6 +61,9 @@ const expected = new Set([
     assert.match(name, /^(room|kitchen|bath|building|town)-\d\d(-s)?\.webp$/)
     return 'photos/' + name
   }),
+  ...['OFL-NotoSansSC.txt', 'OFL-NotoSerifSC.txt', 'sans-black.woff2', 'serif-bold.woff2'].map(
+    (s) => 'fonts/' + s,
+  ),
   ...[...paths.keys()].map((s) => s + '/index.html'),
 ])
 const mapRoot = resolve('apps/web/experience/maps')
@@ -89,7 +92,7 @@ for (const entry of files) {
     expected.delete(name) || /^assets\/[a-zA-Z0-9_-]+\.(css|js)$/.test(name),
     'Unexpected public file ' + name,
   )
-  if (name.endsWith('.webp')) continue
+  if (/\.(webp|woff2)$/.test(name)) continue
   const data = readFileSync(target, 'utf8')
   assert.doesNotMatch(
     data,

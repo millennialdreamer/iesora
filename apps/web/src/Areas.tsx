@@ -37,7 +37,8 @@ export function AreaGuide({
   const [tripMax, setTrip] = useState(40)
   const [wish, want] = useState<AreaWish>('cheap')
   const school = schools.find((s) => s.id === id)
-  const answer = school && { school, rentMax, tripMax, wish }
+  const [step, go] = useState(0)
+  const answer = step > 3 && school && { school, rentMax, tripMax, wish }
   const areas = answer ? pickAreas(answer) : []
   const row = <T extends string | number>(
     name: string,
@@ -46,43 +47,92 @@ export function AreaGuide({
     set: (v: T) => void,
     text: (v: T) => string,
   ) => (
-    <fieldset className="area-row">
+    <fieldset className="lk-ask" key={name}>
       <legend>{name}</legend>
-      <div className="chips">
+      <div>
         {all.map((v) => (
-          <button type="button" className="chip" key={v} aria-pressed={now === v} onClick={() => set(v)}>
+          <button
+            type="button"
+            key={v}
+            aria-pressed={now === v}
+            onClick={() => {
+              set(v)
+              go(step + 1)
+            }}
+          >
             {text(v)}
           </button>
         ))}
       </div>
     </fieldset>
   )
-  return (
-    <Dialog wide title={l('帮我选住哪一带', '住むエリアを選ぶ', 'Help me choose an area')} close={close}>
-      <label>
-        {l('你的学校', '学校', 'Your school')}
-        <select value={id} onChange={(e) => setSchool(e.target.value)}>
-          <option value="">{l('请选择', '選択してください', 'Choose')}</option>
-          {schools.map((s) => (
-            <option key={s.id} value={s.id}>
-              {localized(s, lang)}
-            </option>
-          ))}
-        </select>
-      </label>
-      {row(
-        l('每月最多', '家賃の上限', 'Monthly limit'),
+  const [more, showMore] = useState(false)
+  const questions = [
+    () => {
+      const near = schools.slice(0, 7)
+      const all = more || (school && !near.includes(school)) ? schools : near
+      return (
+        <>
+          {row(
+            l('你在哪所学校？', '学校はどこですか？', 'Which school?'),
+            all.map((s) => s.id),
+            id,
+            setSchool,
+            (x) =>
+              localized(
+                schools.find((s) => s.id === x)!,
+                lang,
+              ),
+          )}
+          {all.length < schools.length && (
+            <button type="button" className="link" onClick={() => showMore(true)}>
+              {l(
+                '全部 ' + schools.length + ' 所学校',
+                '全' + schools.length + '校',
+                'All ' + schools.length + ' schools',
+              )}
+            </button>
+          )}
+        </>
+      )
+    },
+    () =>
+      row(
+        l('每月最多付多少？', '家賃はいくらまで？', 'How much a month?'),
         [50000, 60000, 70000, 80000, 100000],
         rentMax,
         setRent,
         (n) => l(n / 10000 + ' 万', n / 10000 + '万円', '¥' + n / 1000 + 'k'),
-      )}
-      {row(l('到校最多', '通学時間の上限', 'Longest commute'), [20, 30, 40, 60], tripMax, setTrip, (n) =>
-        l(n + ' 分', n + '分', n + ' min'),
-      )}
-      {row(l('最看重', '重視すること', 'What matters most'), areaWishes, wish, want, (w) =>
+      ),
+    () =>
+      row(
+        l('到学校最多多久？', '通学は何分まで？', 'How long to campus?'),
+        [20, 30, 40, 60],
+        tripMax,
+        setTrip,
+        (n) => l(n + ' 分', n + '分', n + ' min'),
+      ),
+    () =>
+      row(l('最看重什么？', '重視することは？', 'What matters most?'), areaWishes, wish, want, (w) =>
         wishText(w, lang),
-      )}
+      ),
+  ]
+  return (
+    <Dialog wide title={l('帮我选住哪一带', '住むエリアを選ぶ', 'Help me choose an area')} close={close}>
+      <div className="lk-progress">
+        <button
+          type="button"
+          disabled={!step}
+          aria-label={l('上一题', '前の質問', 'Previous question')}
+          onClick={() => go(step - 1)}
+        >
+          ‹
+        </button>
+        <i>
+          <i style={{ width: (Math.min(step, 4) / 4) * 100 + '%' }} />
+        </i>
+      </div>
+      {questions[step]?.()}
       {answer && (
         <div className="area-list" aria-live="polite">
           {areas.map((a, i) => {

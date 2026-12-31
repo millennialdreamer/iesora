@@ -29,7 +29,9 @@ export default function HomeMap({ rows }: { rows: Property[] }) {
           },
           lang,
         ),
-        { bounds: innerTokyo },
+        {
+          bounds: innerTokyo,
+        },
       ),
     [rows, picked?.id, dark, lang],
   )

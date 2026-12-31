@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ChevronLeft, ChevronRight, Images, X } from 'lucide-react'
 import { homeGallery, pick, samplePhotos, stagedSample, type Lang, type Property } from '@iesora/shared'
 import { useShell } from '../state'
 import { siteAsset, SiteLink } from '../sitePaths'
@@ -68,6 +68,51 @@ export function useCover(p: Property, large = false) {
       : first.src,
     onError: () => fail(first.src),
   }
+}
+/** On a wide screen: one large photo with four more beside it. On a phone: the swipeable one alone. */
+export function PhotoWall({
+  p,
+  open,
+  children,
+}: {
+  p: Property
+  open?: (i: number) => void
+  children?: ReactNode
+}) {
+  const { lang } = useShell()
+  const l = pick(lang)
+  const slides = useSlides(p, true)
+  const more = slides.slice(1, 5)
+  return (
+    <div className={'wall n' + more.length}>
+      <div className="featureimage">
+        <Gallery p={p} large open={open} />
+        {children}
+      </div>
+      {more.map((s, i) => (
+        <button
+          type="button"
+          key={s.src}
+          className="wall-more"
+          tabIndex={-1}
+          aria-hidden="true"
+          onClick={() => open?.(i + 1)}
+        >
+          <img src={s.src} alt="" className={s.plan ? 'fit' : undefined} />
+        </button>
+      ))}
+      {slides.length > 1 && open && (
+        <button type="button" className="wall-all" onClick={() => open(0)}>
+          <Images size={16} />
+          {l(
+            '全部 ' + slides.length + ' 张',
+            '全' + slides.length + '枚',
+            'All ' + slides.length + ' photos',
+          )}
+        </button>
+      )}
+    </div>
+  )
 }
 /** Swipe, arrow keys or buttons. Images load only when they are about to be seen. */
 export function Gallery({

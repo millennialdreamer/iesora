@@ -1,5 +1,6 @@
-import { SiteLink } from './sitePaths'
-import { ChevronRight, BadgeCheck, BookOpen, GraduationCap, ArrowRight } from 'lucide-react'
+import { siteAsset, SiteLink } from './sitePaths'
+import { useMemo } from 'react'
+import { BadgeCheck, BookOpen, ArrowRight, ChevronRight } from 'lucide-react'
 import {
   creditNote,
   noReviews,
@@ -8,65 +9,107 @@ import {
   localized,
   type School,
   type Agent,
+  type Property,
   type Review,
 } from '@iesora/shared'
 import { useData, useShell, Empty, Loading, go, Section } from './state'
 import { Homes, SearchForm } from './Home'
+import { useCover } from './atlas/Gallery'
+const tones = ['#7b2d3b', '#1f4e79', '#2f6b4f', '#5a3e85', '#9a5b1e', '#1d6470', '#44546a']
+/** A steady colour for each school, so the list can be scanned by eye. */
+const crest = (name: string) => tones[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % tones.length]
 export function Schools({ query }: { query: string }) {
   const { t, lang } = useShell()
   const q = new URLSearchParams(query).get('q') || ''
   const resource = useData('schools?' + query, (api) => api.all<School>('/schools?' + query))
+  const wards = useMemo(() => {
+    const by = new Map<string, School[]>()
+    for (const s of resource.data ?? []) by.set(s.city, [...(by.get(s.city) ?? []), s])
+    return [...by]
+  }, [resource.data])
   return (
-    <div className="flow">
+    <div className="flow campuses">
       <h1>{t('schools')}</h1>
       <div className="finder">
         <SearchForm key={q} initial={q} onSearch={(v) => go('/schools?q=' + encodeURIComponent(v))} />
       </div>
-      <div className="directory">
-        {resource.data?.map((s) => (
-          <SiteLink className="box flow" key={s.id} href={'/schools/' + s.id}>
-            <div className="head">
-              <GraduationCap size={25} />
-              <ChevronRight size={17} />
-            </div>
-            <div>
-              <h3>{localized(s, lang)}</h3>
-              <small>
-                {lang === 'ja' ? s.nameKana : s.nameJa} · {s.city}
-              </small>
-            </div>
-            <strong>
-              {s.propertyCount} {t('found')}
-            </strong>
-          </SiteLink>
-        ))}
-      </div>
+      {wards.map(([city, list]) => (
+        <section className="campus-ward" key={city}>
+          <h2>
+            {city}
+            <small>
+              {list.length} {t('schools')}
+            </small>
+          </h2>
+          <div>
+            {list.map((s) => (
+              <SiteLink className="campus" key={s.id} href={'/schools/' + s.id}>
+                <i aria-hidden="true" style={{ background: crest(s.nameJa) }}>
+                  {s.nameJa.replace(/^(東京|日本)(?=.{3,})/, '').slice(0, 1)}
+                </i>
+                <span>
+                  <h3>{localized(s, lang)}</h3>
+                  <small>{lang === 'ja' ? s.nameKana : s.nameJa}</small>
+                </span>
+                <strong>
+                  {s.propertyCount} <small>{t('found')}</small>
+                </strong>
+              </SiteLink>
+            ))}
+          </div>
+        </section>
+      ))}
       {!resource.data ? <Loading {...resource} /> : !resource.data.length ? <Empty /> : null}
     </div>
   )
 }
+function AgentHomes({ homes }: { homes: Property[] }) {
+  return (
+    <span className="agent-homes" aria-hidden="true">
+      {homes.slice(0, 4).map((p) => (
+        <AgentHome key={p.id} p={p} />
+      ))}
+    </span>
+  )
+}
+function AgentHome({ p }: { p: Property }) {
+  const cover = useCover(p)
+  return <img src={cover.src} onError={cover.onError} alt="" loading="lazy" />
+}
 export function Agents() {
   const { t } = useShell()
   const data = useData('rank', (api) => api.all<Agent>('/agents'))
+  const homes = useData('all-homes', (api) => api.all<Property>('/properties?mode=all&limit=50'))
   return (
-    <div className="narrow flow">
+    <div className="flow agents">
       <h1>{t('agents')}</h1>
       {!data.data ? (
         <Loading {...data} />
       ) : (
-        data.data.map((a, i) => (
-          <SiteLink key={a.id} className="box flow" href={'/agents/' + a.id}>
-            <div className="head">
-              <h3>
-                {i + 1}　{a.company}　<BadgeCheck size={18} color="var(--teal)" />
-              </h3>
-              <ArrowRight size={17} />
-            </div>
-            <p>
-              {t('credit')} {a.creditScore}　{t('deals')} {a.dealCount}　{t('rating')} {a.rating || '—'}
-            </p>
-          </SiteLink>
-        ))
+        data.data.map((a, i) => {
+          const own = homes.data?.filter((p) => p.agentId === a.id) ?? []
+          return (
+            <SiteLink key={a.id} className="agent-row" href={'/agents/' + a.id}>
+              <b className="agent-rank">{i + 1}</b>
+              <div>
+                <h3>
+                  {a.company} <BadgeCheck size={18} color="var(--teal)" />
+                </h3>
+                <p>
+                  {t('credit')} {a.creditScore}　{t('deals')} {a.dealCount}
+                  {a.rating ? '　' + t('rating') + ' ' + a.rating : ''}
+                </p>
+                {own.length > 0 && (
+                  <small>
+                    {own.length} {t('found')}
+                  </small>
+                )}
+              </div>
+              <AgentHomes homes={own} />
+              <ArrowRight size={18} />
+            </SiteLink>
+          )
+        })
       )}
     </div>
   )
@@ -138,7 +181,15 @@ export function Article({ page, slug }: { page: string; slug: string }) {
   const policy = policies[page as keyof typeof policies]
   return (
     <div className="narrow flow">
-      <BookOpen size={28} color="var(--orange)" />
+      {article ? (
+        <img
+          className="lk-cover"
+          src={siteAsset('/photos/town-0' + (guideSlugs.indexOf(slug) + 2) + '.webp')}
+          alt=""
+        />
+      ) : (
+        <BookOpen size={28} color="var(--brand)" />
+      )}
       <h1>
         {article?.title ??
           t(page === 'privacy' ? 'privacy' : page === 'terms' ? 'terms' : 'rentalStatement')}
@@ -147,6 +198,19 @@ export function Article({ page, slug }: { page: string; slug: string }) {
       <SiteLink href="/rent" className="btn fit">
         {t('browse')}
       </SiteLink>
+      {article && (
+        <div className="stories">
+          {guides[lang].map(({ title }, i) =>
+            guideSlugs[i] === slug ? null : (
+              <SiteLink className="story" key={title} href={'/guide/' + guideSlugs[i]}>
+                <img src={siteAsset('/photos/town-0' + (i + 2) + '-s.webp')} alt="" loading="lazy" />
+                <b>{title}</b>
+                <ChevronRight size={18} />
+              </SiteLink>
+            ),
+          )}
+        </div>
+      )}
     </div>
   )
 }

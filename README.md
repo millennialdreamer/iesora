@@ -32,7 +32,7 @@ npm run experience:test
 npm run experience:preview
 ```
 
-打开 [本机体验站](http://127.0.0.1:5177/)。修改后重新运行 `npm run experience:build`。完整产品的本地环境见下文。两种端口组合的选择见[桌面副本指南](HANDOFF.md)。
+打开 [本机体验站](http://127.0.0.1:5177/)。网址后加 `?look=a`、`b`、`c`、`d` 看四套外观。修改后重新运行 `npm run experience:build`。完整产品的本地环境见下文。两种端口组合的选择见[桌面副本指南](HANDOFF.md)。
 
 项目原创部分使用 [MIT](LICENSE)。地图、第三方图标和软件依赖见[第三方声明](THIRD_PARTY_NOTICES.md)。根清单中的 `private: true` 用于防止 npm 误发布。所有开发源文件和测试都可从此公开仓库获取。
 

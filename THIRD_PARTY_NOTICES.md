@@ -20,9 +20,13 @@
 
 `apps/web/public/rooms/` 的空房和摆家具示例图由 AI 生成，不对应任何真实房间，界面标注为 AI 图。
 
+## 字体
+
+网页标题用 [Noto Sans SC](https://github.com/notofonts/noto-cjk) 和 [Noto Serif SC](https://github.com/notofonts/noto-cjk) 的裁剪版，[SIL Open Font License 1.1](https://openfontlicense.org/)。许可原文在 [apps/web/public/fonts](apps/web/public/fonts/)。
+
 ## 软件
 
-[浏览器发行声明](apps/web/public/licenses.txt) 包含项目、React、React DOM、Scheduler、Leaflet、Lucide React 和 Zod 的许可原文。它随网站静态文件一起发布。
+[浏览器发行声明](apps/web/public/licenses.txt) 包含项目、React、React DOM、Scheduler、Leaflet、Lucide React、Zod 和两种字体的许可原文。它随网站静态文件一起发布。
 
 [应用版本锁](package-lock.json) 和 [制图工具版本锁](scripts/maps/package-lock.json) 记录依赖版本、来源、完整性与许可元数据。安装后可在各依赖包内查看完整声明。Expo 原生客户端、React Native、Prisma、Sharp、矢量解析器及随附资源沿用上游许可。发布安装包或重新打包这些依赖时也应附带实际分发版本的许可与资源声明。
 

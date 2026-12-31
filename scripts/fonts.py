@@ -1,0 +1,32 @@
+"""Cut the two display typefaces down to the characters this project uses.
+Usage: python3 scripts/fonts.py <NotoSansSC variable .ttf> <NotoSerifSC variable .ttf>
+Both are SIL Open Font License 1.1. The results are in apps/web/public/fonts."""
+import re, sys, pathlib
+from concurrent.futures import ThreadPoolExecutor
+from fontTools.ttLib import TTFont
+from fontTools.varLib.instancer import instantiateVariableFont
+from fontTools import subset
+
+root = pathlib.Path(__file__).resolve().parent.parent
+text = set(map(chr, range(32, 127))) | set('¥　、。，！？：；（）「」『』《》·…—–～・％²→←↑↓“”‘’〜ー')
+for folder in ('packages/shared/src', 'apps/web/src', 'apps/api/prisma'):
+    for f in (root / folder).rglob('*'):
+        if f.suffix in ('.ts', '.tsx') and f.name not in ('railData.ts', 'placeNames.ts'):
+            text |= set(re.findall(r'[\u3000-\u30ff\u4e00-\u9fff\uff00-\uffef]', f.read_text('utf8')))
+out = root / 'apps/web/public/fonts'
+out.mkdir(parents=True, exist_ok=True)
+def make(job):
+    source, weight, name = job
+    font = TTFont(source)
+    options = subset.Options(layout_features=['kern', 'vert', 'vrt2', 'palt', 'tnum'], hinting=False)
+    cut = subset.Subsetter(options)
+    cut.populate(text=''.join(text))
+    cut.subset(font)
+    font = instantiateVariableFont(font, {'wght': weight})
+    font.flavor = 'woff2'
+    font.save(out / (name + '.woff2'))
+    print(name, len(text), 'characters', (out / (name + '.woff2')).stat().st_size // 1024, 'KB')
+
+if __name__ == '__main__':
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(make, ((sys.argv[1], 900, 'sans-black'), (sys.argv[2], 700, 'serif-bold'))))
