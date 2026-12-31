@@ -1,3 +1,4 @@
+import { csvText } from './listingSheet.js'
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { mkdir, writeFile, readFile, unlink } from 'node:fs/promises'
 import path from 'node:path'
@@ -187,7 +188,11 @@ route(
             data.subarray(0, 5).toString() === '%PDF-' && data.subarray(-2048).includes('%%EOF'),
             'PDF 文件无效',
           )
-        else check(!data.includes(0) && !data.toString('utf8').includes('\uFFFD'), '请上传 UTF-8 CSV 文件')
+        else
+          check(
+            !data.includes(0) && !csvText(data).includes('\uFFFD'),
+            '请上传 UTF-8 或 Shift_JIS 的 CSV 文件',
+          )
         await tx.asset.update({
           where: { id },
           data: { complete: true, uploaded: true, sha256: createHash('sha256').update(data).digest('hex') },

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { test, before } from 'node:test'
 import assert from 'node:assert/strict'
 import { access, get, post, call, upload, db } from './helpers.js'
@@ -182,6 +183,15 @@ test('CSV validation, duplicate draft, extraction, ranking, agreement and source
   const made = await db.property.findUniqueOrThrow({ where: { id: checked.rows[0].propertyId } })
   assert.deepEqual([made.rent, made.layout, made.status], [76000, '1K', 'draft'])
   assert.deepEqual([...made.tags].sort(), ['foreignerOk', 'studentOk'])
+  // The template handed to agents imports as it is.
+  const sample = await upload(
+    a,
+    'property',
+    await readFile(new URL('../../../docs/partner/iesora-listing-sample.csv', import.meta.url)),
+    'text/csv',
+  )
+  const template = await post('/partner/properties/import', { fileKey: sample.fileKey }, a)
+  assert.deepEqual([template.rows.length, template.rows[0].errors], [1, []])
   const { csvText } = await import('../src/listingSheet.js')
   assert.equal(csvText(Buffer.from([0x95, 0xa8, 0x8c, 0x8f, 0x96, 0xbc])), '物件名')
   // Homes that turn tenants from abroad away cannot be submitted.

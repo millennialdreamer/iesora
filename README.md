@@ -163,6 +163,7 @@ iesora/
 ## 4. 录入、运营和接口
 
 - **录入**　在 `/partner/properties/import` 贴文字或上传图纸，检查识别结果、缺失项和重复提示，再保存草稿。文字可试用「物件名：海风馆 月租 7.6万 管理費 4000 1K 23.6㎡ 早稲田 徒歩5分」。解析服务为桩，文字会退回规则识别，图片只返回演示值，不访问外部链接。没有人工审核不会发布。改已发布的标题、租金、管理费、面积、户型、车站或照片会回到审核队列。
+- **中介房源表**　把[日文房源表](docs/partner/iesora-listing-sheet.xlsx)发给中介填写，存成 CSV 后在后台导入。填站名即可，不用编号；Excel 默认的日文编码也能读。「外国籍可」不是「可」的行不收。
 - **CSV**　在数据库启动后执行 `npm run csv:sample`，终端会输出一个含真实本地车站 UUID 的示例文件路径。文件为 UTF-8，最多 200 条、2 MB，`tags` 用竖线连接，`line` 是路线名称。也可将 `stations`、`photos`、`costItems` 作为转义后的 JSON 列传入。成功行单独保存为草稿，失败行返回行号和错误。
 - **文件**　先请求 `POST /files/presign`，按返回 URL 用匹配的 Content-Type 直传原始字节，再请求 `POST /files/{fileKey}/complete`。图片不超过 8 MB，PDF 不超过 10 MB。400/1200 像素 WebP 由服务端生成，不带原图 EXIF。合同、证据、执照与聊天附件需要权限，`GET /files/{fileKey}/url` 生成 5 分钟临时链接。
 - **鉴权**　业务请求使用 `Authorization: Bearer <accessToken>`。15 分钟后通过 `POST /auth/refresh` 轮换 30 天 HttpOnly Cookie。Web 使用同源代理，跨源请求需要携带凭证。生产须启用 HTTPS，同站部署前后端。新用户只能自动注册为租客。中介提交营业执照并审核通过后才能访问工作台。管理员必须验证动态口令。
