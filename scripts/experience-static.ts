@@ -17,7 +17,8 @@ for (const text of ['millennialdreamer', 'OpenStreetMap', 'Leaflet', 'Lucide', '
   assert(notices.includes(text), 'Missing license or attribution for ' + text)
 }
 const paths = new Map([
-  ['rent', '东京留学生找房地图'],
+  ['home', '认识住晴'],
+  ['rent', '按学校找房的地图'],
   ['compare', '房源对比'],
   ['schools', '按学校找房'],
   ['me', '本机记录'],

@@ -27,7 +27,9 @@ import '../finder.css'
 import { ThemeButton, useTheme } from '../theme'
 import './experience.css'
 import '../ui.css'
+import City from '../city/City'
 import '../looks/looks.css'
+import '../looks/city.css'
 
 const noop = () => {}
 function Language() {
@@ -148,7 +150,7 @@ export function Experience() {
   const page = raw.replace(/\/+$/, '') || '/'
   const [, section, id, sub] = page.split('/')
   const school = section === 'schools' && id ? schools.find((s) => s.id === id) : undefined
-  const front = page === '/'
+  const city = page === '/'
   const atlas = page === '/rent' || !!school
   const listing = section === 'rent' && id ? homes.find((h) => h.id === id) : undefined
   const agent = section === 'agents' ? agents.find((a) => a.id === id) : undefined
@@ -248,53 +250,60 @@ export function Experience() {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang
     document.title = (listing?.title ?? (page === '/compare' ? c.compareTitle : c.find)) + ' · 住晴 Iesora'
   }, [page, lang, listing])
-  const content = front ? (
-    <Home />
-  ) : atlas ? (
-    <AtlasPage query={query} schoolId={school?.id} />
-  ) : listing ? (
-    sub === 'costs' ? (
-      <FeeView home={listing} />
-    ) : (
-      <Listing
-        key={listing.id}
-        home={listing}
-        add={(entry) => {
-          if (!save({ entries: [entry, ...data.entries].slice(0, 100) })) toast(volatile)
-        }}
+  const content =
+    page === '/home' ? (
+      <Home />
+    ) : atlas ? (
+      <AtlasPage query={query} schoolId={school?.id} />
+    ) : listing ? (
+      sub === 'costs' ? (
+        <FeeView home={listing} />
+      ) : (
+        <Listing
+          key={listing.id}
+          home={listing}
+          add={(entry) => {
+            if (!save({ entries: [entry, ...data.entries].slice(0, 100) })) toast(volatile)
+          }}
+        />
+      )
+    ) : page === '/schools' ? (
+      <Schools query={query} />
+    ) : page === '/compare' ? (
+      <AtlasCompare query={query} />
+    ) : page === '/me' || page === '/me/favorites' ? (
+      <DevicePage
+        saved={page === '/me/favorites'}
+        entries={data.entries}
+        remove={(id) => save({ entries: data.entries.filter((r) => r.id !== id) })}
       />
+    ) : page === '/agents' ? (
+      <Agents />
+    ) : agent ? (
+      <div className="flow">
+        <h1>{agent.company}</h1>
+        <p>
+          {t('credit')} {agent.creditScore}　{t('deals')} {agent.dealCount}
+        </p>
+        <p className="small muted">{creditNote[lang]}</p>
+        {!agent.reviewCount && <p className="note">{noReviews[lang]}</p>}
+        <Homes items={homes.filter((h) => h.agentId === agent.id)} />
+      </div>
+    ) : (section === 'guide' && guideSlugs.includes(id ?? '')) || page === '/rental-statement' ? (
+      <Article page={section!} slug={id ?? ''} />
+    ) : (
+      <Empty>
+        <SiteLink className="link" href="/">
+          {c.back}
+        </SiteLink>
+      </Empty>
     )
-  ) : page === '/schools' ? (
-    <Schools query={query} />
-  ) : page === '/compare' ? (
-    <AtlasCompare query={query} />
-  ) : page === '/me' || page === '/me/favorites' ? (
-    <DevicePage
-      saved={page === '/me/favorites'}
-      entries={data.entries}
-      remove={(id) => save({ entries: data.entries.filter((r) => r.id !== id) })}
-    />
-  ) : page === '/agents' ? (
-    <Agents />
-  ) : agent ? (
-    <div className="flow">
-      <h1>{agent.company}</h1>
-      <p>
-        {t('credit')} {agent.creditScore}　{t('deals')} {agent.dealCount}
-      </p>
-      <p className="small muted">{creditNote[lang]}</p>
-      {!agent.reviewCount && <p className="note">{noReviews[lang]}</p>}
-      <Homes items={homes.filter((h) => h.agentId === agent.id)} />
-    </div>
-  ) : (section === 'guide' && guideSlugs.includes(id ?? '')) || page === '/rental-statement' ? (
-    <Article page={section!} slug={id ?? ''} />
-  ) : (
-    <Empty>
-      <SiteLink className="link" href="/">
-        {c.back}
-      </SiteLink>
-    </Empty>
-  )
+  if (city)
+    return (
+      <Context.Provider value={shell}>
+        <City />
+      </Context.Provider>
+    )
   return (
     <Context.Provider value={shell}>
       <Header atlas={atlas} active={active} detail={detail} share={() => share(true)} />

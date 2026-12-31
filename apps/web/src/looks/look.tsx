@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Palette } from 'lucide-react'
 import { lookName, looks, pick, type Look } from '@iesora/shared'
 import { readDevice, saveDevice, useDeviceStore } from '../device'
+import { appPath } from '../sitePaths'
 import { useShell } from '../state'
 
 const isLook = (x: unknown): x is Look => looks.includes(x as Look)
@@ -20,7 +21,10 @@ if (typeof document !== 'undefined') {
   const { look, theme } = readDevice()
   document.documentElement.dataset.look = isLook(look) ? look : 'b'
   document.documentElement.dataset.theme =
-    theme ?? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    theme ??
+    (appPath(location.pathname) === '/' || window.matchMedia?.('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light')
 }
 /** Inside the app, the map takes the app's appearance without touching the one saved for the website. */
 export const LentLook = createContext<Look | undefined>(undefined)

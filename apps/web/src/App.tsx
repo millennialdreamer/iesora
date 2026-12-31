@@ -51,6 +51,8 @@ import './atlas/atlas.css'
 import './finder.css'
 import './ui.css'
 import './looks/looks.css'
+import './looks/city.css'
+const City = lazy(() => import('./city/City'))
 const Rentals = lazy(() => import('./atlas/AtlasPage'))
 const Workspace = lazy(() => import('./Workspace'))
 const Lease = lazy(() => import('./Lease'))
@@ -174,7 +176,7 @@ function RedirectLogin() {
 function Page({ path, query }: { path: string; query: string }) {
   const { user, t, features } = useShell()
   const [page = '', sub = '', id = '', action = ''] = path.split('/')
-  if (!page) return <Home />
+  if (page === 'home') return <Home />
   if (page === 'shared' && sub) return <SharedPage key={sub} id={sub} />
   if (page === 'compare') return <AtlasCompare query={query} />
   if (path === 'me/stays' || path.startsWith('me/stays/'))
@@ -468,6 +470,10 @@ export function App() {
     <Context.Provider value={ctx}>
       {page === 'map' ? (
         <MapOnly id={sub} />
+      ) : !page ? (
+        <Suspense fallback={<Loading />}>
+          <City />
+        </Suspense>
       ) : (
         <>
           <Header page={page} atlas={atlas} />

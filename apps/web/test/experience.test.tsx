@@ -19,6 +19,7 @@ beforeEach(() => {
   localStorage.clear()
   sessionStorage.clear()
   vi.stubGlobal('scrollTo', vi.fn())
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   vi.stubGlobal(
     'fetch',
     vi.fn(() => {
@@ -99,7 +100,7 @@ test('Share URL allowlist drops activity, notes and untrusted query parameters',
   )
 })
 test('First page shows the live map, sample homes and school search, and every link stays inside the demo', async () => {
-  open('/')
+  open('/home')
   expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy()
   await waitFor(() => expect(screen.getAllByRole('button', { name: /¥\d+,000/ }).length).toBeGreaterThan(5))
   expect(document.querySelector('.front-peek')?.getAttribute('href')).toBe('/rent/' + first.id)
@@ -109,7 +110,7 @@ test('First page shows the live map, sample homes and school search, and every l
   expect(location.pathname).toBe('/guide/online-viewing')
   expect(document.querySelector('h1')?.textContent).toBe(guides.zh[1]!.title)
   cleanup()
-  open('/')
+  open('/home')
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: '早稻田大学' } })
   fireEvent.submit(screen.getByRole('search'))
   expect(location.pathname).toBe('/rent')
@@ -177,7 +178,7 @@ test('Cold comparison and disabled storage keep browsing available', async () =>
   await waitFor(() => expect(card.getAttribute('aria-pressed')).toBe('true'))
 })
 test('Four appearances switch at once, are remembered, and carry the same homes', async () => {
-  open('/')
+  open('/home')
   const heading = () => document.querySelector('h1')?.textContent
   const seen = new Set([heading()])
   for (const [name, look] of [
@@ -199,4 +200,37 @@ test('Four appearances switch at once, are remembered, and carry the same homes'
   expect(await screen.findByRole('heading', { name: first.title })).toBeTruthy()
   expect(document.documentElement.dataset.look).toBe('d')
   expect(await screen.findByText('太阳几点照进来')).toBeTruthy()
+})
+test('The front page is the map: conditions, near misses, suggestions and the link stay in step', async () => {
+  open('/')
+  const score = () =>
+    screen.getByRole('button', { name: /套(合适|房亮着)/ }).textContent!.replace(/[^\d]/g, '')
+  expect(score()).toBe('9000')
+  expect(document.documentElement.dataset.theme).toBe('dark')
+  const box = screen.getByRole('combobox', { name: '搜索' })
+  fireEvent.focus(box)
+  fireEvent.change(box, { target: { value: '到新宿30分钟直达 8万以内 步行5分' } })
+  fireEvent.keyDown(box, { key: 'Enter' })
+  expect(await button('新宿')).toBeTruthy()
+  await waitFor(() => expect(Number(score())).toBeLessThan(1000))
+  const before = Number(score())
+  expect(before).toBeGreaterThan(100)
+  await waitFor(() => expect(location.hash).toContain('budget'))
+  const more = await button(/^预算到 9万\s*\+\d+$/),
+    gain = Number(more.textContent!.match(/\+(\d+)/)![1])
+  fireEvent.click(more)
+  await waitFor(() => expect(Number(score())).toBe(before + gain))
+  fireEvent.click(screen.getByRole('button', { name: /^房子$/ }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^钢筋混凝土/ }))
+  await waitFor(() => expect(Number(score())).toBeLessThan(before + gain))
+  fireEvent.click(screen.getByRole('button', { name: /套差一点/ }))
+  const card = document.querySelector<HTMLElement>('.cy-card[data-near]')!
+  await waitFor(() => expect(document.querySelector('.cy-card:not([data-near])')).toBeNull())
+  fireEvent.click(card)
+  const home = await screen.findByRole('complementary', { name: '房源' })
+  expect(home.dataset.state).toBe('1')
+  fireEvent.click(within(home).getByRole('button', { name: /放宽到它也亮/ }))
+  await waitFor(() => expect(home.dataset.state).toBe('2'))
+  fireEvent.click(screen.getByRole('button', { name: '全部清除' }))
+  await waitFor(() => expect(score()).toBe('9000'))
 })
