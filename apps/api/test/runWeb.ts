@@ -19,18 +19,22 @@ try {
   sockets = attachSockets(server)
   await once(server, 'listening')
   const api = 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/api/v1'
-  const child = spawn('vitest', ['run', '--maxWorkers', '1', '--minWorkers', '1'], {
-    cwd: '../web',
-    stdio: 'inherit',
-    env: {
-      ...process.env,
-      VITE_API_URL: api,
-      API_ORIGIN: new URL(api).origin,
-      EXPO_PUBLIC_API_URL: api,
-      IESORA_TEST_OTP: await currentOtp(),
-      DEBUG_PRINT_LIMIT: '1300',
+  const child = spawn(
+    'vitest',
+    ['run', '--maxWorkers', '1', '--minWorkers', '1', ...process.argv.slice(2)],
+    {
+      cwd: '../web',
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        VITE_API_URL: api,
+        API_ORIGIN: new URL(api).origin,
+        EXPO_PUBLIC_API_URL: api,
+        IESORA_TEST_OTP: await currentOtp(),
+        DEBUG_PRINT_LIMIT: '1300',
+      },
     },
-  })
+  )
   const [code] = await once(child, 'exit')
   if (code !== 0) process.exitCode = 1
 } finally {

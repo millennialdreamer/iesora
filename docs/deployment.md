@@ -23,14 +23,14 @@ python3 -m http.server 5178 --bind 127.0.0.1 --directory .local/pages-preview
 
 打开 [项目子路径](http://127.0.0.1:5178/iesora-campus/)。根路径版可以另开终端执行 `npm run experience:preview` 并访问 [5177](http://127.0.0.1:5177/)。预览只供开发检查。两个构建可分别发布，不需要给静态服务器设置数据库 URL。
 
-- [静态构建器](../scripts/experience-static.ts) 为房源详情、费用、学校、对比等生成 607 个可直接刷新和分享的 HTML 入口，并核对本地底图、授权声明、文件白名单与安全策略。公开构建不读取 `.env`，没有登录入口、账户 API 和后台。浏览器用本地存储保存收藏与模拟记录。
+- [静态构建器](../scripts/experience-static.ts) 为房源详情、费用、学校、对比等生成 609 个可直接刷新和分享的 HTML 入口，并核对本地底图、授权声明、文件白名单与安全策略。公开构建不读取 `.env`，没有登录入口、账户 API 和后台。浏览器用本地存储保存收藏与模拟记录。
 - 公开版地图在示例区域使用随站分发的 12 张重绘底图。高倍缩放、超出覆盖范围或本地图块不可用时尝试加载 OSM 在线细节，受访问网络影响。使用者打开站点会向托管方请求静态文件，在线地图也可能请求相应图块。模拟咨询和预约不提交服务器。
 - 克隆项目到自己的 GitHub Pages 时，若仓库名变化，修改 `package.json` 中 `experience:pages` 的 `--base` 和 `--outDir`、静态构建器的输出路径与断言，同步更换文档入口及二维码。根域名站点直接用根路径构建。
 - [GitHub Pages 使用范围](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) 适用于该静态演示。真实业务与交易使用独立的安全服务环境。
 
 ## 更新当前两个站点
 
-源码提交不会自动更新演示站。保持两个仓库独立。以下步骤供拥有对应站点写权限的维护者执行。先核对目标分支、来源、变更和许可。
+源码提交不会自动更新演示站。保持两个仓库独立。公开站用一条命令更新：先 `npm run publish:site` 看会变什么，同意后 `npm run publish:site -- --push`。脚本是 [publish.sh](../scripts/dev/publish.sh)，静态库克隆在 `.local/iesora-campus/`。下面是手动步骤，供拥有对应站点写权限的维护者执行。先核对目标分支、来源、变更和许可。
 
 1. 在源码目录执行 `npm run experience:test` 和 `npm run experience:pages`，确认测试和构建白名单通过。
 2. 将 [iesora-campus](https://github.com/millennialdreamer/iesora-campus) 克隆到源码仓库之外的空目录。只同步 `.local/pages-preview/iesora-campus/` 里的静态文件到分支 `main` 根目录。保留该目录的 `.git`，逐项核对旧哈希资源和失效路径。不要复制源码根目录、生产 API 包或任何环境文件。

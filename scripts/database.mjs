@@ -85,7 +85,8 @@ if (!running())
       host +
       ' -p ' +
       port +
-      ' -c unix_socket_directories= -c max_connections=30 -c shared_buffers=24MB',
+      ' -c unix_socket_directories= -c shared_buffers=24MB -c max_connections=' +
+      (Number(process.env.IESORA_PG_CONNECTIONS) || 30),
     '-w',
     'start',
   ])

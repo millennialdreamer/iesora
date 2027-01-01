@@ -52,6 +52,9 @@
     "desk:mobile": "EXPO_PUBLIC_API_URL=http://127.0.0.1:4311/api/v1 EXPO_PUBLIC_MAP_URL=http://127.0.0.1:5174 npm run desk:web -w @iesora/mobile",
     "preexperience:build": "npm run shared",
     "preexperience:pages": "npm run shared",
+    "look": "node scripts/dev/look.mjs",
+    "check:fast": "scripts/dev/check.sh",
+    "publish:site": "scripts/dev/publish.sh",
     "maps:draw": "node scripts/draw-tokyo.mjs --refresh",
     "maps:check": "node scripts/draw-tokyo.mjs --check"
   },

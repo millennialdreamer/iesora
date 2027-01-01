@@ -6,7 +6,7 @@
 
 ## 在线查看和接手
 
-**[打开找房地图](https://millennialdreamer.github.io/iesora-campus/)** · [海外备用站](https://iesora-campus.cris-john.chatgpt.site/) · [扫码分享](docs/share-qr.png) · [开发交接](HANDOFF.md) · [设计说明](docs/design.md) · [部署与回滚](docs/deployment.md)
+**[打开找房地图](https://millennialdreamer.github.io/iesora-campus/)** · [海外备用站](https://iesora-campus.cris-john.chatgpt.site/) · [扫码分享](docs/share-qr.png) · [接手先读](AGENTS.md) · [开发交接](HANDOFF.md) · [设计说明](docs/design.md) · [部署与回滚](docs/deployment.md)
 
 公众体验版免登录，支持中、日、英三语。公开版有 272 套虚构示例房源，分布在东京 83 个车站周边，全部设定为外国人可租。平台只收外国人可租的房源。真实在租的房可点「去 SUUMO 看」跳到该站同区、同租金的搜索页，本项目不抓取也不复制它的内容。可以筛选、拖地图、看费用和比较房源。咨询与预约仅在访客自己的浏览器中模拟，公开站没有账号、后台接口或服务器收件箱。完整的租客、中介、管理员流程在此源码库中，按下方步骤本地运行。
 
