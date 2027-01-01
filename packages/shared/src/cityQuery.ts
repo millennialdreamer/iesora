@@ -117,10 +117,12 @@ export function readSentence(
   s = s.replace(/直达|直達|直通|不换乘|direct/g, ' ')
   if (swap) s = s.replace(swap[0], ' ')
   const trip =
-    s.match(/(?:到|去|离|通勤到?|to )\s*([^\s\d]{1,16}?)\s*(?:站|駅)?\s*(\d+)\s*(?:分钟?|min\w*)/) ??
-    s.match(/([^\s\d]{1,16}?)\s*(?:站|駅)?\s*(?:まで|から)\s*(\d+)\s*分/) ??
-    s.match(/(\d+)\s*(?:分钟?|min\w*)\s*(?:内|以内)?\s*(?:到|去|to )\s*([^\s\d]{1,16})/) ??
-    s.match(/(?:到|去|to )\s*([^\s\d]{1,16})/)
+    s.match(
+      /(?:到|去|离|通勤到?|to )\s*([^\s\d,]{1,32}(?:\s+[a-z.-]{1,32}){0,5})\s*,?\s*(\d+)\s*(?:分钟?|min\w*)/,
+    ) ??
+    s.match(/([^\s\d,]{1,32}?)\s*(?:まで|から)\s*(\d+)\s*分/) ??
+    s.match(/(\d+)\s*(?:分钟?|min\w*)\s*(?:内|以内)?\s*(?:到|去|to )\s*([^\s\d,]{1,32}(?:\s+station)?)/) ??
+    s.match(/(?:到|去|to )\s*([^\s\d,]{1,32}(?:\s+station)?)/)
   if (trip) {
     const [name, minutes] = /^\d+$/.test(trip[1]!) ? [trip[2]!, trip[1]!] : [trip[1]!, trip[2]]
     const at = lookup.destination(name)

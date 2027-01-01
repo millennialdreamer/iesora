@@ -11,7 +11,7 @@ import { landmarks, say } from './cityWords.js'
 import { localized, stopOf, yen, type Lang, type Property, type School, type Station } from './domain.js'
 import { pick } from './finderText.js'
 import { confirmedDays, matchHomes, STALE_DAYS } from './find.js'
-import { findPlaces, foldText } from './placeNames.js'
+import { placeScore, foldText } from './placeNames.js'
 import { knownInitial } from './atlasBudget.js'
 import type { Catalog } from './inventory.js'
 
@@ -19,49 +19,56 @@ export type OrderBy = 'smart' | 'latest' | 'select'
 export function choosePin(place: School | Station, lang: Lang): DestinationPin {
   return { id: place.id, name: localized(place, lang), lat: place.lat, lng: place.lng }
 }
-export function searchPins(c: Catalog, q: string, lang: Lang) {
-  const term = q.trim()
-  const schools = term ? findPlaces(c.schools, term) : c.schools
-  const stations = term ? findPlaces(c.stations, term) : []
-  const seen = new Set<string>()
-  const keyword = foldText(term)
-  const marks = keyword
-    ? landmarks.flatMap((p, id) =>
-        foldText([...p.name, p.words].join(' ')).includes(keyword)
-          ? [{ id: 'landmark-' + id, name: say(p.name, lang), lat: p.lat, lng: p.lng, school: false }]
-          : [],
-      )
-    : []
-  const known = [...schools.slice(0, 4), ...stations.slice(0, 12)]
-    .filter((p) => {
-      if (seen.has(p.nameJa)) return false
+// Compare destinations together. A school whose name merely starts with 新宿 cannot outrank 新宿駅.
+// A station suffix disambiguates names such as 早稻田, also a common university alias.
+function rankedPins(c: Catalog, query: string, lang: Lang) {
+  const raw = query.trim()
+  const term = raw.replace(/(?:车站|車站|[站駅驛]|\s+station)$/i, '').trim()
+  const stationOnly = term !== raw
+  if (!term)
+    return stationOnly
+      ? []
+      : c.schools.slice(0, 4).map((p) => ({ score: 1, pin: choosePin(p, lang), school: true }))
+  const candidates: { score: number; pin: DestinationPin; school: boolean }[] = []
+  const add = (places: (School | Station)[], school: boolean) => {
+    const seen = new Set<string>()
+    for (const p of places) {
+      const score = placeScore(p, term)
+      if (score === undefined || seen.has(p.nameJa)) continue
       seen.add(p.nameJa)
-      return true
-    })
+      candidates.push({ score, school, pin: choosePin(p, lang) })
+    }
+  }
+  if (!stationOnly) add(c.schools, true)
+  add(c.stations, false)
+  if (!stationOnly) {
+    const keyword = foldText(term)
+    if (keyword)
+      landmarks.forEach((p, id) => {
+        if (!foldText([...p.name, p.words].join(' ')).includes(keyword)) return
+        const exact = p.name.some((n) => foldText(n) === keyword)
+        candidates.push({
+          score: exact ? 0 : 2,
+          school: false,
+          pin: { id: 'landmark-' + id, name: say(p.name, lang), lat: p.lat, lng: p.lng },
+        })
+      })
+  }
+  candidates.sort((a, b) => a.score - b.score)
+  const best = candidates[0]?.score ?? 4
+  let schools = 0
+  return candidates
+    .filter(({ score, school }) => (score < 4 || best === 4) && (!school || ++schools <= 4))
     .slice(0, 8)
-    .map((p) => ({ ...choosePin(p, lang), school: 'propertyCount' in p }))
-  return [...known.slice(0, 4), ...marks, ...known.slice(4)].slice(0, 8)
+}
+export function searchPins(c: Catalog, q: string, lang: Lang) {
+  return rankedPins(c, q, lang).map(({ pin, school }) => ({ ...pin, school }))
 }
 export function typedSearch(c: Catalog, q: string, lang: Lang, old: Preferences): Preferences {
   const text = q.trim()
   if (!text) return primaryDestination(old)
-  const key = foldText(text.replace(/(?:车站|車站|站|駅|\s+station)$/i, ''))
-  const exact = (p: School | Station) =>
-    [p.nameZh, p.nameJa, 'nameEn' in p ? p.nameEn : null, ...p.aliases].some(
-      (s) => s && foldText(s) === key,
-    )
-  const school = c.schools.find(exact) ?? c.stations.find(exact)
-  if (school) return primaryDestination(old, choosePin(school, lang))
-  const mark = landmarks.findIndex((p) => p.name.some((n) => foldText(n) === key))
-  if (mark >= 0) {
-    const entry = landmarks[mark]!
-    return primaryDestination(old, {
-      id: 'landmark-' + mark,
-      name: say(entry.name, lang),
-      lat: entry.lat,
-      lng: entry.lng,
-    })
-  }
+  const first = rankedPins(c, text, lang)[0]
+  if (first?.score === 0) return primaryDestination(old, first.pin)
   return sentence(c, text, lang, old) ?? { ...primaryDestination(old), text }
 }
 export function withTrip(home: Property, target?: DestinationPin) {
@@ -310,9 +317,7 @@ function sentence(c: Catalog, text: string, lang: Lang, old: Preferences): Prefe
   let pin: DestinationPin | undefined
   const parsed = readSentence(words, nothing, {
     destination(name) {
-      const first = searchPins(c, name, lang)[0]
-      if (!first) return undefined
-      pin = { id: first.id, name: first.name, lat: first.lat, lng: first.lng }
+      pin = rankedPins(c, name, lang)[0]?.pin
       return pin
     },
     region(word) {

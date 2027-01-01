@@ -654,7 +654,7 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
             )}
             <button className="iv-list-toggle" onClick={() => showList(!list)}>
               {list ? <MapIcon size={17} /> : <List size={17} />}
-              {list ? t('map') : t('list')}
+              {list ? l('地图', '地図', 'Map') : t('list')}
             </button>
           </div>
         </div>

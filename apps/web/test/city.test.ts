@@ -9,6 +9,7 @@ import {
   selectMapHomes,
   mapSpotlight,
   typedSearch,
+  searchPins,
   withDestinations,
   withoutDestination,
 } from '@iesora/shared'
@@ -348,6 +349,33 @@ describe('Shared Explore rules', () => {
   })
 })
 
+it('distinguishes exact stations from school prefixes and explicit station names from university aliases', () => {
+  const c = samples()
+  for (const [q, name, minutes] of [
+    ['到新宿 30 分钟直达 步行 8 分', '新宿', 30],
+    ['東京駅まで25分', '東京', 25],
+    ['to Shinjuku Station 20 min', '新宿', 20],
+    ['到早稻田站35分钟', '早稲田', 35],
+    ['早稲田駅まで40分', '早稲田', 40],
+    ['to Waseda Station 25 min', '早稲田', 25],
+  ] as const) {
+    const expected = c.stations.find((p) => p.nameJa === name)!
+    expect(expected).toBeTruthy()
+    const parsed = typedSearch(c, q, 'zh', {})
+    expect(parsed.target?.id, q).toBe(expected.id)
+    expect(parsed.commute, q).toBe(minutes)
+  }
+  for (const q of ['早稻田站', '早稲田駅', 'Waseda Station', '新宿', '新宿駅', 'Shinjuku', '東京']) {
+    const top = searchPins(c, q, 'zh')[0]!
+    expect(top.school, q).toBe(false)
+    expect(typedSearch(c, q, 'zh', {}).target?.id, q).toBe(top.id)
+  }
+  for (const q of ['早稻田大学', '新宿日本语学校', '东京大学']) {
+    const university = c.schools.find((s) => s.nameZh === q)!
+    expect(typedSearch(c, '到' + q + '25分钟', 'zh', {}).target?.id, q).toBe(university.id)
+  }
+})
+
 it('understands the same commute, budget and amenity phrase on home and map', () => {
   const c = samples()
   for (const [q, lang] of [
@@ -364,7 +392,7 @@ it('understands the same commute, budget and amenity phrase on home and map', ()
       walk: 5,
       tags: ['noKeyMoney'],
     })
-    expect(f.target).toBeTruthy()
+    expect(f.target?.id).toBe(c.stations.find((station) => station.nameJa === '新宿')!.id)
     expect(f.text).toBeUndefined()
   }
   expect(typedSearch(c, '入住预算30万 月支出8万', 'zh', {})).toMatchObject({

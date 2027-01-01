@@ -4,6 +4,8 @@
 
 ## 现在到哪里了
 
+- 2027-01-02 统一地图。Web 和 Expo 的整句搜索与目的地列表使用同一套匹配，输入车站后缀可明确选择对应站点。发布前重跑 144 项测试。入口和复现步骤见[地图验收](docs/acceptance.md)。
+
 - 3.0 初次发布（2027-01-01），功能源码 `b19eb55`，GitHub Pages `640725e`，[海外备用站](https://iesora-campus.cris-john.chatgpt.site/) 为 Sites 第 3 版。接手看 [3.0 界面与运行](docs/v3.md) 和 [验收记录](docs/acceptance.md)。源码与 GitHub Pages 分仓发布。
 - [3.0 公开体验站](https://millennialdreamer.github.io/iesora-campus/) 免登录。首页为好房推荐，地图是第二个入口。首页和地图共用六组筛选，`/city` 旧书签转到 `/explore`。点「自定义」临时只看一个条件，再点月支出或入住费用恢复。公开站只有虚构样例和访客本地记录。
 - 负责人要什么、否定过什么、还剩什么，都在 [docs/direction.md](docs/direction.md)。**改界面之前一定先读。**
