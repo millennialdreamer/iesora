@@ -1,47 +1,21 @@
-import { z } from 'zod'
+import { cityPreferences, readSentence, nothing } from './cityQuery.js'
+import { geoOptions } from './filterSections.js'
 import {
-  isCalendarDate,
-  localized,
-  stopOf,
-  tags,
-  yen,
-  type Lang,
-  type Property,
-  type School,
-  type Station,
-} from './domain.js'
+  finderPreferences,
+  primaryDestination,
+  type DestinationPin,
+  type Preferences,
+} from './preferences.js'
+import { matchCriteria, routeTo, type FoundHome } from './matches.js'
+import { landmarks, say } from './cityWords.js'
+import { localized, stopOf, yen, type Lang, type Property, type School, type Station } from './domain.js'
 import { pick } from './finderText.js'
 import { confirmedDays, matchHomes, STALE_DAYS } from './find.js'
 import { findPlaces, foldText } from './placeNames.js'
 import { knownInitial } from './atlasBudget.js'
-import { schoolTrip } from './rail.js'
 import type { Catalog } from './inventory.js'
 
-export const pinSchema = z.object({
-  id: z.string().max(100),
-  name: z.string().trim().min(1).max(80),
-  lat: z.number().min(-85).max(85),
-  lng: z.number().min(-180).max(180),
-})
-export type DestinationPin = z.infer<typeof pinSchema>
-const price = z.number().int().positive().max(1000000000).optional()
-export const finderPreferences = z.object({
-  text: z.string().trim().max(120).optional(),
-  target: pinSchema.optional(),
-  monthly: price,
-  initial: price,
-  walk: price,
-  commute: price,
-  size: price,
-  layout: z.string().max(12).optional(),
-  tags: z.array(z.enum(tags)).max(20).optional(),
-  date: z.string().refine(isCalendarDate).optional(),
-})
-export type Preferences = z.infer<typeof finderPreferences>
 export type OrderBy = 'smart' | 'latest' | 'select'
-export function preferenceCount(f: Preferences) {
-  return Object.values(f).filter((v) => (Array.isArray(v) ? v.length : !!v)).length
-}
 export function choosePin(place: School | Station, lang: Lang): DestinationPin {
   return { id: place.id, name: localized(place, lang), lat: place.lat, lng: place.lng }
 }
@@ -50,7 +24,15 @@ export function searchPins(c: Catalog, q: string, lang: Lang) {
   const schools = term ? findPlaces(c.schools, term) : c.schools
   const stations = term ? findPlaces(c.stations, term) : []
   const seen = new Set<string>()
-  return [...schools.slice(0, 4), ...stations.slice(0, 12)]
+  const keyword = foldText(term)
+  const marks = keyword
+    ? landmarks.flatMap((p, id) =>
+        foldText([...p.name, p.words].join(' ')).includes(keyword)
+          ? [{ id: 'landmark-' + id, name: say(p.name, lang), lat: p.lat, lng: p.lng, school: false }]
+          : [],
+      )
+    : []
+  const known = [...schools.slice(0, 4), ...stations.slice(0, 12)]
     .filter((p) => {
       if (seen.has(p.nameJa)) return false
       seen.add(p.nameJa)
@@ -58,35 +40,34 @@ export function searchPins(c: Catalog, q: string, lang: Lang) {
     })
     .slice(0, 8)
     .map((p) => ({ ...choosePin(p, lang), school: 'propertyCount' in p }))
+  return [...known.slice(0, 4), ...marks, ...known.slice(4)].slice(0, 8)
 }
 export function typedSearch(c: Catalog, q: string, lang: Lang, old: Preferences): Preferences {
   const text = q.trim()
-  if (!text) return { ...old, text: undefined, target: undefined, commute: undefined }
+  if (!text) return primaryDestination(old)
   const key = foldText(text.replace(/(?:车站|車站|站|駅|\s+station)$/i, ''))
   const exact = (p: School | Station) =>
     [p.nameZh, p.nameJa, 'nameEn' in p ? p.nameEn : null, ...p.aliases].some(
       (s) => s && foldText(s) === key,
     )
   const school = c.schools.find(exact) ?? c.stations.find(exact)
-  return school
-    ? { ...old, target: choosePin(school, lang), text: undefined, commute: old.commute ?? 30 }
-    : { ...old, text, target: undefined, commute: undefined }
-}
-const journeys = new WeakMap<Property, Map<string, ReturnType<typeof schoolTrip>>>()
-export function withTrip(home: Property, target?: DestinationPin) {
-  if (!target) return home
-  const key = target.lat + ',' + target.lng
-  let cache = journeys.get(home)
-  if (!cache) journeys.set(home, (cache = new Map()))
-  let trip = cache.get(key)
-  if (!trip) {
-    trip = schoolTrip(home, target)
-    if (cache.size >= 5) cache.clear()
-    cache.set(key, trip)
+  if (school) return primaryDestination(old, choosePin(school, lang))
+  const mark = landmarks.findIndex((p) => p.name.some((n) => foldText(n) === key))
+  if (mark >= 0) {
+    const entry = landmarks[mark]!
+    return primaryDestination(old, {
+      id: 'landmark-' + mark,
+      name: say(entry.name, lang),
+      lat: entry.lat,
+      lng: entry.lng,
+    })
   }
-  return { ...home, trip }
+  return sentence(c, text, lang, old) ?? { ...primaryDestination(old), text }
 }
-export type ResultHome = { home: Property; gap: number; unknown: boolean; score: number; age: number }
+export function withTrip(home: Property, target?: DestinationPin) {
+  return target ? { ...home, trip: routeTo(home, { target }) } : home
+}
+export type ResultHome = { home: FoundHome; gap: number; unknown: boolean; score: number; age: number }
 export function discoverHomes(
   homes: Property[],
   filter: Preferences,
@@ -97,10 +78,6 @@ export function discoverHomes(
   const f = filter
   const filtered = matchHomes(homes, {
     q: f.text,
-    layouts: f.layout ? [f.layout] : [],
-    walkMax: f.walk,
-    sizeMin: f.size,
-    tags: f.tags,
     moveIn: f.date,
     sort: 'newest',
     mode: 'all',
@@ -112,10 +89,12 @@ export function discoverHomes(
       liked.add(p.city)
       layouts.add(p.layout)
     }
+  const match = matchCriteria(f, now)
   const rows: ResultHome[] = []
   for (const item of filtered) {
-    const home = withTrip(item, f.target)
-    if (f.commute && home.trip && home.trip.minutes > f.commute) continue
+    if (f.date && !item.availableFrom) continue
+    const home = match(item)
+    if (!home) continue
     const age = confirmedDays(home, now)
     const initial = knownInitial(home),
       unknown = !!f.initial && initial === undefined
@@ -131,7 +110,7 @@ export function discoverHomes(
       Math.max(0, home.monthly - (f.monthly ?? Infinity)) +
       Math.max(0, (initial ?? 0) - (f.initial ?? Infinity))
     const score =
-      (home.trip ? Math.min(home.trip.minutes, 120) * 1.2 : 0) +
+      (home.routes?.reduce((sum, t) => sum + Math.min(t.minutes, 120) * 1.2, 0) ?? 0) +
       Math.min(40, age) * 1.8 +
       (age > STALE_DAYS ? 28 : 0) +
       home.walkMin * 1.4 +
@@ -313,4 +292,65 @@ export function budgetChoices(homes: Property[], f: Preferences, lang: Lang) {
       color: 'rgb(185,193,196)',
     },
   ] as const
+}
+
+/** Interpret the existing city shorthand on either platform. A plain listing keyword stays a keyword. */
+function sentence(c: Catalog, text: string, lang: Lang, old: Preferences): Preferences | undefined {
+  const { areas, lines } = geoOptions(c, lang)
+  let initial: number | undefined
+  const words = text
+    .normalize('NFKC')
+    .replace(
+      /(?:入住(?:费用?|总额|预算)?|初期(?:费用|費用)?|move-?in(?: cost)?)\s*[≤:：¥]?\s*([\d,.]+)\s*(万|萬|man)?(?:日元|円|yen)?/i,
+      (_, n: string, unit: string | undefined) => {
+        initial = Math.round(Number(n.replaceAll(',', '')) * (unit ? 10000 : 1))
+        return ' '
+      },
+    )
+  let pin: DestinationPin | undefined
+  const parsed = readSentence(words, nothing, {
+    destination(name) {
+      const first = searchPins(c, name, lang)[0]
+      if (!first) return undefined
+      pin = { id: first.id, name: first.name, lat: first.lat, lng: first.lng }
+      return pin
+    },
+    region(word) {
+      const name = foldText(word.replace(/附近|周边|的|沿线|沿線/g, ''))
+      const same = (item: { value: string; label: string }) =>
+        [item.value, item.label].some((s) => foldText(s) === name)
+      const area = areas.find(same)
+      if (area) return { kind: 'area', name: area.value }
+      const line = lines.find(same)
+      if (line) return { kind: 'line', name: line.value }
+      return undefined
+    },
+  })
+  const filters = parsed && cityPreferences(parsed.next)
+  const tags = [...(filters?.tags ?? [])]
+  for (const [pattern, tag] of [
+    [/海外审查|海外審査|apply abroad/i, 'overseasScreening'],
+    [/无保证人|无需保证人|保証人不要|no guarantor/i, 'noGuarantor'],
+    [/留学生可|学生歓迎|students welcome/i, 'studentOk'],
+    [/免押金|敷金なし|no deposit/i, 'noDeposit'],
+    [/网络免费|ネット無料|free internet/i, 'freeInternet'],
+    [/近车站|駅近|near station/i, 'nearStation'],
+  ] as const)
+    if (pattern.test(text) && !tags.includes(tag)) tags.push(tag)
+  if (!filters && !tags.length && !initial) return
+  // Keep existing choices unless the sentence specifies a replacement in that field.
+  const next: Preferences = { ...old, text: undefined }
+  for (const [key, value] of Object.entries(filters ?? {})) {
+    if (value !== undefined && (!Array.isArray(value) || value.length))
+      Object.assign(next, { [key]: value })
+  }
+  if (filters?.layouts?.length) next.layout = undefined
+  if (pin) {
+    next.target = pin
+    next.changes = filters?.changes
+    next.moreTrips = old.moreTrips?.filter((t) => t.target.id !== pin!.id)
+  }
+  if (tags.length) next.tags = [...new Set([...(old.tags ?? []), ...tags])]
+  if (initial) next.initial = initial
+  return finderPreferences.safeParse(next).data
 }

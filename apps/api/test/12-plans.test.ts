@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { access, call, db, get, patch, post } from './helpers.js'
 import { alertFavorites, alertSearches, alertViewings } from '../src/plans.js'
 import { day, hour } from '../src/core.js'
+import { jstDate, makeSlot } from '@iesora/shared'
 
 const token = await access('student'),
   agent = await access('agent1')
@@ -93,8 +94,9 @@ test('Alert channel offers only what this server can deliver', async () => {
 })
 test('After a viewing, one reminder asks for notes', async () => {
   const p = (await get('/properties?limit=1')).items[0]
-  const start = new Date(Date.now() + 2 * day)
-  const slot = { startAt: start.toISOString(), endAt: new Date(+start + hour).toISOString() }
+  // Adding an hour to the current time crosses midnight for runs after 23:00 in Tokyo.
+  const slot = makeSlot(jstDate(new Date(Date.now() + 2 * day)) + 'T11:00', 60)
+  const start = new Date(slot.startAt)
   const made = await post(
     '/properties/' + p.id + '/viewings',
     { mode: 'onsite', candidateSlots: [slot], contact: { method: 'email', value: 'a@example.test' } },

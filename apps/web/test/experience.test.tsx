@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, test, expect, vi } from 'vitest'
 import { configure, cleanup, render, fireEvent, screen, within, waitFor } from '@testing-library/react'
-import { guides, rankHomes, knownInitial, translator } from '@iesora/shared'
+import { exactHomes, guides, rankHomes, knownInitial, translator } from '@iesora/shared'
+import { Context, type Shell } from '../src/state'
+import City from '../src/city/City'
 import { Experience } from '../src/experience/main'
 import { homes, schools, agents, stations, priceSheets, search, sampleApi } from '../src/experience/catalog'
 import { sharePath } from '../src/experience/local'
@@ -207,8 +209,14 @@ test('Four appearances switch at once, are remembered, and carry the same homes'
   expect(document.documentElement.dataset.look).toBe('d')
   expect(await screen.findByText('太阳几点照进来')).toBeTruthy()
 })
-test('The multi-stop map: conditions, near misses, suggestions and the link stay in step', async () => {
-  open('/city')
+test('2.0 renderer regression · conditions, near misses, suggestions and share hashes', async () => {
+  // Exercise the retired renderer directly. Public city bookmarks now enter Explore.
+  history.replaceState(null, '', '/city')
+  render(
+    <Context.Provider value={{ lang: 'zh', t, changeLang: vi.fn() } as unknown as Shell}>
+      <City />
+    </Context.Provider>,
+  )
   await screen.findByRole('button', { name: /套房源/ }, { timeout: 8000 })
   const score = () =>
     screen.getByRole('button', { name: /^[\d,]+\s*(符合|套房源)$/ }).textContent!.replace(/[^\d]/g, '')
@@ -249,6 +257,8 @@ test('The multi-stop map: conditions, near misses, suggestions and the link stay
   await waitFor(() => expect(card().dataset.state).toBe('2'))
   fireEvent.doubleClick(card())
   await waitFor(() => expect(location.pathname).toBe('/unit'))
+  cleanup()
+  render(<Experience />)
   expect(await screen.findByRole('heading', { name: '基本数据' })).toBeTruthy()
   expect(screen.getByRole('heading', { name: '周围 500 米' })).toBeTruthy()
 })
@@ -313,3 +323,115 @@ test('3.0 · public monthly + move-in budgets, tagged homes and preferences pers
   open('/')
   await check()
 }, 18000)
+
+test('City bookmarks open the unified map, preserve the device search and never expose private links', async () => {
+  const { homes: all } = await sampleApi.discover()
+  localStorage.setItem(
+    'iesora.device.v1',
+    JSON.stringify({
+      discovery: { size: 33 },
+      pins: [{ id: 'home', lat: 35.7, lng: 139.7, name: 'Private' }],
+    }),
+  )
+  const hash = encodeURIComponent(
+    JSON.stringify({
+      walk: 8,
+      layouts: ['1K', '1DK'],
+      floor: 2,
+      faces: ['S'],
+      extras: ['nokey', 'aircon'],
+      near: ['park'],
+    }),
+  )
+  open('/city#' + hash)
+  await waitFor(() => expect(location.pathname).toBe('/explore/'))
+  await button('自定义高亮')
+  const expected = exactHomes(all, {
+    walk: 8,
+    layouts: ['1K', '1DK'],
+    floor: 2,
+    faces: ['S'],
+    tags: ['noKeyMoney'],
+    extras: ['aircon'],
+    near: ['park'],
+  })
+  expect(document.querySelector('.iv-maprow')?.textContent).toContain(expected.length.toLocaleString())
+  expect(location.hash).toBe('')
+  expect(location.search).toBe('')
+  // The current history entry is the only carrier of an imported search, even on a fresh mount.
+  cleanup()
+  render(<Experience />)
+  await button('自定义高亮')
+  expect(document.querySelector('.iv-maprow')?.textContent).toContain(expected.length.toLocaleString())
+  expect(JSON.parse(localStorage.getItem('iesora.device.v1')!).discovery).toEqual({ size: 33 })
+  expect(document.querySelector('.cy')).toBeNull()
+  fireEvent.click(await button('筛选'))
+  expect(screen.queryByText('多地通勤与城市地图')).toBeNull()
+  expect(await screen.findByRole('button', { name: '户型与楼栋' })).toBeTruthy()
+  expect(sharePath('/explore', '')).not.toContain('Private')
+})
+test('Third map control shows only one temporary match, list and map agree, prices bring everything back', async () => {
+  const { homes: all } = await sampleApi.discover()
+  const saved = { size: 21 }
+  localStorage.setItem('iesora.device.v1', JSON.stringify({ discovery: saved }))
+  open('/explore')
+  const previous = exactHomes(all, saved)
+  const count = () => document.querySelector('.iv-maprow small')?.textContent?.replace(/\D/g, '')
+  await button('自定义高亮')
+  const before = document.querySelector('.iv-active h3')?.textContent
+  expect(count()).toBe(String(previous.length))
+  fireEvent.click(await button('自定义高亮'))
+  fireEvent.click(await button('免礼金'))
+  fireEvent.click(await button('只看符合的房源'))
+  const filtered = previous.filter((p) => p.tags.includes('noKeyMoney'))
+  await waitFor(() => expect(count()).toBe(String(filtered.length)))
+  const valid = new Set(filtered.map((p) => p.id))
+  for (const a of document.querySelectorAll('.iv-rail a.iv-image'))
+    expect(valid.has(a.getAttribute('href')!.split('/').at(-1)!)).toBe(true)
+  expect(document.querySelector('.xp-custom')?.getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(await button('自定义高亮'))
+  fireEvent.click(await button('户型与楼栋'))
+  fireEvent.change(screen.getByLabelText('最低楼层'), { target: { value: '4' } })
+  fireEvent.click(await button('只看符合的房源'))
+  await waitFor(() => expect(count()).toBe(String(previous.filter((p) => p.floor >= 4).length)))
+  expect(JSON.parse(localStorage.getItem('iesora.device.v1')!).discovery).toEqual(saved)
+  expect(JSON.parse(localStorage.getItem('iesora.device.v1')!).spotlight).toEqual({ floor: 4 })
+  fireEvent.click(await button('入住费用'))
+  await waitFor(() => expect(count()).toBe(String(previous.length)))
+  expect(document.querySelector('.iv-active h3')?.textContent).toBe(before)
+  expect(document.querySelector('.xp-custom')?.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(await button('自定义高亮'))
+  fireEvent.change(screen.getByLabelText('最低楼层'), { target: { value: '200' } })
+  fireEvent.click(await button('只看符合的房源'))
+  await waitFor(() => expect(count()).toBe('0'))
+  expect(document.querySelectorAll('.iv-small,.xp-price,.xp-heart').length).toBe(0)
+  fireEvent.click(await button('月支出'))
+  await waitFor(() => expect(count()).toBe(String(previous.length)))
+}, 30000)
+test('Grouped filter changes travel, surroundings and dwelling together, dismissing a draft keeps the old choices', async () => {
+  const { homes: all } = await sampleApi.discover()
+  open('/')
+  fireEvent.click(await button('筛选'))
+  fireEvent.click(await button('户型与楼栋'))
+  fireEvent.click(await button('1K'))
+  fireEvent.click(await button('1LDK'))
+  fireEvent.change(screen.getByLabelText('最低楼层'), { target: { value: '2' } })
+  fireEvent.click(await button('朝向与景观'))
+  fireEvent.click(await button('南'))
+  fireEvent.click(await button('周边与环境'))
+  fireEvent.click(await button(/公园 ≤400m/))
+  fireEvent.click(await button('查看房源'))
+  const f = { layouts: ['1K', '1LDK'], floor: 2, faces: ['S'] as 'S'[], near: ['park'] as 'park'[] }
+  const expected = exactHomes(all, f)
+  expect(expected.length).toBeGreaterThan(0)
+  await waitFor(() =>
+    expect(document.querySelector('.iv-intro span')?.textContent).toContain(
+      expected.length.toLocaleString(),
+    ),
+  )
+  expect(JSON.parse(localStorage.getItem('iesora.device.v1')!).discovery).toEqual(f)
+  fireEvent.click(await button('筛选'))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '清空' }))
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '关闭' }))
+  expect(JSON.parse(localStorage.getItem('iesora.device.v1')!).discovery).toEqual(f)
+}, 20000)

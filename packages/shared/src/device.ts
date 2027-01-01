@@ -1,5 +1,6 @@
+import { spotlightSchema } from './spotlight.js'
 import { emptyProfile } from './finderText.js'
-import { finderPreferences, pinSchema, type Preferences, type DestinationPin } from './discover.js'
+import { finderPreferences, pinSchema, type Preferences, type DestinationPin } from './preferences.js'
 import type { Profile } from './find.js'
 import type { Placed } from './floor.js'
 
@@ -22,6 +23,7 @@ export type Device = {
   seen: string[]
   language?: 'zh' | 'ja' | 'en'
   discovery?: Preferences
+  spotlight?: Preferences
   pins?: DestinationPin[]
   compare?: string[]
   profile?: Profile
@@ -68,6 +70,7 @@ function parse(text: string | null): Device {
       seen: list(v.seen),
       language: v.language === 'ja' || v.language === 'en' || v.language === 'zh' ? v.language : undefined,
       discovery: finderPreferences.safeParse(v.discovery).data,
+      spotlight: spotlightSchema.safeParse(v.spotlight).data,
       pins: pinSchema.array().max(20).safeParse(v.pins).data,
       compare: list(v.compare).slice(0, 3),
       recent: list(v.recent),

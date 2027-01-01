@@ -121,8 +121,9 @@ class Heap {
   }
 }
 /** Shortest trips from every station to one destination. Lines are treated as two-way. */
-export function railReach(to: Point): RailReach {
-  const id = to.lat.toFixed(5) + ',' + to.lng.toFixed(5)
+export type TransferLimit = 0 | 1 | 2
+export function railReach(to: Point, limit?: TransferLimit): RailReach {
+  const id = to.lat.toFixed(5) + ',' + to.lng.toFixed(5) + '/' + (limit ?? '*')
   const ready = memo.get(id)
   if (ready) return ready
   const { stops, links, walks, lines, direct } = railNet()
@@ -130,7 +131,9 @@ export function railReach(to: Point): RailReach {
     heap = new Heap(),
     done = new Set<string>()
   const offer = (at: number, line: number, cost: number, transfers: number, next?: string) => {
-    const key = at + '/' + line,
+    if (limit !== undefined && transfers > limit) return
+    // Keep a slower direct route alive even if a faster one already used its transfer allowance.
+    const key = at + '/' + line + (limit === undefined ? '' : '/' + transfers),
       old = labels.get(key)
     if (old && old.cost <= cost) return
     labels.set(key, { cost, transfers, next, at, line })
@@ -167,7 +170,7 @@ export function railReach(to: Point): RailReach {
       best[l.at] = key
     }
   const result = { minutes, labels, best }
-  if (memo.size > 60) memo.clear()
+  if (memo.size >= 16) memo.clear()
   memo.set(id, result)
   return result
 }
@@ -194,18 +197,23 @@ function nearbyStops(p: Point) {
 }
 type Origin = Point & { stations?: { walkMin: number; station: { nameJa: string } & Point }[] }
 /** Estimated door-to-door trip. Returns undefined when walking alone is quicker. */
-export function railTrip(from: Origin, to: Point): RailTrip | undefined {
+export function railTrip(
+  from: Origin,
+  to: Point,
+  limit?: TransferLimit,
+  via?: NonNullable<Origin['stations']>[number],
+): RailTrip | undefined {
   const { stops, lines } = railNet(),
-    { minutes, labels, best } = railReach(to)
+    { minutes, labels, best } = railReach(to, limit)
   let start = -1,
     walk = 0,
     total = Infinity
   nearbyStops(from).forEach((i) => {
     const s = stops[i]!
-    if (km(s, from) > 2.2) return
-    const listed = from.stations?.find((x) => x.station.nameJa === s.ja)?.walkMin
+    if (via ? s.ja !== via.station.nameJa || km(s, via.station) > 0.9 : km(s, from) > 2.2) return
+    const listed = via?.walkMin ?? from.stations?.find((x) => x.station.nameJa === s.ja)?.walkMin
     const w = listed ?? commute(from, s).walkMin
-    if (w > 25) return
+    if (!via && w > 25) return
     if (w + minutes[i]! < total) {
       total = w + minutes[i]!
       start = i
@@ -233,8 +241,13 @@ export function railTrip(from: Origin, to: Point): RailTrip | undefined {
   }
 }
 /** The quicker of walking and taking the train. */
-export function schoolTrip(from: Origin, to: Point) {
-  const rail = railTrip(from, to)
+export function schoolTrip(
+  from: Origin,
+  to: Point,
+  limit?: TransferLimit,
+  via?: NonNullable<Origin['stations']>[number],
+) {
+  const rail = railTrip(from, to, limit, via)
   return { minutes: rail?.minutes ?? commute(from, to).walkMin, rail }
 }
 /** Circles that together show where a home can be within the given minutes. */

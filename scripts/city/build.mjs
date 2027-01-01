@@ -664,7 +664,7 @@ writeFileSync(
     '\n',
 )
 writeFileSync(
-  'apps/web/src/city/homes.data.ts',
+  'packages/shared/src/homes.data.ts',
   note +
     '// Every home is made up. Distances and views are measured on the real map.\nexport const homes = ' +
     JSON.stringify(homes.map((h) => h.map(vlq).join('')).join(' ')) +

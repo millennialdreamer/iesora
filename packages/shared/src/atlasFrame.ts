@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { Spotlight } from './spotlight.js'
 import { localized, type Lang, type Property, type School, type Station } from './domain.js'
 import { looks, type Look } from './device.js'
 import { placeKinds, type NearPlace } from './around.js'
@@ -25,7 +26,8 @@ export const atlasFrame = z.object({
   monthlyMax: z.number().positive().optional(),
   camera: camera.optional(),
   route: z.array(position).max(80).optional(),
-  pins: z.array(point).max(20).optional(),
+  pins: z.array(point).max(23).optional(),
+  spotlight: z.string().max(256).optional(),
   lang: z.enum(['zh', 'ja', 'en']),
   mode,
   expanded: z.boolean(),
@@ -35,6 +37,7 @@ export const atlasFrame = z.object({
   homes: z
     .array(
       point.extend({
+        badge: z.string().max(32).optional(),
         monthly: amount,
         initial: amount.optional(),
         minutes: z.number().int().nonnegative().optional(),
@@ -72,6 +75,7 @@ export const atlasEvent = z.discriminatedUnion('action', [
   camera.extend({ action: z.literal('camera') }),
   z.object({ action: z.literal('select'), id: z.string() }),
   z.object({ action: z.literal('mode'), mode }),
+  z.object({ action: z.literal('custom'), camera: camera.optional() }),
   z.object({ action: z.literal('expand') }),
   z.object({ action: z.literal('places'), on: z.boolean() }),
   z.object({ action: z.literal('area'), bounds: atlasBox.optional() }),
@@ -80,6 +84,7 @@ export const atlasEvent = z.discriminatedUnion('action', [
 export type AtlasEvent = z.infer<typeof atlasEvent>
 export type AtlasModel = {
   explore?: boolean
+  spotlight?: Spotlight
   keepAll?: boolean
   camera?: MapCamera
   monthlyMax?: number
@@ -101,6 +106,7 @@ export type AtlasModel = {
   places?: NearPlace[]
 }
 export type AtlasActions = {
+  onCustom?: (camera?: MapCamera) => void
   onPin?: (p: { lat: number; lng: number }) => void
   onCamera?: (camera: MapCamera) => void
   onSelect: (id: string) => void
@@ -127,13 +133,14 @@ export function makeFrame(model: AtlasModel, lang: Lang): AtlasFrame {
     type: 'iesora.map/1',
     detail: model.detail,
     explore: model.explore,
+    spotlight: model.spotlight?.title,
     keepAll: model.keepAll,
     camera: model.camera,
     pins: model.pins,
     route: model.route,
     monthlyMax: model.monthlyMax,
     lang,
-    mode: model.mode,
+    mode: model.spotlight?.cost ?? model.mode,
     expanded: model.expanded,
     selected: model.selected,
     initialMax: model.budget.initialMax,
@@ -151,6 +158,7 @@ export function makeFrame(model: AtlasModel, lang: Lang): AtlasFrame {
       lat: p.lat,
       lng: p.lng,
       monthly: p.monthly,
+      badge: model.spotlight?.badge(p),
       initial: knownInitial(p),
       minutes: model.school ? (p.trip?.minutes ?? p.commute?.walkMin) : undefined,
       changes: model.school ? p.trip?.rail?.transfers : undefined,
@@ -195,6 +203,9 @@ export function decodeMapInput(input: unknown, previous?: AtlasFrame): AtlasFram
 }
 export function deliverAtlasEvent(msg: AtlasEvent, target: AtlasActions, frame: AtlasFrame) {
   switch (msg.action) {
+    case 'custom':
+      if (frame.explore) target.onCustom?.(msg.camera)
+      break
     case 'pin':
       target.onPin?.({ lat: msg.lat, lng: msg.lng })
       break

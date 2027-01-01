@@ -32,6 +32,7 @@ export function AtlasBridge(props: Props) {
   const [failed, fail] = useState(false)
   const {
     explore,
+    spotlight,
     keepAll,
     camera,
     pins,
@@ -57,6 +58,7 @@ export function AtlasBridge(props: Props) {
       ...makeFrame(
         {
           explore,
+          spotlight,
           keepAll,
           pins,
           monthlyMax,
@@ -81,6 +83,7 @@ export function AtlasBridge(props: Props) {
     [
       start,
       explore,
+      spotlight,
       keepAll,
       pins,
       monthlyMax,

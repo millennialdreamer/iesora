@@ -568,3 +568,54 @@ test('3.0 · two active clients exchange messages, keep an unsent draft private 
   })
   expect(((await compose(phone)) as HTMLTextAreaElement).value).toBe('')
 }, 35000)
+
+test('3.0 · Expo map applies one temporary criterion and restores camera, selection and cost mode', async () => {
+  const { default: Mobile } = await import('../../mobile/App')
+  history.replaceState(null, '', '/?tab=map')
+  render(<Mobile />)
+  const frame = (await screen.findByTitle(t('map'))) as HTMLIFrameElement
+  const sent = vi.spyOn(frame.contentWindow!, 'postMessage')
+  const send = (data: unknown) =>
+    fireEvent(
+      window,
+      new MessageEvent('message', {
+        origin: new URL(frame.src).origin,
+        source: frame.contentWindow,
+        data: JSON.stringify(data),
+      }),
+    )
+  const state = () => JSON.parse(String(sent.mock.calls.at(-1)![0]))
+  send({ action: 'ready', partial: true })
+  await waitFor(() => expect(sent).toHaveBeenCalled())
+  const initial = state()
+  expect(initial.homes.length).toBeGreaterThan(1)
+  const camera = { lat: 35.692, lng: 139.781, zoom: 14 }
+  send({ action: 'custom', camera })
+  await click('免礼金')
+  fireEvent.click(await screen.findByRole('button', { name: /^只看符合的房源/ }))
+  await waitFor(() => expect(state().spotlight).toBe('免礼金'))
+  const active = state()
+  expect(active.homes.length).toBeLessThan(initial.homes.length)
+  expect(active.homes.length).toBeGreaterThan(0)
+  expect(active.revision).toBeGreaterThan(initial.revision)
+  expect(JSON.parse(localStorage.getItem('iesora.device.v1')!).spotlight).toEqual({ tags: ['noKeyMoney'] })
+  expect(JSON.parse(localStorage.getItem('iesora.device.v1')!).discovery).toBeUndefined()
+  send({ action: 'mode', mode: 'initial' })
+  await waitFor(() => expect(state().mode).toBe('initial'))
+  expect(state().spotlight).toBeUndefined()
+  expect(state().camera).toEqual(camera)
+  expect(state().selected).toBe(initial.selected)
+  expect(state().homes.map((h: { id: string }) => h.id)).toEqual(
+    initial.homes.map((h: { id: string }) => h.id),
+  )
+  await click('筛选')
+  await click('户型与楼栋')
+  const layout = await screen.findByRole('button', { name: '1K' })
+  fireEvent.click(layout)
+  fireEvent.click(await screen.findByRole('button', { name: /^应用条件/ }))
+  await waitFor(() =>
+    expect(JSON.parse(localStorage.getItem('iesora.device.v1')!).discovery.layouts).toEqual(['1K']),
+  )
+  await waitFor(() => expect(state().homes.length).toBeLessThan(initial.homes.length))
+  expect(state().spotlight).toBeUndefined()
+}, 25000)

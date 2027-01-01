@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Check,
+  ChevronDown,
   Crosshair,
   Layers,
   Maximize,
@@ -140,18 +141,40 @@ export default function AtlasMap({ frame, emit, detail = frame.detail === true }
         <div className="am-toggle">
           <button
             type="button"
-            aria-pressed={frame.mode === 'monthly'}
+            aria-pressed={!frame.spotlight && frame.mode === 'monthly'}
             onClick={() => emit({ action: 'mode', mode: 'monthly' })}
           >
             {msg('月支出', '月額', 'Monthly')}
           </button>
           <button
             type="button"
-            aria-pressed={frame.mode === 'initial'}
+            aria-pressed={!frame.spotlight && frame.mode === 'initial'}
             onClick={() => emit({ action: 'mode', mode: 'initial' })}
           >
             {msg('入住费用', '初期費用', 'Move-in')}
           </button>
+          {frame.explore && (
+            <button
+              type="button"
+              className="xp-custom"
+              aria-pressed={!!frame.spotlight}
+              aria-label={msg('自定义高亮', 'カスタム表示', 'Custom highlight')}
+              aria-haspopup="dialog"
+              title={frame.spotlight}
+              aria-description={frame.spotlight}
+              onClick={() => {
+                const pos = view?.map.getCenter()
+                emit({
+                  action: 'custom',
+                  camera:
+                    pos && view ? { lat: pos.lat, lng: pos.lng, zoom: view.map.getZoom() } : undefined,
+                })
+              }}
+            >
+              <span>{frame.spotlight || msg('自定义', 'カスタム', 'Custom')}</span>
+              <ChevronDown size={14} />
+            </button>
+          )}
         </div>
       )}
       <div className={'am-extra' + (detail ? ' only' : '')}>

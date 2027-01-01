@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Heart, MapPinPlus, TrainFront, Flag } from 'lucide-react'
+import { Check, Heart, MapPinPlus, TrainFront, Flag } from 'lucide-react'
 import type L from 'leaflet'
 import { pick, yen, budgetGroup, type AtlasFrame, type AtlasEvent } from '@iesora/shared'
 import './explore.css'
@@ -15,6 +15,9 @@ export function ExplorePins({ frame, view, emit }: Props) {
     send.current = emit
   }, [emit])
   const [group, show] = useState<Home[]>([])
+  // A cluster opened before changing the scope must not keep hidden homes on screen.
+  const available = group.length ? new Map(frame.homes.map((h) => [h.id, h])) : undefined
+  const nearby = group.flatMap((p) => available?.get(p.id) ?? [])
   useEffect(() => {
     const pin = (e: L.LeafletMouseEvent) =>
       send.current({ action: 'pin', lat: e.latlng.lat, lng: e.latlng.lng })
@@ -31,6 +34,7 @@ export function ExplorePins({ frame, view, emit }: Props) {
     }
   }, [map])
   const band = (p: Home) => {
+    if (frame.spotlight) return 0
     const group = budgetGroup(p.monthly, p.initial, monthlyMax, initialMax)
     return group === 'within' ? 0 : group === 'near' ? 1 : 2
   }
@@ -77,7 +81,7 @@ export function ExplorePins({ frame, view, emit }: Props) {
       }
       if (
         p.id !== frame.selected &&
-        ((y < 75 && (x < 197 || x > size.x - 93)) || (y > size.y - 98 && x > size.x - 85))
+        ((y < 79 && (x < 386 || x > size.x - 93)) || (y > size.y - 98 && x > size.x - 85))
       )
         return false
       if (
@@ -185,6 +189,7 @@ export function ExplorePins({ frame, view, emit }: Props) {
         })}
         {labels.map(({ top: p, x, y, rows }) => {
           const price = mode === 'monthly' ? p.monthly : p.initial
+          const badge = frame.spotlight ? p.badge : undefined
           const active = frame.selected === p.id
           return (
             <button
@@ -193,14 +198,17 @@ export function ExplorePins({ frame, view, emit }: Props) {
               className={'xp-price xp-band' + band(p)}
               aria-pressed={active}
               style={{ left: x, top: y }}
-              aria-label={p.name + ' ' + (price === undefined ? '?' : yen(price))}
+              aria-label={[p.name, frame.spotlight, badge ?? (price === undefined ? '?' : yen(price))]
+                .filter(Boolean)
+                .join(' ')}
               onClick={() => {
                 if (active && rows.length > 1) show(rows)
                 else select(p)
               }}
             >
               {p.saved && <Heart size={13} fill="currentColor" />}
-              {price === undefined ? '—' : short(price)}
+              {frame.spotlight && !p.saved && <Check className="xp-check" size={13} strokeWidth={3} />}
+              {badge ?? (price === undefined ? '—' : short(price))}
               {rows.length > 1 && <small>+{rows.length - 1}</small>}
             </button>
           )
@@ -215,15 +223,17 @@ export function ExplorePins({ frame, view, emit }: Props) {
       >
         <MapPinPlus size={19} />
       </button>
-      {group.length > 0 && (
+      {nearby.length > 0 && (
         <div className="xp-list" role="dialog" aria-label={l('附近房源', '周辺の物件', 'Nearby homes')}>
           <button type="button" onClick={() => show([])}>
             {l('收起', '閉じる', 'Close')} ×
           </button>
-          {group.map((p) => (
+          {nearby.map((p) => (
             <button type="button" key={p.id} onClick={() => select(p)}>
               <TrainFront size={14} />
-              {p.name}　{yen(p.monthly)}
+              {p.name}　
+              {p.badge ||
+                (mode === 'monthly' ? yen(p.monthly) : p.initial === undefined ? '—' : yen(p.initial))}
             </button>
           ))}
         </div>

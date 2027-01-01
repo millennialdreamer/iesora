@@ -66,8 +66,13 @@ async function run([name, width, height, look, theme, lang, page, ...steps]) {
   const path = typeof page === 'string' && page.startsWith('/')
   const hash =
     page && !path ? '#' + encodeURIComponent(typeof page === 'string' ? page : JSON.stringify(page)) : ''
-  await p.goto(path ? base + page : base + '/' + hash, { waitUntil: 'load' })
-  const ready = !path ? '.cy-map canvas' : page.startsWith('/unit') ? '.un-gl canvas' : 'main'
+  const destination = path ? page : hash ? '/city/' + hash : '/explore/'
+  await p.goto(base + destination, { waitUntil: 'load' })
+  const ready = /^\/(city|explore)(?:[/?#]|$)/.test(destination)
+    ? '.xp-custom'
+    : destination.startsWith('/unit')
+      ? '.un-gl canvas'
+      : 'main'
   await p.waitForSelector(ready, { timeout: 25000 })
   await p.waitForTimeout(3200)
   let n = 0

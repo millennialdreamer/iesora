@@ -1,3 +1,4 @@
+import { cityWords, cityQuery } from '@iesora/shared'
 import { reach, type Changes, type Reach } from './reach'
 import {
   builds,
@@ -9,78 +10,17 @@ import {
   toXY,
   views,
   world,
-  type Build,
   type CityHome,
-  type Extra,
-  type Face,
-  type LayoutKind,
-  type View,
 } from './world'
 
-export const nears = ['sea', 'river', 'park', 'campus', 'hospital', 'store', 'market'] as const
-export type Near = (typeof nears)[number]
-export const calms = ['rail', 'road'] as const
-export type Calm = (typeof calms)[number]
-export type Dest = { name: string; lat: number; lng: number; max: number; changes: Changes }
-/** 0 shows only full matches, 1 lets a home be a little off, 2 is generous. */
-export type Slack = 0 | 1 | 2
-export type Want = {
-  areas: string[]
-  lines: string[]
-  stops: string[]
-  dests: Dest[]
-  walk?: number
-  budget?: number
-  least?: number
-  layouts: LayoutKind[]
-  sqm?: number
-  builds: Build[]
-  age?: number
-  floor?: number
-  faces: Face[]
-  views: View[]
-  near: Near[]
-  calm: Calm[]
-  extras: Extra[]
-  /** Conditions that may not bend. */
-  must: Facet[]
-  slack: Slack
-}
-export const facets = [
-  'area',
-  'line',
-  'stop',
-  'trip',
-  'walk',
-  'budget',
-  'layout',
-  'sqm',
-  'build',
-  'age',
-  'floor',
-  'face',
-  'view',
-  'near',
-  'calm',
-  'extra',
-] as const
-export type Facet = (typeof facets)[number]
-export const bit = (f: Facet) => 1 << facets.indexOf(f)
-export const nothing: Want = {
-  areas: [],
-  lines: [],
-  stops: [],
-  dests: [],
-  layouts: [],
-  builds: [],
-  faces: [],
-  views: [],
-  near: [],
-  calm: [],
-  extras: [],
-  must: [],
-  slack: 1,
-}
+export const { nears, calms } = cityWords
+export type Near = cityWords.Near
+export type Calm = cityWords.Calm
+export type Dest = cityQuery.Dest
+export type Slack = cityQuery.Slack
+export type Want = cityQuery.Want
+export type Facet = cityQuery.Facet
+export const { facets, bit, nothing } = cityQuery
 export const isSet = (w: Want, f: Facet): boolean =>
   ({
     area: w.areas.length > 0,
@@ -145,15 +85,8 @@ const roomGap = [
 ]
 const farIndex: Partial<Record<Near, number>> = { sea: 0, river: 1, park: 2, campus: 3, hospital: 4 }
 /** How close counts as "nearby", in metres. */
-export const nearLimit: Partial<Record<Near, number>> = {
-  sea: 1000,
-  river: 400,
-  park: 400,
-  campus: 800,
-  hospital: 800,
-}
-export const calmLimit: Record<Calm, number> = { rail: 100, road: 80 }
-
+export const nearLimit = cityWords.distances
+export const calmLimit = cityWords.quiet
 export type Result = {
   /** 2 fits, 1 is nearly there, 0 is out. */
   state: Uint8Array

@@ -1014,7 +1014,8 @@ main.iv-main:has(.iv-layout) {
   .iv-maprow a {
     min-height: 42px;
   }
-  .iv-map:not(.iv-showlist) .iv-rail > div:not(:first-child),
+  .iv-map:not(.iv-showlist) .iv-rail > .if-spot,
+  .iv-map:not(.iv-showlist) .iv-rail > div:not(:first-of-type),
   .iv-map.iv-showlist .iv-canvas {
     display: none;
   }
@@ -1033,11 +1034,24 @@ main.iv-main:has(.iv-layout) {
   .iv-small .iv-smtext > a {
     gap: 2px;
   }
-  .iv-map .iv-rail > div:first-child .iv-position {
+  .iv-map .iv-rail > div:first-of-type .iv-position {
     display: none;
   }
   .iv-route {
     padding: 7px 15px;
+  }
+  .iv-map:not(.iv-showlist) :is(.iv-route, .iv-trip) {
+    white-space: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    min-width: 0;
+  }
+  .iv-map:not(.iv-showlist) .iv-trip svg {
+    flex: none;
+  }
+  .iv-map:not(.iv-showlist) .iv-image .at-art {
+    height: auto;
+    aspect-ratio: 1;
   }
   .iv-map .iv-zero {
     padding: 13px;

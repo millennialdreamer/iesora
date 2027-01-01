@@ -9,7 +9,7 @@ import {
 } from './domain.js'
 import { pendingApplication, applicationStage } from './offer.js'
 import { railStop } from './find.js'
-import type { DestinationPin } from './discover.js'
+import type { DestinationPin } from './preferences.js'
 /** A route diagram, not street-level turn-by-turn directions. */
 export function tripWaypoints(p?: Property, target?: DestinationPin) {
   if (!target || !p) return undefined

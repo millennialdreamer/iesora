@@ -99,7 +99,7 @@ export default function Unit({ id }: { id: number }) {
   const seen = views.filter((_, i) => h.views & (1 << i))
   const back = () => {
     if (history.length > 1 && cameFromMap()) history.back()
-    else go('/city' + toHash(want))
+    else go(location.hash ? '/city' + toHash(want) : '/explore')
   }
   return (
     <div className="un">

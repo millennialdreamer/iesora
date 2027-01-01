@@ -288,7 +288,7 @@ export function useStreetMap(frame: AtlasFrame, detail: boolean) {
     if (frame.explore) map.panTo(home, { animate: false })
     else map.panInside(home, { paddingTopLeft: [68, 90], paddingBottomRight: [65, 65], animate: false })
     auto.current = false
-  }, [frame.selected, view?.map])
+  }, [frame.selected, view?.map, initialView])
   return {
     node,
     view,

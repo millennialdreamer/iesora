@@ -8,7 +8,14 @@ import { DiscoveryFilters, PlaceSheet } from './DiscoveryFilters'
 import { AtlasBridge } from './AtlasBridge'
 import { NativeAtlasCompare } from './NativeAtlasCompare'
 import {
-  budgetChoices,
+  selectMapHomes,
+  mapSpotlight,
+  filterSections,
+  filterSummary,
+  tripLine,
+  mapPins,
+  primaryDestination,
+  type SpotlightOrigin,
   type CostGroup,
   discoverHomes,
   reviewAge,
@@ -219,6 +226,7 @@ export function CompactHouse({
 const empty: Preferences = {}
 export type MapMemory = {
   group?: CostGroup
+  custom?: SpotlightOrigin
   camera?: MapCamera
   selected?: string
   onlySaved?: boolean
@@ -257,7 +265,7 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
     saved = route.sub === 'favorites',
     past = route.sub === 'history',
     home = route.tab === 'home'
-  const [sheet, setSheet] = useState<'search' | 'filters' | undefined>(
+  const [sheet, setSheet] = useState<'search' | 'filters' | 'custom' | undefined>(
     route.sub === 'preferences' ? 'filters' : undefined,
   )
   const [point, mark] = useState<{ lat: number; lng: number }>()
@@ -323,15 +331,46 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
     favorites,
     route.id,
   ])
-  const hasCaps = onMap && !only && !temporary && (!!f.monthly || !!f.initial)
-  const choices = useMemo(() => (hasCaps ? budgetChoices(pool, f, lang) : null), [pool, f, lang, hasCaps])
-  const choice = choices?.find((v) => v.value === mapState.group)
-  const homes = choice?.rows ?? pool
+  const sections = useMemo(() => filterSections(catalog, lang), [catalog, lang])
+  const notes = useMemo(() => filterSummary(sections, f, lang), [sections, f, lang])
+  const custom = onMap && mapState.custom ? device.spotlight : undefined
+  const spot = useMemo(
+    () => (custom ? mapSpotlight(sections, custom, lang) : undefined),
+    [custom, sections, lang],
+  )
+  const hasCaps = onMap && !only && !temporary && !!(f.monthly || f.initial)
+  const { homes, choices, choice, scope } = useMemo(
+    () => selectMapHomes(pool, f, lang, { budget: hasCaps, group: mapState.group, custom }),
+    [pool, f, lang, hasCaps, mapState.group, custom],
+  )
   const selected = homes.find((p) => p.id === mapState.selected) ?? homes[0]
+  const school = custom?.target ?? (!only ? f.target : undefined)
+  const pins = useMemo(() => mapPins(device.pins, only ? {} : f, school), [device.pins, only, f, school])
+  const routePrefs = custom?.target ? custom : f
+  const originalCamera = useRef<MapCamera | undefined>(undefined)
   const goTop = () => list.current?.scrollToOffset({ offset: 0, animated: false })
   function setMap(next: MapMemory) {
     if (!temporary) memory.current = { ...next, key: query }
     changeMap(next)
+  }
+  function applySpot(next: Preferences) {
+    saveDevice({ spotlight: next })
+    const origin = mapState.custom ?? {
+      group: mapState.group,
+      camera: originalCamera.current ?? mapState.camera,
+      id: mapState.selected,
+    }
+    setMap({ ...mapState, custom: origin, camera: undefined, selected: undefined })
+    goTop()
+  }
+  function priceView(mode: 'monthly' | 'initial') {
+    if (!mapState.custom) {
+      setMap({ ...mapState, mode, camera: temporary ? mapState.camera : memory.current.camera })
+      return
+    }
+    const { camera, id, group } = mapState.custom
+    setMap({ ...mapState, custom: undefined, mode, camera, selected: id, group })
+    goTop()
   }
   function apply(next: Preferences) {
     memory.current = {}
@@ -358,9 +397,7 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
       >
         <Ionicons name="search-outline" color="--link" size={21} />
         <Text style={[s.searchText, ui.flex]} numberOfLines={1}>
-          {f.target?.name ||
-            f.text ||
-            l('搜索学校、车站、区域', '学校・駅・エリア', 'School, station or area')}
+          {notes.join(' · ') || l('搜索学校、车站、区域', '学校・駅・エリア', 'School, station or area')}
         </Text>
       </Pressable>
       <ActionIcon
@@ -402,8 +439,9 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
   )
   const toggleSaved = () => {
     setTemporary(false)
-    changeMap({ onlySaved: !only })
-    memory.current = { onlySaved: !only, key: query }
+    const next = { onlySaved: !only, mode: mapState.mode, custom: mapState.custom ? {} : undefined }
+    changeMap(next)
+    memory.current = { ...next, key: query }
   }
   const comparison = compared.length > 0 && (
     <Button
@@ -413,7 +451,18 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
       action={() => showCompare(true)}
     />
   )
-  const noData = (
+  const noData = spot ? (
+    <View style={[ui.stack, { padding: 18 }]}>
+      <Text style={ui.label}>
+        {l('这个范围内没有符合的房源', 'この条件に合う物件がありません', 'No matches in this selection')}
+      </Text>
+      <Button
+        mode="soft"
+        label={l('更换高亮条件', '表示条件を変更', 'Change highlight')}
+        action={() => setSheet('custom')}
+      />
+    </View>
+  ) : (
     <View style={[ui.stack, { padding: 22 }]}>
       <Text style={ui.h3}>
         {saved || only
@@ -527,13 +576,10 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
     </>
   )
   const target = useMemo(
-    () =>
-      f.target
-        ? { id: f.target.id, nameJa: f.target.name, lat: f.target.lat, lng: f.target.lng }
-        : undefined,
-    [f.target],
+    () => (school ? { id: school.id, nameJa: school.name, lat: school.lat, lng: school.lng } : undefined),
+    [school],
   )
-  const way = useMemo(() => tripWaypoints(selected, f.target), [selected, f.target])
+  const way = useMemo(() => tripWaypoints(selected, school), [selected, school])
   const budget = useMemo(() => ({ initialMax: f.initial }), [f.initial])
   const footer = saved ? (
     <View style={[ui.stack, { margin: 18 }]}>
@@ -569,6 +615,32 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
   return (
     <View style={[ui.flex, s.shell]}>
       {head}
+      {spot && mapList && (
+        <View style={[ui.between, { backgroundColor: '--tint', paddingHorizontal: 15 }]}>
+          <Pressable
+            accessibilityRole="button"
+            style={[ui.between, ui.flex, { justifyContent: 'flex-start', minHeight: 38 }]}
+            onPress={() => {
+              originalCamera.current = memory.current.camera
+              setSheet('custom')
+            }}
+          >
+            <Ionicons name="sunny-outline" color="--link" size={16} />
+            <Text style={[ui.label, { flexShrink: 1, color: '--link' }]} numberOfLines={1}>
+              {spot.title}
+            </Text>
+            <Text style={ui.muted}> · {homes.length.toLocaleString()}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={l('退出高亮', '絞り込みを解除', 'Exit highlight')}
+            hitSlop={10}
+            onPress={() => priceView(mapState.mode ?? 'monthly')}
+          >
+            <Ionicons name="close" color="--link" size={20} />
+          </Pressable>
+        </View>
+      )}
       {onMap && !mapList ? (
         <>
           <View style={ui.flex}>
@@ -576,7 +648,12 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
               explore
               keepAll={only}
               properties={homes}
-              school={only ? undefined : target}
+              school={target}
+              spotlight={spot}
+              onCustom={(camera) => {
+                originalCamera.current = camera
+                setSheet('custom')
+              }}
               selected={selected?.id}
               mode={mapState.mode ?? 'monthly'}
               budget={budget}
@@ -584,7 +661,7 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
               route={way}
               saved={favorites}
               dark={dark}
-              pins={device.pins}
+              pins={pins}
               camera={mapState.camera}
               monthlyMax={f.monthly}
               onCamera={(camera) => {
@@ -598,9 +675,7 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
                   camera: temporary ? mapState.camera : memory.current.camera,
                 })
               }
-              onMode={(mode) =>
-                setMap({ ...mapState, mode, camera: temporary ? mapState.camera : memory.current.camera })
-              }
+              onMode={priceView}
               onExpand={() => showList(true)}
               onList={() => showList(true)}
               onArea={() => showList(true)}
@@ -611,7 +686,11 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
               <CompactHouse
                 p={selected}
                 saved
-                notes={routeSummary(selected, lang) || highlight(selected, f, lang)}
+                notes={
+                  tripLine(selected, routePrefs, lang) ||
+                  routeSummary(selected, lang) ||
+                  highlight(selected, routePrefs, lang)
+                }
               />
             </View>
           ) : (
@@ -659,7 +738,7 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
             ) : (
               <CompactHouse
                 p={p}
-                notes={highlight(p, f, lang)}
+                notes={tripLine(p, routePrefs, lang) || highlight(p, routePrefs, lang)}
                 locate={() => locate(p)}
                 compare={saved ? () => add(p.id) : undefined}
                 checked={compared.includes(p.id)}
@@ -687,7 +766,7 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
               disabled={!v.rows.length}
               style={[ui.between, { opacity: v.rows.length ? 1 : 0.5, paddingVertical: 7 }]}
               onPress={() => {
-                setMap({ group: v.value, mode: mapState.mode })
+                setMap({ group: v.value, mode: mapState.mode, custom: mapState.custom })
                 groupSheet(false)
                 if (mapList) goTop()
               }}
@@ -710,12 +789,13 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
       {sheet && (
         <DiscoveryFilters
           catalog={catalog}
-          initial={f}
+          initial={sheet === 'custom' ? (device.spotlight ?? empty) : f}
+          scope={sheet === 'custom' ? scope : undefined}
           close={() => {
             setSheet(undefined)
             if (route.sub === 'preferences') navigate({ tab: 'me' })
           }}
-          done={apply}
+          done={sheet === 'custom' ? applySpot : apply}
           search={sheet === 'search'}
         />
       )}
@@ -725,7 +805,7 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
           close={() => mark(undefined)}
           done={(pin) => {
             saveDevice({ pins: [pin, ...(device.pins ?? [])] })
-            apply({ ...f, target: pin, text: undefined, commute: f.commute ?? 30 })
+            apply(primaryDestination(f, pin))
           }}
         />
       )}

@@ -26,7 +26,7 @@ for (const text of [
 }
 const paths = new Map([
   ['home', '认识住晴'],
-  ['city', '多地通勤地图'],
+  ['city', '地图找房'],
   ['explore', '地图找房'],
   ['listing', '房源详情'],
   ['messages', '本机模拟会话'],

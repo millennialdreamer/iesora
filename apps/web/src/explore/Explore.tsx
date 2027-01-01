@@ -17,7 +17,15 @@ import {
   X,
 } from 'lucide-react'
 import {
-  budgetChoices,
+  selectMapHomes,
+  mapSpotlight,
+  filterSections,
+  finderPreferences,
+  filterSummary,
+  tripLine,
+  mapPins,
+  primaryDestination,
+  type SpotlightOrigin,
   type CostGroup,
   choosePin,
   discoverHomes,
@@ -58,6 +66,7 @@ type Props = { page: Page; query: string }
 type Memory = {
   key: string
   group?: CostGroup
+  custom?: SpotlightOrigin
   camera?: MapCamera
   id?: string
   mode?: 'monthly' | 'initial'
@@ -177,7 +186,7 @@ function Compact({
         {p.trip && (
           <small className="iv-trip">
             <TrainFront size={14} />
-            {highlight(p, f, lang)}
+            {tripLine(p, f, lang) || highlight(p, f, lang)}
           </small>
         )}
       </div>
@@ -223,9 +232,12 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
     look = useLook()
   const params = new URLSearchParams(query)
   const campus = catalog.schools.find((s) => s.id === user?.schoolId)
+  const [linked, setLinked] = useState(() =>
+    page === 'explore' ? finderPreferences.safeParse(history.state?.iesoraCity).data : undefined,
+  )
   const f = useMemo(
-    () => device.discovery ?? (campus ? { target: choosePin(campus, lang), commute: 30 } : empty),
-    [device.discovery, campus, lang],
+    () => linked ?? device.discovery ?? (campus ? { target: choosePin(campus, lang), commute: 30 } : empty),
+    [linked, device.discovery, campus, lang],
   )
   const key = JSON.stringify([user?.id, f])
   const onMap = page === 'explore',
@@ -238,11 +250,10 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
   const [order, sort] = useState<OrderBy>(cached?.order ?? 'smart')
   const [loose, other] = useState(cached?.loose ?? false)
   const [limit, more] = useState(cached?.limit ?? 15)
-  const [panel, set] = useState<'places' | 'filters' | undefined>(
+  const [panel, set] = useState<'places' | 'filters' | 'custom' | undefined>(
     params.has('filters') ? 'filters' : undefined,
   )
   const [point, pin] = useState<{ lat: number; lng: number }>()
-  const [draft, edit] = useState<Preferences>()
   const [list, showList] = useState(false)
   const [showGroups, groupSheet] = useState(false)
   const [map, move] = useState<Memory>(() =>
@@ -278,27 +289,37 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
       extras.unshift(...relatedHomes([focusHome.id], catalog.homes, f.target))
     return [...priced, ...extras]
   }, [catalog, saved, past, f, liked, only, result, onMap, loose, focusHome, favoriteIds, device.seen])
-  const hasCaps = onMap && !only && !focus && (!!f.monthly || !!f.initial)
-  const choices = useMemo(() => (hasCaps ? budgetChoices(pool, f, lang) : null), [pool, f, lang, hasCaps])
-  const choice = choices?.find((v) => v.value === map.group)
-  const homes = choice?.rows ?? pool
+  const sections = useMemo(() => filterSections(catalog, lang), [catalog, lang])
+  const notes = useMemo(() => filterSummary(sections, f, lang), [sections, f, lang])
+  const custom = onMap && map.custom ? device.spotlight : undefined
+  const spot = useMemo(
+    () => (custom ? mapSpotlight(sections, custom, lang) : undefined),
+    [custom, sections, lang],
+  )
+  const hasCaps = onMap && !only && !focus && !!(f.monthly || f.initial)
+  const { homes, choices, choice, scope } = useMemo(
+    () => selectMapHomes(pool, f, lang, { budget: hasCaps, group: map.group, custom }),
+    [pool, f, lang, hasCaps, map.group, custom],
+  )
   const selected = homes.find((p) => p.id === map.id) ?? homes[0]
-  const school = f.target
+  const school = custom?.target ?? (!only ? f.target : undefined)
+  const pins = useMemo(() => mapPins(device.pins, only ? {} : f, school), [device.pins, only, f, school])
+  const routePrefs = custom?.target ? custom : f
   const frame = useMemo(
     () =>
       onMap
         ? makeFrame(
             {
               explore: true,
+              spotlight: spot,
               keepAll: only,
               properties: homes,
               selected: selected?.id,
-              school:
-                !only && school
-                  ? { id: school.id, nameJa: school.name, lat: school.lat, lng: school.lng }
-                  : undefined,
+              school: school
+                ? { id: school.id, nameJa: school.name, lat: school.lat, lng: school.lng }
+                : undefined,
               route: tripWaypoints(selected, school),
-              pins: device.pins,
+              pins,
               mode: map.mode ?? 'monthly',
               camera: map.camera,
               expanded: false,
@@ -317,7 +338,8 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
       homes,
       selected,
       school,
-      device.pins,
+      pins,
+      spot,
       map,
       look,
       dark,
@@ -374,7 +396,6 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
   }, [homes, selected, limit])
   function close() {
     set(undefined)
-    edit(undefined)
   }
   function change(m: Memory) {
     camera.current = m.camera
@@ -389,13 +410,39 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
     saveDevice({ discovery: next })
     memory = { key: JSON.stringify([user?.id, next]) }
     change(memory)
-    if (query) go(onMap ? '/explore' : '/', true)
+    if (linked) setLinked(undefined)
+    if (query || linked) go(onMap ? '/explore' : '/', true)
+    rail.current?.scrollTo?.(0, 0)
+  }
+  function applySpot(next: Preferences) {
+    saveDevice({ spotlight: next })
+    close()
+    change({
+      ...map,
+      custom: map.custom ?? { id: map.id, camera: camera.current, group: map.group },
+      id: undefined,
+      camera: undefined,
+    })
+    more(15)
+    rail.current?.scrollTo?.(0, 0)
+  }
+  function priceView(mode: 'monthly' | 'initial') {
+    if (!map.custom) {
+      change({ ...map, mode, camera: camera.current })
+      return
+    }
+    change({ ...map, ...map.custom, custom: undefined, mode })
+    more(15)
     rail.current?.scrollTo?.(0, 0)
   }
   function atlas(event: AtlasEvent) {
     switch (event.action) {
       case 'mode':
-        change({ ...map, mode: event.mode, camera: camera.current })
+        priceView(event.mode)
+        break
+      case 'custom':
+        camera.current = event.camera ?? camera.current
+        set('custom')
         break
       case 'select':
         change({ ...map, id: event.id, camera: camera.current })
@@ -428,7 +475,7 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
     <div className="iv-search">
       <button className="iv-find" aria-label={searchLabel} onClick={() => set('places')}>
         <Search size={20} />
-        <span>{f.target?.name || f.text || searchLabel}</span>
+        <span>{notes.length ? notes.join(' · ') : searchLabel}</span>
       </button>
       <button
         className="iv-filter"
@@ -477,11 +524,13 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
     <div className="iv-zero">
       <MapPinned size={36} />
       <h2>
-        {past
-          ? l('还没有浏览记录', '閲覧履歴なし', 'No recent homes')
-          : saved || only
-            ? l('还没有在架收藏', '掲載中のお気に入りなし', 'No saved homes on the market')
-            : l('没有完全符合的房源', '一致する物件なし', 'No exact matches')}
+        {spot
+          ? l('这个范围内没有符合的房源', 'この条件に合う物件がありません', 'No matches in this selection')
+          : past
+            ? l('还没有浏览记录', '閲覧履歴なし', 'No recent homes')
+            : saved || only
+              ? l('还没有在架收藏', '掲載中のお気に入りなし', 'No saved homes on the market')
+              : l('没有完全符合的房源', '一致する物件なし', 'No exact matches')}
       </h2>
       {home && !!result.other.length && (
         <>
@@ -491,7 +540,11 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
           </button>
         </>
       )}
-      {saved || past || only ? (
+      {spot ? (
+        <button className="iv-more" onClick={() => set('custom')}>
+          {l('更换高亮条件', '表示条件を変更', 'Change highlight')}
+        </button>
+      ) : saved || past || only ? (
         <SiteLink className="iv-more" href="/">
           {l('看看好房', '物件を見る', 'Browse rentals')} <ArrowRight size={17} />
         </SiteLink>
@@ -521,7 +574,7 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
                 disabled={!v.rows.length}
                 aria-pressed={v.value === map.group}
                 onClick={() => {
-                  change({ key, group: v.value, mode: map.mode })
+                  change({ key, group: v.value, mode: map.mode, custom: map.custom })
                   more(15)
                   groupSheet(false)
                   rail.current?.scrollTo?.(0, 0)
@@ -538,24 +591,22 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
           </div>
         </Dialog>
       )}
-      {panel === 'places' && <Places catalog={catalog} initial={draft ?? f} apply={apply} close={close} />}
-      {panel === 'filters' && (
+      {panel === 'places' && <Places catalog={catalog} initial={f} apply={apply} close={close} />}
+      {panel === 'filters' && <Filters initial={f} catalog={catalog} apply={apply} close={close} />}
+      {panel === 'custom' && (
         <Filters
-          initial={f}
+          initial={device.spotlight ?? empty}
           catalog={catalog}
-          apply={apply}
+          apply={applySpot}
           close={close}
-          places={(pending) => {
-            edit(pending)
-            set('places')
-          }}
+          scope={scope}
         />
       )}
       {point && (
         <PinEditor
           point={point}
           close={() => pin(undefined)}
-          choose={(target) => apply({ ...f, text: undefined, target, commute: f.commute ?? 30 })}
+          choose={(target) => apply(primaryDestination(f, target))}
         />
       )}
     </>
@@ -574,7 +625,12 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
                 {t('back')}
               </SiteLink>
             ) : (
-              <button aria-pressed={!!only} onClick={() => change({ key, only: !only })}>
+              <button
+                aria-pressed={!!only}
+                onClick={() =>
+                  change({ key, mode: map.mode, only: !only, custom: map.custom ? {} : undefined })
+                }
+              >
                 <Heart size={17} fill={only ? 'currentColor' : 'none'} />
                 {only ? l('查看全部', 'すべて', 'Show all') : l('只看收藏', '保存のみ', 'Saved only')}
               </button>
@@ -608,6 +664,21 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
           </Suspense>
         </div>
         <div className="iv-rail" ref={rail}>
+          {spot && (
+            <aside className="if-spot">
+              <button type="button" onClick={() => set('custom')}>
+                <Sun size={16} />
+                <span>{spot.title}</span> · {homes.length.toLocaleString()}
+              </button>
+              <button
+                type="button"
+                aria-label={l('退出高亮', '絞り込みを解除', 'Exit highlight')}
+                onClick={() => priceView(map.mode ?? 'monthly')}
+              >
+                <X size={17} />
+              </button>
+            </aside>
+          )}
           {focus && !focusHome && (
             <p className="note">{l('该房源已不在架', '掲載終了', 'No longer listed')}</p>
           )}
@@ -616,7 +687,7 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
                 <div key={p.id}>
                   <Compact
                     p={p}
-                    f={f}
+                    f={routePrefs}
                     active={i === 0}
                     select={() => {
                       change({ ...map, id: p.id, camera: { lat: p.lat, lng: p.lng, zoom: 16 } })
@@ -668,17 +739,9 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
       )}
       {home && active > 0 && (
         <div className="iv-tags iv-constraints">
-          {[
-            f.target?.name || f.text,
-            f.monthly && l('每月 ', '月額 ', 'Monthly ') + yen(f.monthly),
-            f.initial && l('入住 ', '初期 ', 'Move-in ') + yen(f.initial),
-            f.target && f.commute && f.commute + l(' 分钟内', '分以内', ' min'),
-            loose && l('接近预算', '予算付近', 'Near misses'),
-          ]
-            .filter(Boolean)
-            .map((s, i) => (
-              <span key={i}>{s}</span>
-            ))}
+          {[...notes, loose && l('接近预算', '予算付近', 'Near misses')].filter(Boolean).map((s, i) => (
+            <span key={i}>{s}</span>
+          ))}
           <button onClick={() => apply({})}>
             <X size={14} />
             {l('清空', 'クリア', 'Clear')}

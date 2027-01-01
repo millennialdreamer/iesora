@@ -28,7 +28,7 @@ import '../looks/city.css'
 import '../looks/unit.css'
 import '../explore/iesora.css'
 import '../explore/messages.css'
-const City = lazy(() => import('../city/City'))
+const CityEntry = lazy(() => import('../city/CityEntry'))
 const Unit = lazy(() => import('../city/Unit'))
 
 const noop = () => {}
@@ -228,7 +228,7 @@ export function Experience() {
     return (
       <Context.Provider value={shell}>
         <Suspense fallback={null}>
-          <City />
+          <CityEntry />
         </Suspense>
       </Context.Provider>
     )

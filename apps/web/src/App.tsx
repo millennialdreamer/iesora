@@ -57,7 +57,7 @@ import './looks/city.css'
 import './looks/unit.css'
 import { unitId } from './city/unitId'
 import './explore/iesora.css'
-const City = lazy(() => import('./city/City'))
+const CityEntry = lazy(() => import('./city/CityEntry'))
 const Unit = lazy(() => import('./city/Unit'))
 const Rentals = lazy(() => import('./atlas/AtlasPage'))
 const Workspace = lazy(() => import('./Workspace'))
@@ -509,7 +509,7 @@ export function App() {
         <MapOnly id={sub} />
       ) : page === 'city' || (!page && location.hash.length > 1) || unit !== undefined ? (
         <Suspense fallback={<Loading />}>
-          {unit !== undefined ? <Unit key={unit} id={unit} /> : <City />}
+          {unit !== undefined ? <Unit key={unit} id={unit} /> : <CityEntry />}
         </Suspense>
       ) : (
         <>

@@ -1,3 +1,17 @@
+import { samples } from '../src/experience/catalog'
+import {
+  cityNumber,
+  discoverHomes,
+  exactHomes,
+  filterSections,
+  finderPreferences,
+  spotlightSchema,
+  selectMapHomes,
+  mapSpotlight,
+  typedSearch,
+  withDestinations,
+  withoutDestination,
+} from '@iesora/shared'
 import { describe, expect, it } from 'vitest'
 import {
   bestOf,
@@ -208,4 +222,154 @@ describe('city lights', () => {
       for (const v of off) expect(v.text).not.toMatch(/NaN|Infinity|undefined/)
     }
   })
+})
+
+describe('Shared Explore rules', () => {
+  const c = samples()
+  const pin = (q: string) => typedSearch(c, q, 'zh', {}).target!
+  it('uses the same options in three languages, preserves zero transfers and validates one criterion', () => {
+    for (const lang of ['zh', 'ja', 'en'] as const) {
+      const sections = filterSections(c, lang)
+      expect(sections.map((s) => s.id)).toEqual(['cost', 'travel', 'rooms', 'sun', 'nearby', 'terms'])
+      for (const g of sections.flatMap((s) => s.groups)) {
+        expect(g.items.length).toBeGreaterThan(0)
+        expect(g.items.every((o) => o.label.length > 0)).toBe(true)
+      }
+    }
+    expect(finderPreferences.safeParse({ monthly: 60000, least: 75000 }).success).toBe(false)
+    expect(spotlightSchema.safeParse({}).success).toBe(false)
+    expect(spotlightSchema.safeParse({ walk: 5, size: 20 }).success).toBe(false)
+    expect(spotlightSchema.safeParse({ tags: ['noKeyMoney', 'freeInternet'] }).success).toBe(false)
+    expect(spotlightSchema.parse({ target: pin('新宿站'), commute: 25, changes: 0 }).changes).toBe(0)
+    expect(exactHomes(c.homes, { layout: '1K' }).length).toEqual(
+      exactHomes(c.homes, { layouts: ['1K'] }).length,
+    )
+  })
+  it('previews replacing a highlight within the chosen budget group and restores the original rows', () => {
+    const base = c.homes[0]!
+    const homes = [
+      { ...base, id: 'low', monthly: 63000, tags: ['noKeyMoney' as const], floor: 1 },
+      { ...base, id: 'other', monthly: 63000, tags: [], floor: 4 },
+      { ...base, id: 'far', monthly: 91000, tags: ['noKeyMoney' as const], floor: 6 },
+    ]
+    const group = { budget: true, group: 'within' as const }
+    const f = { monthly: 65000 }
+    const start = selectMapHomes(homes, f, 'zh', group)
+    const a = selectMapHomes(homes, f, 'zh', { ...group, custom: { tags: ['noKeyMoney'] } })
+    expect(a.homes.map((p) => p.id)).toEqual(['low'])
+    expect(a.choices?.[3].rows.map((p) => p.id)).toEqual(['far'])
+    expect(a.scope).toEqual(start.homes)
+    const b = selectMapHomes(homes, f, 'zh', { ...group, custom: { floor: 4 } })
+    expect(b.homes).toEqual(exactHomes(a.scope, { floor: 4 }))
+    expect(b.homes.map((p) => p.id)).toEqual(['other'])
+    expect(selectMapHomes(homes, f, 'zh', group).homes).toEqual(start.homes)
+  })
+  it('shows the requested cost and never treats missing move-in charges as zero', () => {
+    const sections = filterSections(c, 'zh')
+    const rows = [
+      { ...c.homes[0]!, initialTotal: 175000, unconfirmedCount: 1 },
+      { ...c.homes[1]!, initialTotal: 180000, unconfirmedCount: 0 },
+    ]
+    const limit = { initial: 180000 }
+    const kept = exactHomes(rows, limit)
+    expect(kept.map((h) => h.id)).toEqual([rows[1]!.id])
+    expect(mapSpotlight(sections, limit, 'zh').cost).toEqual('initial')
+    expect(mapSpotlight(sections, { least: 65000 }, 'zh').cost).toEqual('monthly')
+    expect(mapSpotlight(sections, { size: 10 }, 'zh').badge(kept[0]!)).toEqual(kept[0]!.sizeSqm + '㎡')
+  })
+  it('respects all three commute limits, including a slower direct alternative, and counts the same data in the sheet', () => {
+    const first = pin('新宿站'),
+      second = pin('池袋站'),
+      third = pin('东京站')
+    const f = withDestinations({ walk: 10 }, [
+      { target: first, commute: 40, changes: 0 },
+      { target: second, commute: 45, changes: 1 },
+      { target: third, commute: 48, changes: 2 },
+    ])
+    const r = discoverHomes(c.homes, f, new Set(), 'smart')
+    expect(r.fit.length).toBeGreaterThan(0)
+    expect(r.fit.length).toBeLessThan(
+      exactHomes(c.homes, { target: first, commute: 40, walk: 10, changes: 0 }).length,
+    )
+    expect(
+      r.fit.every(
+        (p) =>
+          p.routes?.length === 3 &&
+          p.routes.every(
+            (route, i) => route.minutes <= [40, 45, 48][i]! && (route.rail?.transfers ?? 0) <= i,
+          ),
+      ),
+    ).toBe(true)
+    expect(exactHomes(c.homes, f).length).toBe(r.fit.length)
+    expect(withoutDestination(f, first.id).target?.id).toBe(second.id)
+    const regular = exactHomes(c.homes, { target: first, commute: 80 })
+    const limited = exactHomes(c.homes, { target: first, commute: 80, changes: 0 })
+    const map = new Map(regular.map((h) => [h.id, h.trip!]))
+    expect(
+      limited.some(
+        (h) =>
+          h.trip?.rail &&
+          h.trip.rail.transfers === 0 &&
+          (map.get(h.id)?.rail?.transfers ?? 0) > 0 &&
+          map.get(h.id)!.minutes < h.trip.minutes,
+      ),
+    ).toBe(true)
+  }, 25000)
+  it('requires the same departure station, includes live non-city properties and never invents a view', () => {
+    const [x, y] = c.stations
+    const home = {
+      ...c.homes[0]!,
+      id: 'other',
+      floor: 4,
+      structure: 'light_steel',
+      builtYear: 2020,
+      orientation: 'SE',
+      stations: [x!, y!].map((station, sort) => ({
+        stationId: station.id,
+        line: sort ? 'Y' : 'X',
+        station,
+        walkMin: sort ? 12 : 3,
+        sort,
+      })),
+    }
+    expect(exactHomes([home], { walk: 4, lines: ['Y'] })).toHaveLength(0)
+    expect(exactHomes([home], { lines: ['Y'], stops: [x!.nameJa] })).toHaveLength(0)
+    expect(
+      exactHomes([home], { lines: ['Y'], walk: 12, builds: ['light'], floor: 4, faces: ['SE'] })[0]
+        ?.walkMin,
+    ).toBe(12)
+    expect(home.stations[0]!.station).toBe(x)
+    expect(exactHomes([home], { views: ['park'] })).toHaveLength(0)
+    expect(exactHomes([{ ...home, builtYear: null }], { age: 20 })).toHaveLength(0)
+    const nearby = exactHomes(c.homes, { near: ['park'] })
+    expect(nearby.length).toBeGreaterThan(0)
+    expect(nearby.every((h) => world().homes[cityNumber(h.id)!]!.far[2] <= 400)).toBe(true)
+    expect(nearby.length).not.toBe(exactHomes(c.homes, { views: ['park'] }).length)
+  })
+})
+
+it('understands the same commute, budget and amenity phrase on home and map', () => {
+  const c = samples()
+  for (const [q, lang] of [
+    ['到新宿30分钟直达 8万以内 步行5分 免礼金', 'zh'],
+    ['新宿まで30分 直通 8万円以内 徒歩5分 礼金なし', 'ja'],
+    ['to Shinjuku 30 min direct 80k walk 5 min no key money', 'en'],
+  ] as const) {
+    const f = typedSearch(c, q, lang, { size: 22 })
+    expect(f).toMatchObject({
+      size: 22,
+      commute: 30,
+      changes: 0,
+      monthly: 80000,
+      walk: 5,
+      tags: ['noKeyMoney'],
+    })
+    expect(f.target).toBeTruthy()
+    expect(f.text).toBeUndefined()
+  }
+  expect(typedSearch(c, '入住预算30万 月支出8万', 'zh', {})).toMatchObject({
+    initial: 300000,
+    monthly: 80000,
+  })
+  expect(typedSearch(c, 'hello sunshine', 'en', {}).text).toBe('hello sunshine')
 })
