@@ -41,13 +41,17 @@
 
 - Expo 已切到推荐首页，完成两套原生工程预生成和资源导出。当前没有可用的 iOS 运行时或 Android 设备，尚未实测真机。
 - 邮件和 LINE 提醒的代码写好了，没填密钥，没真发过。填法见 [HANDOFF.md](../HANDOFF.md)。
-- [海外备用站](https://iesora-campus.cris-john.chatgpt.site/) 仍是旧版。
 - 正式后台没上线，登录、签约、对账只能在本机跑。
+
+## 3.0 发布记录
+
+2027-01-01 从 [`b19eb55`](https://github.com/millennialdreamer/iesora/commit/b19eb558538704378685a434a642d1deeeaf723e) 构建并发布两个免登录静态站。主站在 [GitHub Pages](https://millennialdreamer.github.io/iesora-campus/)，[海外备用站](https://iesora-campus.cris-john.chatgpt.site/) 使用原项目的 Sites 第 3 版。两个网址保持不变，收藏、留言和预约记录按站点与浏览器分别保存。完整业务后端仍在本地。
 
 ## 做过的几轮
 
 | 源码 | 公开站 | 内容 |
 | --- | --- | --- |
+| `b19eb55` | [`640725e`](https://github.com/millennialdreamer/iesora-campus/commit/640725e69db48c7ee690d48c45149892bbe49372) | 3.0 推荐首页、收藏地图、消息和个人主页，9,272 套虚构样例 |
 | `024a247` | `9750a61` | 网页四套外观 |
 | `8cbcf2a` | `c39530f` | 手机 App 四套外观 |
 | `351c00d` | `cc3b613` | 首页换成整屏地图，条件和地图联动 |
