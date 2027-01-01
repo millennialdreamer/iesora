@@ -109,7 +109,12 @@ export function NativeAtlas(props: AtlasProps) {
   if (!catalog.data || current === undefined || said !== null)
     return (
       <View style={ui.body}>
-        <Button mode="link" icon="arrow-back" label={t('home')} action={() => navigate({ tab: 'home' })} />
+        <Button
+          mode="link"
+          icon="arrow-back"
+          label={t('home')}
+          action={() => navigate({ tab: 'home', sub: 'guides' })}
+        />
         <Wait {...catalog} />
       </View>
     )
@@ -310,7 +315,7 @@ function AtlasResults({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('home')}
-            onPress={() => navigate({ tab: 'home' })}
+            onPress={() => navigate({ tab: 'home', sub: 'guides' })}
             style={s.back}
           >
             <Ionicons name="chevron-back" color={navy} size={20} />

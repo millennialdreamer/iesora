@@ -8,7 +8,7 @@ import { LookButton, useLook } from './looks/look'
 /** Follows the system until the visitor picks a side. The map and its homes open in daylight. */
 export function useDark() {
   const { theme } = useDeviceStore(),
-    map = /^\/(unit\/?)?(\?|$)/.test(usePath())
+    map = /^\/(?:unit|city)\/?(\?|$)/.test(usePath())
   const [system, set] = useState(() => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false)
   useEffect(() => {
     const q = window.matchMedia?.('(prefers-color-scheme: dark)')

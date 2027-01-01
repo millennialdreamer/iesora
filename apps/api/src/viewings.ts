@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import type { Prisma, ViewingStatus } from '@prisma/client'
+import { Prisma, type ViewingStatus } from '@prisma/client'
 import {
   empty,
   page,
@@ -35,7 +35,7 @@ import { openInquiry, moveInquiry } from './inquiries.js'
 const edges = {
   requested: ['rescheduling', 'confirmed', 'cancelled'],
   rescheduling: ['requested', 'confirmed', 'cancelled'],
-  confirmed: ['completed', 'no_show', 'cancelled'],
+  confirmed: ['completed', 'no_show', 'cancelled', 'requested', 'rescheduling'],
 }
 route(
   'post',
@@ -89,7 +89,7 @@ async function act(
   tx: Tx,
   user: Actor,
   id: string,
-  action: 'confirm' | 'propose' | 'accept' | 'cancel' | 'complete' | 'no-show',
+  action: 'reschedule' | 'confirm' | 'propose' | 'accept' | 'cancel' | 'complete' | 'no-show',
   input: {
     slotIndex?: number
     meetingPlace?: string
@@ -108,7 +108,13 @@ async function act(
   const isAgent =
     user.role === 'agent' && user.agent?.verifyStatus === 'approved' && user.agent.id === v.agentId
   const isStudent = user.id === v.studentId
-  allow(action === 'cancel' ? isAgent || isStudent : action === 'accept' ? isStudent : isAgent)
+  allow(
+    action === 'cancel'
+      ? isAgent || isStudent
+      : action === 'accept' || action === 'reschedule'
+        ? isStudent
+        : isAgent,
+  )
   let status: ViewingStatus
   const patch: Patch = {}
   if (action === 'confirm' || action === 'accept') {
@@ -122,9 +128,12 @@ async function act(
     if (q.status === 'new') q = await moveInquiry(tx, q, 'contacted', user.id)
     if (q.status === 'contacted') q = await moveInquiry(tx, q, 'viewing', user.id)
     conflict(q.status === 'viewing')
-  } else if (action === 'propose') {
+  } else if (action === 'propose' || action === 'reschedule') {
     check(input.slots && validSlots(input.slots), '候选时间必须在明天起 14 天内')
-    status = 'rescheduling'
+    status = action === 'propose' ? 'rescheduling' : 'requested'
+    if (action === 'reschedule' && v.status === 'requested') conflict(false, '等待中介回复后可再改期')
+    patch.confirmedSlot = Prisma.DbNull
+    patch.meetingPlace = null
     patch.candidateSlots = json(input.slots)
   } else if (action === 'cancel') {
     status = 'cancelled'
@@ -144,6 +153,15 @@ async function act(
   })
   return { viewing: await tx.viewing.findUniqueOrThrow({ where: { id } }) }
 }
+route(
+  'post',
+  '/me/viewings/:id/reschedule',
+  'student',
+  '重新提出看房时间',
+  z.object({ slots }).strict(),
+  (c) => transaction((tx) => act(tx, c.user, c.id, 'reschedule', c.input)),
+  'ViewingResult',
+)
 route(
   'post',
   '/partner/viewings/:id/confirm',

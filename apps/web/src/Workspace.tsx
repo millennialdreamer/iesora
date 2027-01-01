@@ -115,7 +115,7 @@ export default function Workspace({
         ) : tab === 'viewings' ? (
           <Viewings partner />
         ) : tab === 'applications' ? (
-          <Applications partner />
+          <Applications partner focus={id} />
         ) : tab === 'contracts' ? (
           <ContractPanel partner id={id} />
         ) : tab === 'agreements' ? (
@@ -206,7 +206,12 @@ function Overview({ admin }: { admin: boolean }) {
 function Inventory({ admin }: { admin: boolean }) {
   const { lang, t, api } = useShell()
   const [status, pick] = useState('')
-  const src = (admin ? '/admin' : '/partner') + '/properties' + (status ? '?status=' + status : '')
+  const [entry, edit] = useState(''),
+    [q, search] = useState('')
+  const query = new URLSearchParams()
+  if (status) query.set('status', status)
+  if (q) query.set('q', q)
+  const src = (admin ? '/admin' : '/partner') + '/properties' + (query.size ? '?' + query : '')
   return (
     <div className="flow">
       <div className="head">
@@ -234,7 +239,37 @@ function Inventory({ admin }: { admin: boolean }) {
           </div>
         )}
       </div>
-      <RecordsList<Property> path={src}>
+      <form
+        className="flex"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault()
+          search(entry.trim())
+        }}
+      >
+        <input
+          className="grow"
+          aria-label={t('search')}
+          value={entry}
+          maxLength={120}
+          onChange={(e) => edit(e.target.value)}
+          placeholder={t('search')}
+        />
+        <button className="soft">{t('search')}</button>
+        {q && (
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              edit('')
+              search('')
+            }}
+          >
+            {t('seeAll')}
+          </button>
+        )}
+      </form>
+      <RecordsList<Property> key={src} path={src}>
         {(p) => {
           const path = '/properties/' + p.id
           return (

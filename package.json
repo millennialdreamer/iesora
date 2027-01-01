@@ -18,12 +18,13 @@
     "db:status": "npm run db:status -w @iesora/api",
     "shared": "npm run build -w @iesora/shared",
     "setup": "npm run db:up && npm run prepare:db",
-    "prepare:db": "npm run shared && npm run db:generate && npm run db:migrate && npm run db:seed",
+    "prepare:db": "npm run shared && npm run db:generate && npm run db:migrate && npm run db:seed && npm run db:catalog",
     "api": "npm run dev -w @iesora/api",
     "web": "npm run dev -w @iesora/web",
     "dev": "node scripts/dev.mjs",
     "mobile": "npm run start -w @iesora/mobile",
     "mobile:web": "npm run web -w @iesora/mobile",
+    "native:check": "node scripts/check-native.mjs",
     "mobile:export": "npm run export -w @iesora/mobile",
     "typecheck": "npm run shared && npm run typecheck --workspaces --if-present",
     "build": "npm run shared && npm run build -w @iesora/api && npm run build -w @iesora/web",
@@ -56,7 +57,8 @@
     "check:fast": "scripts/dev/check.sh",
     "publish:site": "scripts/dev/publish.sh",
     "maps:draw": "node scripts/draw-tokyo.mjs --refresh",
-    "maps:check": "node scripts/draw-tokyo.mjs --check"
+    "maps:check": "node scripts/draw-tokyo.mjs --check",
+    "db:catalog": "cd apps/api && tsx ../../scripts/seed-discovery.ts"
   },
   "devDependencies": {
     "@types/node": "^22.15.30",

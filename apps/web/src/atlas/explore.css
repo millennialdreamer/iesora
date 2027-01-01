@@ -1,0 +1,153 @@
+.xp-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+.xp-overlay button,
+.xp-target,
+.xp-drop,
+.xp-list {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  position: absolute;
+  pointer-events: auto;
+  box-shadow: 0 2px 6px #19392f33;
+  border: 1.5px solid #fff;
+  background: #10604a;
+  color: #fff;
+  min-height: 32px;
+  border-radius: 19px;
+  font-size: 13px;
+  font-weight: 720;
+  padding: 0 10px;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+}
+.xp-overlay small {
+  font-size: 10px;
+  max-width: 30px;
+  color: inherit;
+  opacity: 0.92;
+}
+.xp-overlay .xp-price[aria-pressed='true'] {
+  background: rgb(178, 65, 26);
+  color: rgb(255, 255, 255);
+  box-shadow:
+    0 0 0 4px rgba(228, 113, 55, 0.26),
+    0 3px 9px #00281355;
+}
+.xp-overlay .xp-band1 {
+  background: #b5dbbf;
+  color: #204d32;
+}
+.xp-overlay .xp-band2 {
+  background: #eef1ee;
+  color: #525d5c;
+}
+.xp-overlay button[aria-pressed='true'] {
+  background: #182c26;
+  color: white;
+  z-index: 3;
+  box-shadow:
+    0 0 0 5px #11694c38,
+    0 4px 8px #00281355;
+  transform: translate(-50%, -50%) scale(1.12);
+}
+.xp-overlay .xp-heart {
+  padding: 5px;
+  min-height: 28px;
+  background: #fff;
+  border: 0;
+}
+.xp-overlay button svg {
+  color: #f3666d;
+  stroke: #fff;
+}
+.xp-overlay .xp-heart svg {
+  stroke: #ef5261;
+}
+.xp-target {
+  background: rgb(255, 214, 128);
+  color: rgb(38, 57, 45);
+  max-width: 160px;
+  overflow: hidden;
+  z-index: 2;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+.xp-target > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.xp-target > svg {
+  flex-shrink: 0;
+}
+.xp-drop {
+  right: var(--inset);
+  top: var(--inset);
+  min-height: 40px;
+  width: 40px;
+  border: 0;
+  background: white;
+  color: #0a503d;
+  transform: none;
+  z-index: 3;
+  border-radius: 50%;
+}
+.xp-list {
+  inset: auto 10% 7%;
+  max-height: 58%;
+  border-radius: 16px;
+  overflow: auto;
+  display: block;
+  background: #fff;
+  transform: none;
+  z-index: 6;
+  padding: 8px;
+}
+.xp-list button {
+  color: #15362a;
+  padding: 11px 5px;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 5px;
+  min-height: 42px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  border-bottom: 1px solid #e9eeec;
+}
+.xp-map .am-extra,
+.xp-map .am-expand,
+.xp-map .am-area,
+.xp-map .am-note {
+  display: none;
+}
+.xp-map .am-toggle {
+  left: 14px;
+  top: 14px;
+}
+.xp-map .am-tools {
+  right: 14px;
+  bottom: 30px;
+}
+.xp-map .xp-drop {
+  right: 14px;
+  top: 14px;
+}
+.xp-map .am-reset {
+  display: flex;
+}
+.xp-map .am-base .leaflet-control-attribution {
+  font-size: 9px;
+  line-height: 14px;
+  max-width: 95%;
+  white-space: normal;
+}

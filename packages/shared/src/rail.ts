@@ -171,6 +171,27 @@ export function railReach(to: Point): RailReach {
   memo.set(id, result)
   return result
 }
+// Bound the search to the 2.2 km catchment without changing tie order or the exact distance test.
+let railGrid: Map<string, number[]> | undefined
+function nearbyStops(p: Point) {
+  const key = (a: number, b: number) => a + ',' + b
+  if (!railGrid) {
+    const grid = new Map<string, number[]>()
+    railNet().stops.forEach((s, i) => {
+      const cell = key(Math.floor(s.lat * 40), Math.floor(s.lng * 40))
+      const rows = grid.get(cell) ?? []
+      rows.push(i)
+      grid.set(cell, rows)
+    })
+    railGrid = grid
+  }
+  const result: number[] = []
+  const a = Math.floor(p.lat * 40),
+    b = Math.floor(p.lng * 40)
+  for (let i = a - 1; i <= a + 1; i++)
+    for (let j = b - 1; j <= b + 1; j++) result.push(...(railGrid.get(key(i, j)) ?? []))
+  return result.sort((x, y) => x - y)
+}
 type Origin = Point & { stations?: { walkMin: number; station: { nameJa: string } & Point }[] }
 /** Estimated door-to-door trip. Returns undefined when walking alone is quicker. */
 export function railTrip(from: Origin, to: Point): RailTrip | undefined {
@@ -179,7 +200,8 @@ export function railTrip(from: Origin, to: Point): RailTrip | undefined {
   let start = -1,
     walk = 0,
     total = Infinity
-  stops.forEach((s, i) => {
+  nearbyStops(from).forEach((i) => {
+    const s = stops[i]!
     if (km(s, from) > 2.2) return
     const listed = from.stations?.find((x) => x.station.nameJa === s.ja)?.walkMin
     const w = listed ?? commute(from, s).walkMin

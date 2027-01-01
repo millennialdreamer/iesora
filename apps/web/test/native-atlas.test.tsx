@@ -297,5 +297,8 @@ test('Expo looks · one tap changes the whole app and its map, and the choice su
   const { default: App } = await import('../../mobile/App')
   history.replaceState(null, '', '/')
   render(<App />)
+  await screen.findByText('为你推荐')
+  fireEvent.click(await screen.findByRole('tab', { name: '我的' }))
+  await click(t('news'))
   await screen.findByRole('heading', { name: fronts.通学线 })
 })

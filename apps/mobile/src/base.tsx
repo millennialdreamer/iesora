@@ -42,7 +42,7 @@ import {
   type User,
   type Property,
 } from '@iesora/shared'
-export type Tab = 'home' | 'rentals' | 'schools' | 'messages' | 'manage' | 'me'
+export type Tab = 'map' | 'home' | 'rentals' | 'schools' | 'messages' | 'manage' | 'me'
 export type Route = { tab: Tab; sub?: string; id?: string; home?: Property; q?: string; query?: string }
 export type MobileState = {
   api: Client
@@ -379,7 +379,9 @@ export function Sheet({
   close,
   children,
   foot,
+  page,
 }: {
+  page?: string
   title: string
   close: () => void
   children: ReactNode
@@ -421,7 +423,7 @@ export function Sheet({
           </View>
         </View>
         <KeyboardAvoidingView style={ui.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={ui.body}>
+          <ScrollView key={page} keyboardShouldPersistTaps="handled" contentContainerStyle={ui.body}>
             {children}
           </ScrollView>
           {foot && <View style={ui.foot}>{foot}</View>}

@@ -1,6 +1,15 @@
 import { useState } from 'react'
 import { Text, View } from './native'
-import { featureText, type Application, type ContractDetail, type CostInput } from '@iesora/shared'
+import {
+  applicationStage,
+  pendingApplication,
+  pick,
+  yen,
+  featureText,
+  type Application,
+  type ContractDetail,
+  type CostInput,
+} from '@iesora/shared'
 import { useApp, useLoad, Field, Button, Wait, ui } from './base'
 import { Attachment, Command, List, Select, SelectFile, Submit } from './Common'
 import { Costs } from './Detail'
@@ -13,7 +22,7 @@ export function Lease({ partner = false }: { partner?: boolean }) {
   const show = (v: Application) => (
     <>
       <Text style={ui.h3}>
-        {v.property.title} · {featureText(v.status, lang)}
+        {v.property.title} · {applicationStage(v.status, lang)}
       </Text>
       <Text style={ui.text}>
         {partner ? v.student.nickname : v.agent.company} · {v.desiredMoveInDate.slice(0, 10)} ·{' '}
@@ -21,19 +30,63 @@ export function Lease({ partner = false }: { partner?: boolean }) {
       </Text>
       {!!v.message && <Text style={ui.muted}>{v.message}</Text>}
       {!!v.decisionNote && <Text style={ui.note}>{v.decisionNote}</Text>}
+      {!!v.supplement && (
+        <Text style={ui.text}>
+          {pick(lang)('补充资料', '追加情報', 'More details')} · {v.supplement}
+        </Text>
+      )}
+      {v.feeSnapshot && (
+        <View style={ui.box}>
+          <Text style={ui.label}>
+            {pick(lang)('提交时的费用', '申込時の費用', 'Costs when submitted')} ·{' '}
+            {yen(v.feeSnapshot.rent + v.feeSnapshot.mgmtFee)} / {t('month')}
+          </Text>
+          <Costs value={v.feeSnapshot.costs} />
+        </View>
+      )}
       {partner && v.status === 'pending' && (
+        <Command
+          label={pick(lang)('受理申请', '審査を開始', 'Start review')}
+          path={path + '/' + v.id + '/review'}
+        />
+      )}
+      {!partner && v.status === 'needs_info' && (
+        <Command
+          label={pick(lang)('补充资料', '情報を補足', 'Provide details')}
+          input="reason"
+          path={path + '/' + v.id + '/supplement'}
+        >
+          <Text style={ui.note}>{v.decisionNote}</Text>
+        </Command>
+      )}
+      {partner && v.status === 'reviewing' && (
         <View style={ui.row}>
           <Command
-            label={t('accept')}
+            label={pick(lang)('要求补件', '追加情報を依頼', 'Request details')}
+            input="reason"
+            path={path + '/' + v.id + '/request-info'}
+          />
+          <Command
+            label={pick(lang)('进入待签约', '契約へ進む', 'Select for contract')}
             work={async () => {
               const r = await api.post<{ contract: { id: string } }>(path + '/' + v.id + '/approve')
               navigate({ tab: 'manage', sub: 'contract', id: r.contract.id })
             }}
-          />
-          <Command label={t('reject')} path={path + '/' + v.id + '/reject'} input="reason" />
+          >
+            <Text style={ui.note}>
+              {pick(lang)(
+                '仅此申请进入待签约。同房源的其他在审申请将自动结束，并收到结果。',
+                'この申込だけ契約へ進み、他の申込者には見送りが通知されます。',
+                'Only this applicant proceeds. Other open applications will close and their applicants will be notified.',
+              )}
+            </Text>
+          </Command>
         </View>
       )}
-      {!partner && ['pending', 'approved'].includes(v.status) && (
+      {partner && ['pending', 'reviewing', 'needs_info'].includes(v.status) && (
+        <Command label={t('reject')} path={path + '/' + v.id + '/reject'} input="reason" />
+      )}
+      {!partner && pendingApplication(v.status) && (
         <Command label={t('withdraw')} path={path + '/' + v.id + '/withdraw'} />
       )}
       {v.contract && !route.id && (

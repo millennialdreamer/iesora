@@ -42,6 +42,7 @@ import { builds, extras, faces, layouts, METRES, views, world, type CityHome } f
 
 const hubs = ['新宿', '渋谷', '東京', '池袋', '品川', '上野']
 /** A made-up home in full: pictures, figures, the building itself and everything within 500 metres. */
+import { cityPropertyId } from '@iesora/shared'
 export default function Unit({ id }: { id: number }) {
   const { lang } = useShell(),
     l = pick(lang),
@@ -98,7 +99,7 @@ export default function Unit({ id }: { id: number }) {
   const seen = views.filter((_, i) => h.views & (1 << i))
   const back = () => {
     if (history.length > 1 && cameFromMap()) history.back()
-    else go('/' + toHash(want))
+    else go('/city' + toHash(want))
   }
   return (
     <div className="un">
@@ -135,6 +136,9 @@ export default function Unit({ id }: { id: number }) {
         <section className="un-top">
           <Photos id={id} lang={lang} />
           <div className="un-price">
+            <SiteLink className="iv-primary" href={'/rent/' + cityPropertyId(id)}>
+              {l('查看房源与预约', '物件詳細・内見', 'Listing & visits')}
+            </SiteLink>
             <p>
               <b>{yen(h.monthly)}</b>
               <small>{l('/月，含管理费', '/月（管理費込）', '/month with fees')}</small>

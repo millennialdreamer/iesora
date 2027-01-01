@@ -15,6 +15,7 @@ import {
 import { type AtlasFrame, type AtlasEvent } from '@iesora/shared'
 import { DrawArea, floodBands, reachBands, useFlood, usePolygon, useReach, useWalkRings } from './MapLayers'
 import { useStreetMap } from './useStreetMap'
+import { ExplorePins } from './ExplorePins'
 import { AtlasPins } from './AtlasPins'
 import './atlas-map.css'
 
@@ -113,6 +114,7 @@ export default function AtlasMap({ frame, emit, detail = frame.detail === true }
       lang={frame.lang}
       className={
         'atlas-map' +
+        (frame.explore ? ' xp-map' : '') +
         (small ? ' small-map' : '') +
         (compact ? ' compact-map' : '') +
         ((view?.size.x ?? 840) < 880 ? ' am-mid' : '') +
@@ -123,7 +125,8 @@ export default function AtlasMap({ frame, emit, detail = frame.detail === true }
       data-layer={status}
     >
       <div ref={node} className="am-base" role="region" aria-label={region} />
-      {view && (
+      {view && frame.explore && <ExplorePins view={view} frame={frame} emit={emit} />}
+      {view && !frame.explore && (
         <AtlasPins
           frame={frame}
           view={view}

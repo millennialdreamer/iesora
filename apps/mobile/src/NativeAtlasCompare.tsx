@@ -14,7 +14,7 @@ import {
   type Property,
 } from '@iesora/shared'
 import { Button, Chip, Ionicons, Sheet, ui, useApp, useLoad, Wait } from './base'
-import { MAP } from './session'
+import { SHARE_ORIGIN, localLink } from './session'
 import { NativeAtlasPhoto } from './NativeAtlasPhoto'
 import { atlasLabels, green, line, muted, navy } from './NativeAtlasTexts'
 
@@ -92,10 +92,13 @@ export function NativeAtlasCompare({ ids, school, remove, close }: Props) {
   const { lang, toast } = useApp()
   const a = atlasLabels(lang)
   // The public listing endpoint includes fees without incrementing detail view counters.
-  const inventory = useLoad('atlas-compare', (api) => api.properties())
+  const inventory = useLoad('atlas-compare', async (api) => (await api.discover()).homes)
   const [all, showAll] = useState(false)
   // Commute times come from the same calculation as the search page.
-  const timed = matchHomes(inventory.data ?? [], { schools: school ? [school] : [], mode: 'all' })
+  const timed = matchHomes(inventory.data?.filter((p) => ids.includes(p.id)) ?? [], {
+    schools: school ? [school] : [],
+    mode: 'all',
+  })
   const rows = ids.map((id) => timed.find((p) => p.id === id))
   const [fallback, showLink] = useState<string>()
   const active = rows.filter((p): p is Property => !!p)
@@ -104,7 +107,7 @@ export function NativeAtlasCompare({ ids, school, remove, close }: Props) {
   const shown = table.filter((r) => all || !same || !r.same)
   const text = comparisonText(active, school, lang)
   const url =
-    MAP.replace(/\/+$/, '') +
+    SHARE_ORIGIN +
     '/compare?ids=' +
     ids.map(encodeURIComponent).join(',') +
     (school ? '&schoolId=' + encodeURIComponent(school.id) : '')
@@ -199,9 +202,7 @@ export function NativeAtlasCompare({ ids, school, remove, close }: Props) {
           </Text>
         </View>
       )}
-      {/^https?:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2|\[::1\])([:/]|$)/i.test(MAP) && (
-        <Text style={ui.muted}>{a.localLink}</Text>
-      )}
+      {localLink && <Text style={ui.muted}>{a.localLink}</Text>}
     </Sheet>
   )
 }

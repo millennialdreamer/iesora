@@ -36,7 +36,9 @@ import {
   type Shell,
 } from './state'
 import { Home, Community } from './Home'
-import { AtlasHeader } from './atlas/AtlasHeader'
+import { Header as ExploreHeader } from './explore/Header'
+import { Explore } from './explore/Explore'
+import { Personal } from './explore/Personal'
 import { AtlasCompare } from './atlas/AtlasCompare'
 import { Schools, AgentProfile, Agents, Article } from './Rentals'
 import { Login } from './Login'
@@ -54,6 +56,7 @@ import './looks/looks.css'
 import './looks/city.css'
 import './looks/unit.css'
 import { unitId } from './city/unitId'
+import './explore/iesora.css'
 const City = lazy(() => import('./city/City'))
 const Unit = lazy(() => import('./city/Unit'))
 const Rentals = lazy(() => import('./atlas/AtlasPage'))
@@ -91,11 +94,29 @@ function Header({ page, atlas }: { page: string; atlas: boolean }) {
   const staff = user?.role === 'agent' || user?.role === 'admin'
   if (page !== 'partner' && page !== 'admin')
     return (
-      <AtlasHeader
+      <ExploreHeader
+        page={page}
         unread={unread}
-        page={atlas ? 'rent' : page}
-        finder={atlas}
-        booking={/^\/rent\/[^/]+$/.test(location.pathname) && !staff}
+        detail={
+          atlas ||
+          (/^\/rent\/[^/]+$/.test(location.pathname) && !staff) ||
+          /^\/messages\/.+/.test(location.pathname)
+        }
+        account={
+          staff ? (
+            <a className="iv-action" href={user.role === 'admin' ? '/admin' : '/partner'}>
+              {t('manage')}
+            </a>
+          ) : !user ? (
+            <button className="iv-action" onClick={login}>
+              {t('login')}
+            </button>
+          ) : (
+            <a className="iv-action" href="/notifications" aria-label={t('notifications')}>
+              <Bell size={18} />
+            </a>
+          )
+        }
       />
     )
   const nav = [
@@ -179,6 +200,11 @@ function RedirectLogin() {
 function Page({ path, query }: { path: string; query: string }) {
   const { user, t, features } = useShell()
   const [page = '', sub = '', id = '', action = ''] = path.split('/')
+  if (!page || page === 'explore')
+    return <Explore page={page === 'explore' ? 'explore' : 'home'} query={query} />
+  if (path === 'me/history') return <Explore page="history" query={query} />
+  if (path === 'me' && (!user || user.role === 'student')) return <Personal />
+  if (path === 'me/favorites' && user?.role === 'student') return <Explore page="favorites" query={query} />
   if (page === 'home') return <Home />
   if (page === 'shared' && sub) return <SharedPage key={sub} id={sub} />
   if (page === 'compare') return <AtlasCompare query={query} />
@@ -313,7 +339,14 @@ export function App() {
   }, [lang])
   useEffect(() => {
     window.scrollTo(0, 0)
-    if (page === '' || (page === 'rent' && !sub) || page === 'schools')
+    if (
+      page === '' ||
+      page === 'explore' ||
+      path === 'me/favorites' ||
+      path === 'me/history' ||
+      (page === 'rent' && !sub) ||
+      page === 'schools'
+    )
       sessionStorage.setItem('iesora.browse', url)
     document.title =
       '住晴 Iesora · ' + (page === 'rent' ? t('rentals') : page === 'schools' ? t('schools') : t('stay'))
@@ -474,12 +507,24 @@ export function App() {
     <Context.Provider value={ctx}>
       {page === 'map' ? (
         <MapOnly id={sub} />
-      ) : !page || unit !== undefined ? (
-        <Suspense fallback={<Loading />}>{page ? <Unit key={unit} id={unit!} /> : <City />}</Suspense>
+      ) : page === 'city' || (!page && location.hash.length > 1) || unit !== undefined ? (
+        <Suspense fallback={<Loading />}>
+          {unit !== undefined ? <Unit key={unit} id={unit} /> : <City />}
+        </Suspense>
       ) : (
         <>
           <Header page={page} atlas={atlas} />
-          <main className={atlas ? 'at-main' : 'wrap'}>
+          <main
+            className={
+              atlas
+                ? 'at-main'
+                : page === 'explore'
+                  ? 'iv-mapmain'
+                  : page === 'messages' && sub
+                    ? 'iv-chatmain'
+                    : 'wrap iv-main'
+            }
+          >
             {loading ? (
               <Loading />
             ) : (
@@ -488,7 +533,7 @@ export function App() {
               </Suspense>
             )}
           </main>
-          {!atlas && (
+          {!atlas && page !== 'explore' && !(page === 'messages' && sub) && (
             <footer className="wrap">
               <span>住晴 Iesora</span>
               <div className="flex">

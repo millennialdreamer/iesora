@@ -16,87 +16,128 @@ import {
   type PlatformSettings,
   type Row,
 } from '@iesora/shared'
-import { useApp, useLoad, ui, Pair, Field, Button, Wait } from './base'
+import { useApp, useLoad, ui, Pair, Field, Chip, Button, Wait } from './base'
 import { Attachment, Command, List, SelectFile, Submit } from './Common'
 import { Editor } from './Editor'
 
 export function Staff({ tab, admin }: { tab: string; admin: boolean }) {
   const { api, t, lang, navigate, route } = useApp()
   const path = admin ? '/admin' : '/partner'
+  const [entry, edit] = useState(''),
+    [q, search] = useState(''),
+    [status, filter] = useState('')
+  const params = new URLSearchParams()
+  if (q) params.set('q', q)
+  if (status) params.set('status', status)
+  const src = path + '/properties' + (params.toString() ? '?' + params : '')
   if (tab === 'addHome' && !admin) return <Editor id={route.id} copy={route.q === 'copy'} />
   if (tab === 'inventory' || tab === 'properties')
     return (
-      <List<Property> path={path + '/properties'}>
-        {(p) => {
-          const link = '/properties/' + p.id
-          return (
-            <>
-              <Text style={ui.h3}>
-                {p.title} · {statusLabel(p.status, lang)}
-              </Text>
-              <Text style={ui.text}>
-                {p.addressFull} · {p.layout} · {p.sizeSqm} m² · {yen(p.rent)}
-              </Text>
-              <Text style={ui.muted}>{p.description}</Text>
-              {p.photos.map((f) => (
-                <Attachment key={f.fileKey} image fileKey={f.fileKey} />
-              ))}
-              {p.rejectReason && <Text style={ui.note}>{p.rejectReason}</Text>}
-              {suspicionText(p.suspicion, lang).map((x) => (
-                <Text key={x} style={ui.note}>
-                  {x}
+      <>
+        <Field
+          label={t('search')}
+          value={entry}
+          onChangeText={edit}
+          maxLength={120}
+          onSubmitEditing={() => search(entry.trim())}
+        />
+        <View style={ui.row}>
+          <Button mode="soft" label={t('search')} action={() => search(entry.trim())} />
+          <Button
+            mode="link"
+            label={t('seeAll')}
+            action={() => {
+              filter('')
+              edit('')
+              search('')
+            }}
+          />
+        </View>
+        <View style={ui.row}>
+          {['in_review', 'published', 'draft', 'rejected', 'hidden', 'rented'].map((k) => (
+            <Chip
+              key={k}
+              label={statusLabel(k, lang)}
+              selected={status === k}
+              action={() => filter(status === k ? '' : k)}
+            />
+          ))}
+        </View>
+        <List<Property> key={src} path={src}>
+          {(p) => {
+            const link = '/properties/' + p.id
+            return (
+              <>
+                <Text style={ui.h3}>
+                  {p.title} · {statusLabel(p.status, lang)}
                 </Text>
-              ))}
-              <View style={ui.row}>
-                {admin ? (
-                  p.status === 'in_review' && (
-                    <>
-                      <Command label={t('accept')} path={path + link + '/approve'} input="reason" />
-                      <Command label={t('reject')} path={path + link + '/reject'} input="reason" />
-                    </>
-                  )
-                ) : (
-                  <>
-                    <Button
-                      mode="soft"
-                      label={t('change')}
-                      action={() => navigate({ tab: 'manage', sub: 'addHome', id: p.id })}
-                    />
-                    <Button
-                      mode="soft"
-                      label={t('copyUnit')}
-                      action={() => navigate({ tab: 'manage', sub: 'addHome', id: p.id, q: 'copy' })}
-                    />
-                    {['draft', 'rejected'].includes(p.status) && (
-                      <Command label={t('submitReview')} path={link + '/submit'} />
-                    )}
-                    {['rented', 'hidden'].includes(p.status) && (
-                      <Command label={t('restore')} path={link + '/republish'} />
-                    )}
-                    {p.status === 'published' && (
+                <Text style={ui.text}>
+                  {p.addressFull} · {p.layout} · {p.sizeSqm} m² · {yen(p.rent)}
+                </Text>
+                <Text style={ui.muted}>{p.description}</Text>
+                {p.photos.map((f) => (
+                  <Attachment key={f.fileKey} image fileKey={f.fileKey} />
+                ))}
+                {p.rejectReason && <Text style={ui.note}>{p.rejectReason}</Text>}
+                {suspicionText(p.suspicion, lang).map((x) => (
+                  <Text key={x} style={ui.note}>
+                    {x}
+                  </Text>
+                ))}
+                <View style={ui.row}>
+                  {admin ? (
+                    p.status === 'in_review' && (
                       <>
-                        <Submit label={t('available')} work={() => api.post(link + '/confirm-available')} />
-                        <Command
-                          label={t('hide')}
-                          path={link + '/hide'}
-                          input="note"
-                          body={{ reason: 'withdrawn' }}
-                        />
-                        <Command
-                          label={t('markRented')}
-                          path={link + '/rent-out'}
-                          body={{ reason: 'leased' }}
-                        />
+                        <Command label={t('accept')} path={path + link + '/approve'} input="reason" />
+                        <Command label={t('reject')} path={path + link + '/reject'} input="reason" />
                       </>
-                    )}
-                    <Command label={t('removeListing')} work={() => api.send(link, 'DELETE')} />
-                  </>
-                )}
-              </View>
-            </>
-          )
-        }}
-      </List>
+                    )
+                  ) : (
+                    <>
+                      <Button
+                        mode="soft"
+                        label={t('change')}
+                        action={() => navigate({ tab: 'manage', sub: 'addHome', id: p.id })}
+                      />
+                      <Button
+                        mode="soft"
+                        label={t('copyUnit')}
+                        action={() => navigate({ tab: 'manage', sub: 'addHome', id: p.id, q: 'copy' })}
+                      />
+                      {['draft', 'rejected'].includes(p.status) && (
+                        <Command label={t('submitReview')} path={link + '/submit'} />
+                      )}
+                      {['rented', 'hidden'].includes(p.status) && (
+                        <Command label={t('restore')} path={link + '/republish'} />
+                      )}
+                      {p.status === 'published' && (
+                        <>
+                          <Submit
+                            label={t('available')}
+                            work={() => api.post(link + '/confirm-available')}
+                          />
+                          <Command
+                            label={t('hide')}
+                            path={link + '/hide'}
+                            input="note"
+                            body={{ reason: 'withdrawn' }}
+                          />
+                          <Command
+                            label={t('markRented')}
+                            path={link + '/rent-out'}
+                            body={{ reason: 'leased' }}
+                          />
+                        </>
+                      )}
+                      <Command label={t('removeListing')} work={() => api.send(link, 'DELETE')} />
+                    </>
+                  )}
+                </View>
+              </>
+            )
+          }}
+        </List>
+      </>
     )
   if (tab === 'statements') return <Bills admin={admin} />
   if (tab === 'agreements') return <Agreements />

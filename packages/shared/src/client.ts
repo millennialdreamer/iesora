@@ -1,3 +1,4 @@
+import { unpackInventory, type Inventory, type Catalog } from './inventory.js'
 import type { Rate } from './money.js'
 import type { RoommateInput, Roommates } from './trust.js'
 import type { Around } from './around.js'
@@ -124,7 +125,23 @@ export function createApi(
       path + (cursor ? (path.includes('?') ? '&' : '?') + 'cursor=' + encodeURIComponent(cursor) : ''),
     )
   }
+  let snapshot: Promise<Catalog> | undefined
+  let expires = 0
+  function discover(fresh = false) {
+    if (fresh || !snapshot || Date.now() > expires) {
+      expires = Date.now() + 60000
+      snapshot = get<Inventory>('/discovery')
+        .then(unpackInventory)
+        .catch((error) => {
+          snapshot = undefined
+          throw error
+        })
+    }
+    return snapshot
+  }
   async function all<T>(path: string) {
+    // The full map must not page through 185 separate listing searches.
+    if (path === '/properties?mode=all&limit=50') return (await discover()).homes as T[]
     const rows: T[] = []
     let cursor: string | undefined
     do {
@@ -197,6 +214,15 @@ export function createApi(
   }
   return {
     base,
+    discover,
+    personalJourney: async () => {
+      const [viewings, applications, inquiries] = await Promise.all([
+        all<import('./domain.js').Viewing>('/me/viewings?limit=50'),
+        all<import('./domain.js').Application>('/me/applications?limit=50'),
+        all<Inquiry>('/me/inquiries?limit=50'),
+      ])
+      return { viewings, applications, inquiries }
+    },
     asset,
     get,
     send,
@@ -218,7 +244,16 @@ export function createApi(
       return { ...me.user, agent: me.agent }
     },
     saveProfile: async (input: unknown) => (await patch<{ user: User }>('/me', input)).user,
-    properties: (filter: Filter = {}) => all<Property>('/properties?' + queryString(filter)),
+    properties: async (filter: Filter = {}) => {
+      if (
+        Object.keys(filter).every((k) => ['limit', 'sort', 'agentId'].includes(k)) &&
+        (!filter.sort || filter.sort === 'newest')
+      ) {
+        const { homes } = await discover(true)
+        return filter.agentId ? homes.filter((p) => p.agentId === filter.agentId) : homes
+      }
+      return all<Property>('/properties?' + queryString(filter))
+    },
     detail: (id: string) => get<PropertyDetail>('/properties/' + id),
     property: async (id: string) => (await get<PropertyDetail>('/properties/' + id)).property,
     rate: () => get<Rate>('/rates/cny'),

@@ -1,12 +1,21 @@
 import { useState } from 'react'
-import { tokyoTime, yen, statusLabel, type Application, type ContractDetail } from '@iesora/shared'
+import {
+  applicationStage,
+  pendingApplication,
+  pick,
+  tokyoTime,
+  yen,
+  statusLabel,
+  type Application,
+  type ContractDetail,
+} from '@iesora/shared'
 import { useShell, useData, useAction, Loading } from './state'
 import { ConfirmAction, FileField, PrivateFile, Reason, Status, textOf } from './Controls'
 import { FeeFields, readCosts } from './FeeFields'
 import { Costs } from './Detail'
 const documents = 'image/jpeg,image/png,image/webp,application/pdf'
 export default function Lease({ id }: { id: string }) {
-  const { t, api } = useShell()
+  const { t, api, lang } = useShell()
   const res = useData('lease/' + id, (a) => a.get<Application>('/me/applications/' + id))
   if (!res.data) return <Loading {...res} />
   const app = res.data
@@ -17,14 +26,34 @@ export default function Lease({ id }: { id: string }) {
       </a>
       <div className="head">
         <h1>{app.property.title}</h1>
-        <Status value={app.status} />
+        <span className="badge">{applicationStage(app.status, lang)}</span>
       </div>
       <p>
         {app.agent.company} · {t('moveIn')} {app.desiredMoveInDate.slice(0, 10)} · {t('occupants')}{' '}
         {app.occupants}
       </p>
       {app.decisionNote && <p className="note">{app.decisionNote}</p>}
-      {['pending', 'approved'].includes(app.status) && (
+      {app.supplement && (
+        <p>
+          {pick(lang)('补充资料', '追加情報', 'More details')} · {app.supplement}
+        </p>
+      )}
+      {app.status === 'needs_info' && (
+        <Reason
+          title={pick(lang)('补充资料', '情報を補足', 'Provide details')}
+          path={'/me/applications/' + id + '/supplement'}
+        />
+      )}
+      {app.feeSnapshot && (
+        <details>
+          <summary>
+            {pick(lang)('申请时的费用', '申込時の費用', 'Costs when submitted')} ·{' '}
+            {yen(app.feeSnapshot.costs.total)}
+          </summary>
+          <Costs fees={app.feeSnapshot.costs} />
+        </details>
+      )}
+      {pendingApplication(app.status) && (
         <ConfirmAction
           title={t('withdraw')}
           work={() => api.post('/me/applications/' + id + '/withdraw')}

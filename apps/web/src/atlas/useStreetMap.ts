@@ -1,6 +1,6 @@
 import { campusBasemap, railLayer } from './campusBasemap'
 import { mapInk, useLook } from '../looks/look'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { AtlasFrame, AtlasBounds } from '@iesora/shared'
@@ -11,6 +11,10 @@ const toPair = (p: LatLng): [number, number] => [p.lat, p.lng]
 const setView = (map: L.Map, frame: AtlasFrame, reset = false) => {
   const size = map.getSize(),
     small = size.x <= 580
+  if (frame.camera && !reset) {
+    map.setView(frame.camera, frame.camera.zoom, { animate: false })
+    return
+  }
   const b = frame.bounds
   if (b && !reset) {
     map.fitBounds(
@@ -24,7 +28,7 @@ const setView = (map: L.Map, frame: AtlasFrame, reset = false) => {
   }
   const points = [...frame.homes]
   // With homes all over the city, open on the middle of them rather than on the whole plain.
-  const wide = points.length > 60 && !frame.school && !frame.station && !frame.poly
+  const wide = !frame.keepAll && points.length > 60 && !frame.school && !frame.station && !frame.poly
   const cut = (key: 'lat' | 'lng', at: number) => {
     const line = points.map((p) => p[key]).sort((a, b) => a - b)
     return line[Math.round((line.length - 1) * at)]!
@@ -91,13 +95,27 @@ export function useStreetMap(frame: AtlasFrame, detail: boolean) {
     },
     [redraw],
   )
-  const initialView = JSON.stringify([
-    frame.homes.map((p) => [p.id, p.lat, p.lng]).sort(),
-    frame.school?.id,
-    frame.station?.id,
-    frame.bounds,
-    frame.poly,
-  ])
+  const positions = useMemo(
+    () =>
+      frame.homes
+        .map((p) => [p.id, p.lat, p.lng].join(','))
+        .sort()
+        .join('|'),
+    [frame.homes],
+  )
+  const initialView = useMemo(
+    () =>
+      JSON.stringify([
+        frame.camera,
+        frame.keepAll,
+        positions,
+        frame.school?.id,
+        frame.station?.id,
+        frame.bounds,
+        frame.poly,
+      ]),
+    [frame.camera, frame.keepAll, positions, frame.school?.id, frame.station?.id, frame.bounds, frame.poly],
+  )
   useEffect(() => {
     latest.current = frame
     colours.current = ink
@@ -259,6 +277,7 @@ export function useStreetMap(frame: AtlasFrame, detail: boolean) {
     fit()
   }, [initialView, fit])
   useEffect(() => {
+    if (frame.explore && frame.camera) return
     const map = ref.current,
       home = latest.current.homes.find((h) => h.id === frame.selected)
     if (!map || !home || !map.getSize().x) return
@@ -266,9 +285,10 @@ export function useStreetMap(frame: AtlasFrame, detail: boolean) {
       size = map.getSize()
     if (p.x > 30 && p.x < size.x - 30 && p.y > 54 && p.y < size.y - 36) return
     auto.current = true
-    map.panInside(home, { paddingTopLeft: [68, 90], paddingBottomRight: [65, 65], animate: false })
+    if (frame.explore) map.panTo(home, { animate: false })
+    else map.panInside(home, { paddingTopLeft: [68, 90], paddingBottomRight: [65, 65], animate: false })
     auto.current = false
-  }, [frame.selected])
+  }, [frame.selected, view?.map])
   return {
     node,
     view,

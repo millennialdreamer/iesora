@@ -1,4 +1,5 @@
 import { SiteLink, sitePath } from '../sitePaths'
+import { readDevice, saveDevice } from '../device'
 import { tabStorage } from '../tabStorage'
 import { useState } from 'react'
 import { ArrowLeft, Link2, X, ChevronRight, Footprints } from 'lucide-react'
@@ -11,7 +12,6 @@ import {
   localized,
   safeReturnTo,
   type Property,
-  type School,
 } from '@iesora/shared'
 import { go, Loading, useShell, useData, Empty } from '../state'
 import { atlasCopy } from './copy'
@@ -28,10 +28,7 @@ export function AtlasCompare({ query }: { query: string }) {
   const link = location.origin + sitePath(compareUrl(ids, schoolId))
   const back = safeReturnTo(tabStorage.getItem('iesora.browse') || '/rent')
   const resource = useData('comparison/' + schoolId, async (api) => {
-    const [rows, schools] = await Promise.all([
-      api.properties({ limit: 50 }),
-      schoolId ? api.all<School>('/schools?limit=50') : Promise.resolve([]),
-    ])
+    const { homes: rows, schools } = await api.discover()
     return { rows, school: schools.find((p) => p.id === schoolId) }
   })
   const copy = async (text: string) => {
@@ -49,11 +46,15 @@ export function AtlasCompare({ query }: { query: string }) {
     const rest = ids.filter((v) => v !== id)
     const saved = comparison(tabStorage.getItem(compareKey)).filter((v) => v !== id)
     tabStorage.setItem(compareKey, saved.join(','))
+    saveDevice({ compare: readDevice().compare?.filter((v) => v !== id) })
     go(rest.length ? compareUrl(rest, schoolId) : back, true)
   }
   const school = resource.data?.school
   // Commute times come from the same calculation as the search page.
-  const timed = matchHomes(resource.data?.rows ?? [], { schools: school ? [school] : [], mode: 'all' })
+  const timed = matchHomes(resource.data?.rows.filter((p) => ids.includes(p.id)) ?? [], {
+    schools: school ? [school] : [],
+    mode: 'all',
+  })
   const rows = ids.map((id) => timed.find((p) => p.id === id)).filter((p): p is Property => !!p)
   const table = compareRows(rows, lang)
   const hiddenRows = rows.length > 1 ? table.filter((r) => r.same).length : 0

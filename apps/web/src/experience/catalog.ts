@@ -12,6 +12,9 @@ import {
   transport,
 } from '../../../api/prisma/places'
 import surroundings from './around.json'
+import { cityBill, cityListing, cityText } from '../city/listing'
+import { world } from '../city/world'
+import { cityNumber, type Catalog } from '@iesora/shared'
 import { moreHomes } from './moreHomes'
 import {
   calculateItems,
@@ -111,6 +114,8 @@ moreSchools.forEach(([nameZh, nameJa, nameKana, nameEn, aliases, lat, lng, city,
 )
 export const priceSheets = new Map<string, Breakdown>()
 export function translation(p: Property, lang: Lang) {
+  const city = cityNumber(p.id)
+  if (city !== undefined) return cityText(city, lang)
   const [ja, zh, en] = descriptions[(p.art - 1) % descriptions.length]!
   return { ja, zh, en }[lang]
 }
@@ -215,7 +220,34 @@ function required<T>(v: T | undefined): T {
   return v
 }
 // This client is intentionally read-only. Every other method is absent, including auth and writes.
+let allSamples: Catalog | undefined
+export function samples(): Catalog {
+  if (!allSamples) {
+    const now = Date.now()
+    const city = world().homes.map((h) => cityListing(h.id, agents, now))
+    const byId = new Map(stations.map((s) => [s.id, s]))
+    for (const p of city) for (const s of p.stations) byId.set(s.stationId, s.station)
+    allSamples = { homes: [...homes, ...city], schools, stations: [...byId.values()] }
+  }
+  return allSamples
+}
+export function sampleHome(id: string) {
+  const n = cityNumber(id)
+  return n === undefined ? homes.find((h) => h.id === id) : samples().homes[homes.length + n]
+}
+export function sampleCosts(id: string) {
+  const n = cityNumber(id)
+  return n === undefined ? required(priceSheets.get(id)) : cityBill(world().homes[n]!)
+}
 const catalog = {
+  discover: async () => samples(),
+  async detail(id: string) {
+    const property = required(sampleHome(id))
+    return { property, agent: property.agent, costs: sampleCosts(id), isFavorite: false }
+  },
+  async property(id: string) {
+    return required(sampleHome(id))
+  },
   // The offline demo carries one dated reference rate.
   rate: () => Promise.resolve({ cny: 0.041, date: '2026-12-31' }),
   async all<T>(path: string) {
@@ -226,6 +258,7 @@ const catalog = {
     if (route === '/stations') return (q ? findPlaces(stations, q) : stations) as T[]
     if (route === '/agents') return agents as T[]
     const campus = route.match(/^\/schools\/([^/]+)\/properties$/)?.[1]
+    if (path === '/properties?mode=all&limit=50') return samples().homes as T[]
     if (route === '/properties' || campus) return search(params, campus) as T[]
     throw Error('Unavailable in the public demo')
   },
@@ -244,8 +277,11 @@ const catalog = {
     return ((surroundings as Around[])[homes.findIndex((h) => h.id === id)] ?? null) as Around
   },
   async costs(id: string) {
-    return required(priceSheets.get(id))
+    return sampleCosts(id)
   },
   asset: () => '',
-} satisfies Pick<Client, 'rate' | 'all' | 'get' | 'properties' | 'costs' | 'around' | 'asset'>
+} satisfies Pick<
+  Client,
+  'discover' | 'detail' | 'property' | 'rate' | 'all' | 'get' | 'properties' | 'costs' | 'around' | 'asset'
+>
 export const sampleApi = catalog as unknown as Client

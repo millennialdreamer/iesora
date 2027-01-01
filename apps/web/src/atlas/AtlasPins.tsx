@@ -206,9 +206,23 @@ export function AtlasPins({ frame, view, select, explore, detail, areaPrompt }: 
     (a, b) =>
       Number(b.id === selected) - Number(a.id === selected) || Number(!!b.p.saved) - Number(!!a.p.saved),
   )
+  // Neighbours closer than 9 pixels are in this cell or an adjacent one.
+  const buckets = new Map<string, typeof queue>()
+  for (const mark of queue) {
+    const key = Math.floor(mark.x / 9) + ':' + Math.floor(mark.y / 9)
+    let bucket = buckets.get(key)
+    if (!bucket) buckets.set(key, (bucket = []))
+    bucket.push(mark)
+  }
   for (const a of queue) {
     if (taken.has(a.id)) continue
-    const ids = queue
+    const nearby: typeof queue = []
+    for (let i = -1; i <= 1; i++)
+      for (let j = -1; j <= 1; j++) {
+        const bucket = buckets.get(Math.floor(a.x / 9) + i + ':' + (Math.floor(a.y / 9) + j))
+        if (bucket) nearby.push(...bucket)
+      }
+    const ids = nearby
       .filter((b) => b === a || (!taken.has(b.id) && Math.hypot(a.x - b.x, a.y - b.y) < 9))
       .map((b) => b.id)
     for (const id of ids) taken.add(id)
@@ -381,7 +395,21 @@ export function AtlasPins({ frame, view, select, explore, detail, areaPrompt }: 
     <>
       <div className="am-overlay">
         <svg aria-hidden="true" className="am-lines" width={w} height={h}>
-          {line && (
+          {frame.route?.length ? (
+            <polyline
+              points={frame.route
+                .map((point) => {
+                  const p = project(point)
+                  return p.x + ',' + p.y
+                })
+                .join(' ')}
+              fill="none"
+              stroke="#078462"
+              strokeDasharray="7 5"
+              strokeWidth={3.5}
+            />
+          ) : null}
+          {!frame.route?.length && line && (
             <>
               <line
                 x1={line.a.x}

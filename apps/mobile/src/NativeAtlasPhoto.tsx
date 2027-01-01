@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Image, Platform, StyleSheet, Text as RawText } from 'react-native'
+import { useMemo, useState, useRef, useLayoutEffect } from 'react'
+import { Image, Platform, StyleSheet, Text as RawText, type ScrollView as Scroller } from 'react-native'
 import { Pressable, ScrollView, Text, View, useDark } from './native'
 import { SvgXml } from 'react-native-svg'
 import { homeGallery, pick, samplePhotos, stagedSample, type Property } from '@iesora/shared'
@@ -72,13 +72,21 @@ export function Picture({ slide, spare }: { slide: Slide; spare?: Slide }) {
   )
 }
 /** The cover only, for small lists. */
-export function NativeAtlasPhoto({ p, large = false }: { p: Property; large?: boolean }) {
+export function NativeAtlasPhoto({
+  p,
+  large = false,
+  tiny = false,
+}: {
+  p: Property
+  large?: boolean
+  tiny?: boolean
+}) {
   const slides = useSlides(p, large)
   const spare = useMemo(() => ({ ...homeGallery(p)[0]!, label: '', plan: false }), [p])
   return (
     <View style={styles.fill}>
       <Picture slide={slides[0]!} spare={spare} />
-      {!p.photos.length && <Text style={[styles.badge, styles.high]}>{slides[0]!.label}</Text>}
+      {!tiny && !p.photos.length && <Text style={[styles.badge, styles.high]}>{slides[0]!.label}</Text>}
     </View>
   )
 }
@@ -88,7 +96,11 @@ export function NativeGallery({
   press,
   large,
   small,
+  initial = 0,
+  inset = 0,
 }: {
+  initial?: number
+  inset?: number
   p: Property
   press: (i: number) => void
   /** Too narrow for the dots beside a label. */
@@ -98,8 +110,16 @@ export function NativeGallery({
   const slides = useSlides(p, large)
   const spare = useMemo(() => ({ ...homeGallery(p)[0]!, label: '', plan: false }), [p])
   const [size, measure] = useState({ width: 0, height: 0 })
-  const [spot, set] = useState({ id: p.id, at: 0 })
-  const at = spot.id === p.id ? spot.at : 0
+  const ref = useRef<Scroller>(null)
+  const clamp = (i: number) => Math.max(0, Math.min(slides.length - 1, i))
+  const [spot, set] = useState({ id: p.id, at: clamp(initial) })
+  const at = spot.id === p.id ? clamp(spot.at) : clamp(initial)
+  const current = useRef(at)
+  current.current = at
+  // Restore the chosen slide after a size change or opening the full-screen viewer.
+  useLayoutEffect(() => {
+    if (size.width) ref.current?.scrollTo({ x: current.current * size.width, y: 0, animated: false })
+  }, [p.id, size.width])
   const { lang } = useApp()
   const l = pick(lang)
   const [furnished, furnish] = useState(false)
@@ -112,38 +132,50 @@ export function NativeGallery({
         measure({ width, height })
       }}
     >
-      <ScrollView
-        key={p.id}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={32}
-        onScroll={(e) => {
-          if (!size.width) return
-          const next = Math.round(e.nativeEvent.contentOffset.x / size.width)
-          if (next !== at) set({ id: p.id, at: next })
-        }}
-      >
-        {slides.map((slide, i) => (
-          <Pressable
-            key={i}
-            accessibilityRole="button"
-            accessibilityLabel={p.title}
-            aria-hidden={i !== at}
-            importantForAccessibility={i === at ? 'yes' : 'no-hide-descendants'}
-            onPress={() => press(i)}
-            style={size.width ? size : styles.fill}
-          >
-            {i <= at + 1 && (
-              <Picture
-                slide={furnished && slide.staged ? { ...slide, url: slide.staged } : slide}
-                spare={spare}
-              />
-            )}
-          </Pressable>
-        ))}
-      </ScrollView>
-      <Text style={[styles.badge, large ? styles.low : styles.high]}>
+      {!size.width ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={p.title}
+          onPress={() => press(at)}
+          style={styles.fill}
+        >
+          {now && <Picture slide={now} spare={spare} />}
+        </Pressable>
+      ) : (
+        <ScrollView
+          key={p.id + '-' + size.width}
+          ref={ref}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={32}
+          onScroll={(e) => {
+            if (!size.width) return
+            const next = clamp(Math.round(e.nativeEvent.contentOffset.x / size.width))
+            if (next !== at) set({ id: p.id, at: next })
+          }}
+        >
+          {slides.map((slide, i) => (
+            <Pressable
+              key={i}
+              accessibilityRole="button"
+              accessibilityLabel={p.title}
+              aria-hidden={i !== at}
+              importantForAccessibility={i === at ? 'yes' : 'no-hide-descendants'}
+              onPress={() => press(i)}
+              style={size.width ? size : styles.fill}
+            >
+              {Math.abs(i - at) <= 1 && (
+                <Picture
+                  slide={furnished && slide.staged ? { ...slide, url: slide.staged } : slide}
+                  spare={spare}
+                />
+              )}
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
+      <Text style={[styles.badge, large ? { bottom: 8 + inset } : styles.high]}>
         {furnished && now?.staged
           ? l('AI 图，家具不含在内', 'AI画像・家具は付きません', 'AI image, furniture not included')
           : now?.label}
@@ -168,7 +200,7 @@ export function NativeGallery({
         </View>
       )}
       {slides.length > 1 && !small && (
-        <View style={styles.dots} pointerEvents="none">
+        <View style={[styles.dots, { bottom: 12 + inset }]} pointerEvents="none">
           {slides.map((_, i) => (
             <View key={i} style={[styles.dot, i === at && styles.on]} />
           ))}
@@ -190,7 +222,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     paddingHorizontal: 5,
   },
-  low: { bottom: 6 },
   high: { top: 6 },
   stage: {
     position: 'absolute',

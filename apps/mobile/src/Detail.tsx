@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { Modal, useWindowDimensions, type ScrollView as Scroller } from 'react-native'
 import {
   costNote,
+  withTrip,
+  routeSummary,
+  isCalendarDate,
+  jstDate,
   splitCosts,
   featureText,
   pick,
@@ -9,6 +13,7 @@ import {
   yen,
   operationKey,
   type Viewing,
+  type ReviewedOffer,
   type Property,
   type School,
   type Breakdown,
@@ -16,11 +21,25 @@ import {
   schoolOf,
   stopOf,
 } from '@iesora/shared'
-import { Button, color, Field, Ionicons, Pair, Sheet, useApp, useLoad, useWork, ui } from './base'
-import { Command, Select, ContactFields, useTimes } from './Common'
+import {
+  Chip,
+  Button,
+  Wait,
+  color,
+  Field,
+  Ionicons,
+  Pair,
+  Sheet,
+  useApp,
+  useLoad,
+  useWork,
+  ui,
+} from './base'
+import { Command, Select, DateEntry, ContactFields, useTimes } from './Common'
 import { Tags, SaveHome } from './Browse'
-import { markSeen } from './device'
-import { FakeHelp, HomeNotes, MoneyPlan, Surroundings } from './HomeLife'
+import { markSeen, useDevice } from './device'
+import { localLink, SHARE_ORIGIN } from './session'
+import { copyOut, FakeHelp, HomeNotes, MoneyPlan, Surroundings } from './HomeLife'
 import { FloorPlan } from './FloorPlan'
 import { MapView } from './MapView'
 import { Pressable, SafeAreaView, ScrollView, Text, View, Switch, useSkin } from './native'
@@ -53,7 +72,17 @@ export function Costs({ value }: { value: Breakdown }) {
     </View>
   )
 }
-function Booking({ p, ask, close }: { p: Property; ask: boolean; close: () => void }) {
+export function Booking({
+  p,
+  ask,
+  close,
+  booked,
+}: {
+  p: Property
+  ask: boolean
+  close: () => void
+  booked?: () => void
+}) {
   const { user, t, api, navigate, refresh, toast } = useApp(),
     { busy, run } = useWork()
   const [key] = useState(operationKey)
@@ -98,7 +127,8 @@ function Booking({ p, ask, close }: { p: Property; ask: boolean; close: () => vo
                 key,
               )
               close()
-              navigate({ tab: 'me', sub: 'viewings' })
+              if (booked) booked()
+              else navigate({ tab: 'me', sub: 'viewings' })
               toast(t('booked'))
             }
             refresh()
@@ -108,11 +138,15 @@ function Booking({ p, ask, close }: { p: Property; ask: boolean; close: () => vo
     </Sheet>
   )
 }
-function ApplicationForm({ p, close }: { p: Property; close: () => void }) {
-  const { t, api, navigate, refresh } = useApp(),
-    { busy, run } = useWork()
-  const data = useLoad('my-viewings', (a) => a.all<Viewing>('/me/viewings'))
-  const viewing = data.data?.find(
+export function ApplicationForm({ p, close }: { p: Property; close: () => void }) {
+  const { t, api, lang, navigate, refresh } = useApp(),
+    { busy, run } = useWork(),
+    l = pick(lang)
+  const offer = useLoad('private-offer-' + p.id, (a) =>
+    a.get<ReviewedOffer>('/me/properties/' + p.id + '/offer'),
+  )
+  const visits = useLoad('my-viewings', (a) => a.all<Viewing>('/me/viewings'))
+  const viewing = visits.data?.find(
     (v) => v.propertyId === p.id && ['confirmed', 'completed'].includes(v.status),
   )
   const [key] = useState(operationKey)
@@ -121,51 +155,163 @@ function ApplicationForm({ p, close }: { p: Property; close: () => void }) {
     [number, setCount] = useState('1'),
     [msg, write] = useState(''),
     [agree, check] = useState(false)
+  const [version, verify] = useState<string>()
+  const current = offer.data,
+    confirming = current && version === current.version
+  const other = l('其他原因', 'その他の理由', 'Another reason')
+  const insufficient =
+    (!viewing && !skip) ||
+    !isCalendarDate(date) ||
+    date < jstDate() ||
+    !Number.isInteger(+number) ||
+    +number < 1 ||
+    +number > 30
+  const submit = () =>
+    run(async () => {
+      if (!current || !confirming || !agree || insufficient) return
+      try {
+        const r = await api.apply(
+          p.id,
+          {
+            feeVersion: version,
+            viewingId: viewing?.id,
+            skipViewingReason: viewing ? undefined : skip === 'abroad' ? 'overseas' : 'other',
+            desiredMoveInDate: date,
+            occupants: Number(number),
+            message: msg || undefined,
+          },
+          key,
+        )
+        refresh()
+        close()
+        navigate({ tab: 'me', sub: 'leases', id: r.application.id })
+      } catch (error) {
+        verify(undefined)
+        check(false)
+        offer.retry()
+        throw error
+      }
+    })
+  const caution = l(
+    '可多人同时申请。中介受理后进入审核，提交不会保留房源，也不会扣费。',
+    '同時申込が可能です。受付後に審査が始まります。申込による物件の確保や支払いはありません。',
+    'Multiple applications are welcome. Submission does not reserve the home or charge you. Review starts once accepted.',
+  )
   return (
-    <Sheet title={t('leaseApply')} close={close}>
-      <Text style={ui.note}>
-        {p.title} · {yen(p.monthly)}
-      </Text>
-      {viewing ? (
-        <Text style={ui.text}>{t('viewed')}</Text>
+    <Sheet
+      page={confirming ? 'review' : 'details'}
+      title={confirming ? l('最后核对', '最終確認', 'Final review') : t('leaseApply')}
+      close={close}
+      foot={
+        current && visits.data ? (
+          confirming ? (
+            <View style={[ui.between, ui.flex]}>
+              <Button
+                label={t('change')}
+                mode="link"
+                disabled={busy}
+                action={() => {
+                  verify(undefined)
+                  check(false)
+                }}
+              />
+              <Button
+                wide
+                label={t('submitApplication')}
+                mode="accent"
+                disabled={busy || !agree || insufficient}
+                action={submit}
+              />
+            </View>
+          ) : (
+            <Button
+              wide
+              label={l('核对费用和资料', '費用と内容を確認', 'Review costs & details')}
+              disabled={insufficient}
+              action={() => verify(current.version)}
+            />
+          )
+        ) : undefined
+      }
+    >
+      <Text style={ui.h3}>{p.title}</Text>
+      <Text style={ui.note}>{caution}</Text>
+      {!current ? (
+        <Wait {...offer} />
+      ) : !visits.data ? (
+        <Wait {...visits} />
+      ) : confirming ? (
+        <View style={ui.stack}>
+          {!agree && (
+            <Text style={ui.muted}>
+              {l(
+                '请核对下方费用和资料，在明细末尾勾选确认。',
+                '費用と内容を確認し、明細の最後にチェックしてください。',
+                'Review the details, then confirm at the end of the breakdown.',
+              )}
+            </Text>
+          )}
+          <Pair label={t('moveIn')} value={date} />
+          <Pair label={t('occupants')} value={number} />
+          <Text style={ui.text}>
+            {viewing
+              ? t('viewed')
+              : t('skipReason') + ' · ' + (skip === 'other' ? other : featureText(skip, lang))}
+          </Text>
+          {!!msg && <Text style={ui.muted}>{msg}</Text>}
+          <Pair bold label={t('monthly')} value={yen(current.rent + current.mgmtFee)} />
+          {current.quoteId && (
+            <Text style={ui.note}>
+              {l('本次中介报价', '今回の見積もり', 'Agent quote')} · {current.startDate} {current.note}
+            </Text>
+          )}
+          <Costs value={current.costs} />
+          <View style={ui.row}>
+            <Switch value={agree} onValueChange={check} accessibilityLabel={t('consent')} />
+            <Text style={[ui.text, ui.flex]}>{t('consent')}</Text>
+          </View>
+        </View>
       ) : (
-        <Select options={['abroad', 'other']} label={t('skipReason')} selected={skip} change={choose} />
+        <>
+          <Pair label={t('monthly')} value={yen(current.rent + current.mgmtFee)} />
+          <Pair
+            label={t(current.costs.unconfirmed.length ? 'partial' : 'initial')}
+            value={yen(current.costs.total)}
+          />
+          {viewing ? (
+            <Text style={ui.text}>{t('viewed')}</Text>
+          ) : (
+            <View style={ui.tight}>
+              <Text style={ui.label}>{t('skipReason')}</Text>
+              <View style={ui.row}>
+                {['abroad', 'other'].map((v) => (
+                  <Chip
+                    key={v}
+                    label={v === 'other' ? other : featureText(v, lang)}
+                    selected={skip === v}
+                    action={() => choose(v)}
+                  />
+                ))}
+              </View>
+            </View>
+          )}
+          <DateEntry label={t('moveIn')} value={date} onChange={setDate} />
+          {!!current.startDate && (
+            <Button
+              mode="link"
+              label={l('采用报价起租日', '見積もりの日付', 'Use quoted date') + ' ' + current.startDate}
+              action={() => setDate(current.startDate!)}
+            />
+          )}
+          <Field label={t('occupants')} value={number} onChangeText={setCount} keyboardType="number-pad" />
+          <Field label={t('note')} value={msg} maxLength={2000} onChangeText={write} />
+        </>
       )}
-      <Field label={t('moveIn')} placeholder="YYYY-MM-DD" value={date} onChangeText={setDate} />
-      <Field label={t('occupants')} value={number} onChangeText={setCount} keyboardType="number-pad" />
-      <Field label={t('note')} value={msg} onChangeText={write} />
-      <View style={ui.row}>
-        <Switch value={agree} onValueChange={check} accessibilityLabel={t('consent')} />
-        <Text style={[ui.text, ui.flex]}>{t('consent')}</Text>
-      </View>
-      <Button
-        mode="accent"
-        label={t('submitApplication')}
-        disabled={busy || !agree || !date || (!viewing && !skip)}
-        action={() =>
-          run(async () => {
-            const r = await api.apply(
-              p.id,
-              {
-                viewingId: viewing?.id,
-                skipViewingReason: viewing ? undefined : skip === 'abroad' ? 'overseas' : 'other',
-                desiredMoveInDate: date,
-                occupants: Number(number),
-                message: msg || undefined,
-              },
-              key,
-            )
-            refresh()
-            close()
-            navigate({ tab: 'me', sub: 'leases', id: r.application.id })
-          })
-        }
-      />
     </Sheet>
   )
 }
 /** Full screen, one picture at a time. */
-function Viewer({ p, close }: { p: Property; close: () => void }) {
+function Viewer({ p, close, initial }: { p: Property; close: () => void; initial: number }) {
   const { t } = useApp()
   return (
     <Modal visible animationType="fade" onRequestClose={close}>
@@ -181,7 +327,7 @@ function Viewer({ p, close }: { p: Property; close: () => void }) {
         </Pressable>
         <View style={[ui.flex, { justifyContent: 'center' }]}>
           <View style={{ width: '100%', aspectRatio: 1 }}>
-            <NativeGallery p={p} large press={close} />
+            <NativeGallery p={p} large initial={initial} press={close} />
           </View>
         </View>
       </SafeAreaView>
@@ -193,9 +339,11 @@ function Top({
   p,
   trip,
   zoom,
+  destination,
 }: {
   p: Property
   trip?: NonNullable<Property['trip']>
+  destination?: string
   zoom: (i: number) => void
 }) {
   const { width, height } = useWindowDimensions()
@@ -207,7 +355,7 @@ function Top({
   const edge = { marginHorizontal: -18, marginTop: -12 }
   const photo = (
     <>
-      <NativeGallery p={p} large press={zoom} />
+      <NativeGallery p={p} large inset={look === 'b' ? 26 : 0} press={zoom} />
       <SaveHome p={p} />
     </>
   )
@@ -249,7 +397,9 @@ function Top({
               {trip?.minutes ?? p.walkMin}
               <Text style={{ color: '--bar-ink', fontSize: 17 }}>
                 {trip
-                  ? l(' 分到学校', ' 分で学校', ' min to campus')
+                  ? destination
+                    ? l(' 分到目的地', ' 分で目的地', ' min to destination')
+                    : l(' 分到学校', ' 分で学校', ' min to campus')
                   : l(' 分到车站', ' 分で駅', ' min to station')}
               </Text>
             </Text>
@@ -298,6 +448,55 @@ function Top({
     </View>
   )
 }
+export function ShareHome({ id }: { id: string }) {
+  const { lang, toast } = useApp(),
+    l = pick(lang)
+  const [fallback, display] = useState(false)
+  const url = SHARE_ORIGIN + '/rent/' + encodeURIComponent(id)
+  const label = l('分享房源', '物件を共有', 'Share home')
+  const hint = l(
+    '本机开发链接，只能在本机打开。',
+    'この開発用リンクはローカル専用です。',
+    'This development link is local to this device.',
+  )
+  const share = async () => {
+    try {
+      const copied = await copyOut(url)
+      if (copied)
+        toast(localLink ? hint : l('房源链接已复制', '物件リンクをコピーしました', 'Home link copied'))
+    } catch {
+      display(true)
+    }
+  }
+  return (
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        hitSlop={10}
+        onPress={() => {
+          if (localLink) display(true)
+          else void share()
+        }}
+      >
+        <Ionicons name="share-outline" size={23} color="--bar-ink" />
+      </Pressable>
+      {fallback && (
+        <Sheet title={label} close={() => display(false)}>
+          {localLink && <Text style={ui.note}>{hint}</Text>}
+          <Text selectable style={ui.text}>
+            {url}
+          </Text>
+          <Button
+            icon="share-outline"
+            label={l('复制或分享链接', 'コピー・共有', 'Copy or share')}
+            action={() => void share()}
+          />
+        </Sheet>
+      )}
+    </>
+  )
+}
 export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; schoolId?: string }) {
   const { t, user, api, requireStudent, lang, navigate, login } = useApp(),
     { run, busy } = useWork()
@@ -312,18 +511,24 @@ export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; sc
   const chosen = useLoad('detail-school/' + schoolId, (api) =>
     schoolId ? api.get<School>('/schools/' + encodeURIComponent(schoolId)) : Promise.resolve(null),
   )
-  const school = chosen.data ?? p.firstSchool ?? undefined
-  const trip = tripTo(p, school)
+  const pin = useDevice().discovery?.target
+  const target = schoolId ? undefined : pin
+  const school = target ? undefined : (chosen.data ?? p.firstSchool ?? undefined)
+  const trip = target ? withTrip(p, target).trip : tripTo(p, school)
   const student = !user || user.role === 'student'
   const body = useRef<Scroller>(null)
   const mapY = useRef(0)
   return (
     <View style={ui.flex}>
       <ScrollView ref={body} contentContainerStyle={ui.body}>
-        <Top p={p} trip={trip} zoom={zoom} />
+        <Top p={p} trip={trip} zoom={zoom} destination={target?.name} />
         <View style={ui.tight}>
           <View style={ui.between}>
-            <Text accessibilityRole="header" style={[ui.h1, ui.flex]}>
+            <Text
+              accessibilityRole="header"
+              style={[ui.h1, ui.flex, { fontSize: 23, lineHeight: 31 }]}
+              numberOfLines={2}
+            >
               {p.title}
             </Text>
             <Button
@@ -334,10 +539,19 @@ export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; sc
             />
           </View>
           <Text style={ui.text}>
-            {stopOf(p, lang)} · {t('walk')} {p.walkMin} {t('minUnit')} · {schoolOf(p, lang)}
+            {stopOf(p, lang)} · {t('walk')} {p.walkMin} {t('minUnit')}
+            {schoolOf(p, lang) ? ' · ' + schoolOf(p, lang) : ''}
           </Text>
           {look !== 'd' && <SunTag p={p} />}
         </View>
+        {trip && target && (
+          <View style={ui.tight}>
+            <Text style={ui.h3}>
+              {target.name} · {routeSummary({ ...p, trip }, lang).split(' · ')[0]}
+            </Text>
+            {look !== 'd' && <Belt trip={trip} names />}
+          </View>
+        )}
         {trip && school && look !== 'd' && <SchoolWay trip={trip} school={school} />}
         <StatusPills p={p} />
         <Tags p={p} />
@@ -399,7 +613,7 @@ export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; sc
           {t('map')}
         </Text>
         <Text style={ui.muted}>{p.addressPublic}</Text>
-        <MapView p={p} schoolId={schoolId} />
+        <MapView p={p} schoolId={schoolId} pin={target} />
         <FloorPlan p={p} />
         <Surroundings p={p} />
         {student && <HomeNotes p={p} />}
@@ -446,8 +660,13 @@ export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; sc
               <Button
                 mode="soft"
                 label={t('inquire')}
+                disabled={busy}
                 action={() => {
-                  if (requireStudent()) show('ask')
+                  if (requireStudent())
+                    run(async () => {
+                      const result = await api.inquire(p.id)
+                      navigate({ tab: 'messages', id: result.threadId })
+                    })
                 }}
               />
               <Button
@@ -468,7 +687,7 @@ export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; sc
           </Text>
         </View>
       )}
-      {photo !== undefined && <Viewer p={p} close={() => zoom(undefined)} />}
+      {photo !== undefined && <Viewer p={p} initial={photo} close={() => zoom(undefined)} />}
       {dialog === 'fees' && (
         <Sheet title={t('fees')} close={close}>
           <Text style={ui.note}>{t('readOnly')}</Text>

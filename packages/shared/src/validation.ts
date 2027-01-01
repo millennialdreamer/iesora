@@ -314,6 +314,14 @@ export const statusInput = z
   .object({ status: z.enum(['contacted', 'viewing', 'lost', 'closed']), note: text().optional() })
   .strict()
 export const signedInput = z.object({ signedAt: timestamp, monthlyRent: money.min(1000) }).strict()
+export const quoteInput = z
+  .object({
+    items: z.array(costInput).min(8).max(50),
+    startDate: dateOnly,
+    overseas: z.enum(['yes', 'no', 'unknown']),
+    note: text(500).optional(),
+  })
+  .strict()
 export const messageInput = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), body: text(4000) }).strict(),
   z.object({ type: z.literal('image'), fileKey: uuid }).strict(),
@@ -346,6 +354,7 @@ export const slotIndex = z.object({ slotIndex: z.number().int().min(0).max(2) })
 export const reasonInput = z.object({ reason: text() }).strict()
 export const applicationInput = z
   .object({
+    feeVersion: z.string().length(64).optional(),
     viewingId: uuid.optional(),
     skipViewingReason: z.enum(['overseas', 'other']).optional(),
     desiredMoveInDate: dateOnly,

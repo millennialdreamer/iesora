@@ -154,11 +154,13 @@ route(
   'Message',
 )
 route('post', '/threads/:id/read', 'login', '标记收到的消息为已读', empty, async ({ user, id }) => {
-  await threadFor(db, id, user)
-  await db.message.updateMany({
+  const member = await threadFor(db, id, user)
+  const changed = await db.message.updateMany({
     where: { threadId: id, senderId: { not: user.id }, readAt: null },
     data: { readAt: new Date() },
   })
+  if (changed.count)
+    void broadcast(id, [member.studentId === user.id ? member.agent.userId : member.studentId])
   await db.notification.updateMany({
     where: { userId: user.id, readAt: null, type: 'message', params: { path: ['threadId'], equals: id } },
     data: { readAt: new Date() },

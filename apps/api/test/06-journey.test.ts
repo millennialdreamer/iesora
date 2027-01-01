@@ -44,6 +44,7 @@ test('2, 6, 8, 9 · inquiry → chat → viewing → signed contract → monthly
     student,
   )
   assert.equal(application.inquiryId, inquiry.id)
+  await post('/partner/applications/' + application.id + '/review', {}, agent)
   const { contract } = await post('/partner/applications/' + application.id + '/approve', {}, agent)
   const file = await upload(agent, 'contract')
   const lease = '/contracts/' + contract.id

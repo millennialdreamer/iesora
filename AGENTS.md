@@ -4,8 +4,8 @@
 
 ## 现在到哪里了
 
-- 线上和 `main` 分支一致，最近一次功能更新是源码 `48c4b14`、公开站 `8bc8d51`（2027-01-01）。没有做到一半的功能。
-- [公开体验站](https://millennialdreamer.github.io/iesora-campus/) 首页是整屏地图，9,000 套模拟房源。
+- 3.0 基于 `716ce08` 开发。接手看 [3.0 界面与运行](docs/v3.md) 和 [验收记录](docs/acceptance.md)。源码与 GitHub Pages 分仓发布。
+- [3.0 公开体验站](https://millennialdreamer.github.io/iesora-campus/) 免登录。首页为好房推荐，地图在第二个入口，2.0 城市地图保留在 `/city`。公开站只有虚构样例和访客本地记录。
 - 负责人要什么、否定过什么、还剩什么，都在 [docs/direction.md](docs/direction.md)。**改界面之前一定先读。**
 - 代码在哪里、业务规则有哪些，在 [HANDOFF.md](HANDOFF.md)。首页的规则在 [docs/design.md](docs/design.md)。
 
@@ -38,6 +38,8 @@ npm run look -- '[
   ["phone",390,844,"b","-","zh",{"dests":[{"name":"新宿","lat":35.6908,"lng":139.7003,"max":30,"changes":0}],"walk":5,"budget":80000},"wait=1500","shot"]
 ]'
 ```
+
+上面的旧版城市地图示例适用于 2.0。现版页面结构及测试入口见 [3.0 验收](docs/v3.md)。
 
 界面改动要电脑、手机两种宽度都看过，并抽查夜间、日文或英文、其余三套外观（`a`、`c`、`d`）。
 

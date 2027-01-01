@@ -34,32 +34,43 @@ export function Account({ tab }: { tab: string }) {
   const student = user.role === 'student'
   return (
     <div className="flow">
-      <div className="pagehead">
-        <h1>{t('me')}</h1>
-        <button className="link" onClick={logout}>
-          {t('logout')}
-        </button>
-      </div>
-      <div
-        className="tabs"
-        ref={(e) => {
-          const on = e?.querySelector<HTMLElement>('.selected')
-          if (e && on) e.scrollLeft = on.offsetLeft - e.clientWidth / 2 + on.clientWidth / 2
-        }}
-      >
-        {tabs
-          .filter(([path]) => student || ['', 'reports'].includes(path))
-          .map(([path, k]) => (
-            <a
-              key={k}
-              aria-current={path === tab ? 'page' : undefined}
-              className={'chip' + (tab === path ? ' selected' : '')}
-              href={'/me' + (path ? '/' + path : '')}
-            >
-              {t(k)}
-            </a>
-          ))}
-      </div>
+      {student && tab ? (
+        <div className="pagehead">
+          <a href="/me" className="iv-more">
+            ‹ {t('me')}
+          </a>
+          <h1>{t(tabs.find(([path]) => path === tab)?.[1] ?? 'favorites')}</h1>
+        </div>
+      ) : (
+        <>
+          <div className="pagehead">
+            <h1>{t('me')}</h1>
+            <button className="link" onClick={logout}>
+              {t('logout')}
+            </button>
+          </div>
+          <div
+            className="tabs"
+            ref={(e) => {
+              const on = e?.querySelector<HTMLElement>('.selected')
+              if (e && on) e.scrollLeft = on.offsetLeft - e.clientWidth / 2 + on.clientWidth / 2
+            }}
+          >
+            {tabs
+              .filter(([path]) => student || ['', 'reports'].includes(path))
+              .map(([path, k]) => (
+                <a
+                  key={k}
+                  aria-current={path === tab ? 'page' : undefined}
+                  className={'chip' + (tab === path ? ' selected' : '')}
+                  href={'/me' + (path ? '/' + path : '')}
+                >
+                  {t(k)}
+                </a>
+              ))}
+          </div>
+        </>
+      )}
       {!tab ? (
         <div className="narrow flow">
           <section className="box flow">
@@ -105,7 +116,7 @@ export function Account({ tab }: { tab: string }) {
             </>
           )}
         </div>
-      ) : tab === 'favorites' ? (
+      ) : tab === 'favorites' || tab === 'shortlist' ? (
         favorites.data?.length ? (
           <SavedHomes homes={favorites.data} />
         ) : (

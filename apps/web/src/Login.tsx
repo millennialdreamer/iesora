@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowLeft, MailCheck } from 'lucide-react'
-import { ApiError, safeReturnTo } from '@iesora/shared'
+import { ApiError, pick, safeReturnTo } from '@iesora/shared'
 import { useAction, useShell, go } from './state'
 
 export function Login() {
@@ -141,7 +141,13 @@ export function Login() {
         )}
         {import.meta.env.DEV && (
           <div className="note flow">
-            <small>开发环境 · 本地取码，不会发送邮件或短信</small>
+            <small>
+              {pick(lang)(
+                '开发环境 · 本地取码，不会发送邮件或短信',
+                '開発環境です。SMSやメールは送信されません。',
+                'Development only. No text or email will be sent.',
+              )}
+            </small>
             <div className="chips">
               {['student', 'agent1', 'agent2', 'agent3', 'admin'].map((name, i) => (
                 <button

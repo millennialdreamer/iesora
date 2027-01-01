@@ -13,11 +13,11 @@ import {
   Trash2,
   Video,
 } from 'lucide-react'
-import { jstDate, operationKey, tokyoTime, type Property } from '@iesora/shared'
+import { yen, jstDate, operationKey, tokyoTime, type Property } from '@iesora/shared'
 import { Dialog, useShell, Empty, go } from '../state'
 import { PropertyView, Costs } from '../Detail'
 import { atlasCopy } from '../atlas/copy'
-import { homes, priceSheets, translation } from './catalog'
+import { homes, sampleCosts, translation, sampleHome, samples } from './catalog'
 import { lastMap, type Entry } from './local'
 import { Calendar } from '../looks/parts'
 import { QuickQuestions } from '../looks/Questions'
@@ -159,7 +159,7 @@ function Request({
           </h3>
           <p>{asking ? message.trim() : t(mode) + ' · ' + date + ' ' + time + ' JST'}</p>
           <DemoNote />
-          <button type="button" className="btn" onClick={() => go('/me')}>
+          <button type="button" className="btn" onClick={() => go('/me/activity')}>
             {l('查看本机记录', '端末内の履歴', 'View local activity')}
           </button>
           <button type="button" className="soft" onClick={close}>
@@ -268,19 +268,110 @@ export function Listing({ home, add }: { home: Property; add: (record: Entry) =>
   const { lang } = useShell(),
     { l } = atlasCopy(lang)
   const [kind, open] = useState<Kind>()
+  const [app, step] = useState<0 | 1 | 2>(0),
+    [date, setDate] = useState(''),
+    [occupants, count] = useState('1')
+  const { t, toast } = useShell()
   return (
     <>
       <PropertyView
         p={home}
-        fees={priceSheets.get(home.id)!}
+        fees={sampleCosts(home.id)}
         contact={open}
         sampleText={translation(home, lang === 'ja' ? 'zh' : lang)}
         afterFees={
-          <SiteLink className="link" href="/guide/initial-costs">
-            {l('怎么计算入住费用？', '初期費用の内訳を見る', 'How move-in costs work')}
-          </SiteLink>
+          <>
+            <button className="outline" onClick={() => step(1)}>
+              {l('体验申请流程', '申込を体験', 'Try an application')}
+            </button>
+            <SiteLink className="link" href="/guide/initial-costs">
+              {l('怎么计算入住费用？', '初期費用の内訳を見る', 'How move-in costs work')}
+            </SiteLink>
+          </>
         }
       />
+      {!!app && (
+        <Dialog
+          title={
+            app === 2 ? l('核对费用和资料', '費用と内容を確認', 'Review costs & details') : t('leaseApply')
+          }
+          close={() => step(0)}
+        >
+          <DemoNote />
+          {app === 1 ? (
+            <form
+              className="flow"
+              onSubmit={(e) => {
+                e.preventDefault()
+                step(2)
+              }}
+            >
+              <label>
+                {t('moveIn')}
+                <input
+                  type="date"
+                  required
+                  value={date}
+                  min={jstDate()}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </label>
+              <label>
+                {t('occupants')}
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={30}
+                  value={occupants}
+                  onChange={(e) => count(e.target.value)}
+                />
+              </label>
+              <button className="btn">
+                {l('核对费用和资料', '費用と内容を確認', 'Review costs & details')}
+              </button>
+            </form>
+          ) : (
+            <div className="flow">
+              <p>
+                {home.title} · {date} · {occupants} · {yen(home.monthly)} / {t('month')}
+              </p>
+              <Costs fees={sampleCosts(home.id)} />
+              <p className="note">
+                {l(
+                  '模拟申请不会保留房源或产生费用。',
+                  '物件確保や費用の発生はありません。',
+                  'A demo application does not reserve or charge.',
+                )}
+              </p>
+              <div className="actions">
+                <button className="soft" onClick={() => step(1)}>
+                  {t('change')}
+                </button>
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={() => {
+                    add({
+                      id: operationKey(),
+                      at: new Date().toISOString(),
+                      kind: 'form',
+                      home: home.id,
+                      date,
+                      occupants: Number(occupants),
+                    })
+                    step(0)
+                    toast(l('已保存模拟申请', '体験の申込を保存', 'Saved on device'))
+                    go('/me/activity')
+                  }}
+                >
+                  {l('保存模拟申请', '端末に申込を保存', 'Save demo application')}
+                </button>
+              </div>
+            </div>
+          )}
+        </Dialog>
+      )}
       {kind && <Request home={home} kind={kind} close={() => open(undefined)} add={add} />}
     </>
   )
@@ -297,7 +388,7 @@ export function DevicePage({
   const { lang, t, favoriteIds } = useShell(),
     c = atlasCopy(lang),
     { l } = c
-  const liked = homes.filter((h) => favoriteIds.has(h.id))
+  const liked = samples().homes.filter((h) => favoriteIds.has(h.id))
   const empty = saved ? !liked.length : !entries.length
   const next = entries
     .filter(
@@ -350,18 +441,21 @@ export function DevicePage({
               <b>{tokyoTime(next.slot)}</b>
               <span>
                 {l('去看 ', '内見：', 'Viewing ')}
-                {homes.find((h) => h.id === next.home)!.title} · {t(next.mode)}
+                {sampleHome(next.home)!.title} · {t(next.mode)}
               </span>
             </SiteLink>
           )}
           {entries.map((r) => {
-            const h = homes.find((v) => v.id === r.home)!
+            const h = sampleHome(r.home)!
             return (
               <article className="box flow" key={r.id}>
                 <div className="head">
                   <SiteLink href={'/rent/' + h.id} className="link">
                     {r.kind === 'tour' ? <CalendarDays size={18} /> : <MessageCircle size={18} />}
-                    {h.title} · {t(r.kind === 'tour' ? 'reserve' : 'inquire')}
+                    {h.title} ·{' '}
+                    {r.kind === 'form'
+                      ? l('模拟申请', '申込の体験', 'Demo application')
+                      : t(r.kind === 'tour' ? 'reserve' : 'inquire')}
                   </SiteLink>
                   <button
                     className="icon"
@@ -371,7 +465,13 @@ export function DevicePage({
                     <Trash2 size={17} />
                   </button>
                 </div>
-                <p>{r.kind === 'tour' ? t(r.mode) + ' · ' + tokyoTime(r.slot) + ' JST' : r.message}</p>
+                <p>
+                  {r.kind === 'tour'
+                    ? t(r.mode) + ' · ' + tokyoTime(r.slot) + ' JST'
+                    : r.kind === 'form'
+                      ? r.date + ' · ' + t('occupants') + ' ' + r.occupants
+                      : r.message}
+                </p>
                 <small>
                   {l('保存于', '保存日時', 'Saved')} {tokyoTime(r.at)} JST
                 </small>
@@ -393,7 +493,7 @@ export function FeeView({ home }: { home: Property }) {
       </SiteLink>
       <h1>{c.details}</h1>
       <p className="sample-note">{c.readOnly}</p>
-      <Costs fees={priceSheets.get(home.id)!} />
+      <Costs fees={sampleCosts(home.id)} />
     </div>
   )
 }

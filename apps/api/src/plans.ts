@@ -432,7 +432,10 @@ export async function alertFavorites() {
       property: {
         include: {
           agent: { include: { user: { select: { status: true } } } },
-          applications: { where: { status: { in: ['pending', 'approved'] } }, select: { studentId: true } },
+          applications: {
+            where: { status: { in: ['pending', 'approved', 'reviewing', 'needs_info'] } },
+            select: { studentId: true },
+          },
         },
       },
     },

@@ -201,6 +201,28 @@ function responses(): Record<string, Schema> {
         ['id', 'title', 'rent', 'mgmtFee', 'status'],
       ),
     },
+    Inventory: object({
+      items: array(
+        object(
+          {
+            ...listing,
+            initialTotal: integer,
+            unconfirmedCount: integer,
+            yearAverage: integer,
+            savings: integer,
+            stations: array(object({ stationId: uuid, line: str, sort: integer, walkMin: integer })),
+            photos: array(ref('PropertyPhoto')),
+          },
+          ['id', 'agentId', 'stations'],
+        ),
+      ),
+      agents: array(ref('Agent')),
+      stations: array(ref('Station')),
+      schools: array(ref('School')),
+    }),
+    ArchivedFavorites: object({
+      items: array(object({ propertyId: uuid, createdAt: date, monthly: nullable(integer) })),
+    }),
     PropertyDetail: object({
       property: ref('Property'),
       agent: ref('Agent'),
@@ -340,6 +362,25 @@ function responses(): Record<string, Schema> {
       },
       ['id', 'inquiryId', 'candidateSlots', 'status'],
     ),
+    ReviewedOffer: object(
+      {
+        rent: integer,
+        mgmtFee: integer,
+        costs: ref('Costs'),
+        version: str,
+        quoteId: uuid,
+        startDate: str,
+        overseas: str,
+        note: str,
+      },
+      ['rent', 'mgmtFee', 'costs', 'version'],
+    ),
+    ThreadActivity: object({
+      inquiry: object({ id: uuid, ...brief }),
+      readThrough: nullable(date),
+      viewing: nullable(ref('Viewing')),
+      application: nullable(ref('ContractApplication')),
+    }),
     ViewingResult: object({ viewing: ref('Viewing') }),
     Count: object({ count: integer }),
     ContractApplication: object(

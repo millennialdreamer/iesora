@@ -1,6 +1,15 @@
 import { useState } from 'react'
 import { Text, View } from './native'
-import { ApiError, channels, languages, localized, type User, type Lang, type School } from '@iesora/shared'
+import {
+  ApiError,
+  pick,
+  channels,
+  languages,
+  localized,
+  type User,
+  type Lang,
+  type School,
+} from '@iesora/shared'
 import { Button, Sheet, Field, Chip, ui, useApp, useLoad, useWork } from './base'
 import { SelectFile } from './Common'
 export function Login({ close }: { close: () => void }) {
@@ -64,7 +73,13 @@ export function Login({ close }: { close: () => void }) {
             mode="soft"
             action={() => run(async () => logged(await api.google('local-browser', lang)))}
           />
-          <Text style={ui.muted}>本地取码 · 不会发送短信或邮件</Text>
+          <Text style={ui.muted}>
+            {pick(lang)(
+              '本地取码 · 不会发送短信或邮件',
+              'ローカルテスト用です。SMSやメールは送信されません。',
+              'Local sign-in only. No text or email will be sent.',
+            )}
+          </Text>
           <View style={ui.row}>
             {['student', 'agent1', 'agent2', 'agent3', 'admin'].map((n, i) => (
               <Chip

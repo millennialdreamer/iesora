@@ -17,7 +17,11 @@ import {
   TrainFront,
 } from 'lucide-react'
 import {
+  cityNumber,
+  type ReviewedOffer,
   costNote,
+  withTrip,
+  routeSummary,
   splitCosts,
   localized,
   featureText,
@@ -35,7 +39,7 @@ import {
 } from '@iesora/shared'
 import { atlasCopy } from './atlas/copy'
 import { PhotoViewer, PhotoWall } from './atlas/Gallery'
-import { markSeen } from './device'
+import { markSeen, useDeviceStore } from './device'
 import { MoneyPlan } from './Money'
 import { HomeNotes } from './Notes'
 import { FloorPlan } from './FloorPlan'
@@ -44,7 +48,7 @@ import { OutsideSearch } from './OutsideSearch'
 import { go, recall, useShell, useAction, useData, Section, Dialog, Loading } from './state'
 import { FavoriteButton, Tags } from './Home'
 import { SunPlan, SunTag } from './looks/Sun'
-import { SchoolWay } from './looks/Belt'
+import { SchoolWay, Belt } from './looks/Belt'
 import { ShareCard } from './looks/ShareCard'
 import { ContactFields, readContact, readSlots, SlotFields, textOf, ReportAction } from './Controls'
 const PropertyMap = lazy(() => import('./PropertyMap'))
@@ -116,11 +120,13 @@ export function CostPage({ id }: { id: string }) {
     </div>
   )
 }
-function ContactDialog({
+export function ContactDialog({
   p,
   kind,
   close,
+  booked,
 }: {
+  booked?: () => void
   p: Property
   kind: 'inquiry' | 'viewing'
   close: () => void
@@ -158,7 +164,8 @@ function ContactDialog({
                 key,
               )
               close()
-              go('/me/viewings')
+              if (booked) booked()
+              else go('/me/viewings')
               toast(t('booked'))
             }
             update()
@@ -199,81 +206,187 @@ function ContactDialog({
   )
 }
 export function ApplyPage({ id }: { id: string }) {
-  const { api, t, toast } = useShell(),
-    { run, pending } = useAction()
-  const [key] = useState(operationKey)
-  const [agree, setAgree] = useState(false)
-  const r = useData('apply/' + id, async (a) => Promise.all([a.detail(id), a.all<Viewing>('/me/viewings')]))
+  const { api, t, toast, lang } = useShell(),
+    { run, pending } = useAction(),
+    l = pick(lang)
+  const [key] = useState(operationKey),
+    [agreed, agree] = useState(false)
+  const [date, changeDate] = useState(''),
+    [skip, reason] = useState(''),
+    [number, count] = useState('1'),
+    [note, write] = useState('')
+  const [version, review] = useState<string>()
+  const r = useData('apply/' + id, async (a) =>
+    Promise.all([
+      a.property(id),
+      a.all<Viewing>('/me/viewings'),
+      a.get<ReviewedOffer>('/me/properties/' + id + '/offer'),
+    ]),
+  )
   if (!r.data) return <Loading {...r} />
-  const [{ property: p, costs }, all] = r.data
+  const [p, all, offer] = r.data
   const viewing = all.find((v) => v.propertyId === id && ['confirmed', 'completed'].includes(v.status))
+  const confirm = version === offer.version
+  const warning = l(
+    '可多人同时申请。中介受理后进入审核，提交不会保留房源，也不会扣费。',
+    '同時申込が可能です。受付後に審査が始まります。申込だけで物件が確保されたり費用が発生することはありません。',
+    'Multiple applications are welcome. Submission does not reserve this home or charge you. Review starts once accepted.',
+  )
+  function back() {
+    review(undefined)
+    agree(false)
+  }
   return (
     <div className="narrow flow">
       <SiteLink className="link" href={'/rent/' + id}>
         <ArrowLeft size={16} />
         {t('goBack')}
       </SiteLink>
-      <h1>{t('leaseApply')}</h1>
-      <p className="note">
-        {p.title} · {t('monthly')} {yen(p.monthly)}
-      </p>
-      <SiteLink className="link" href={'/rent/' + id + '/costs'}>
-        {t('viewCosts')} · {yen(costs.total)}
-      </SiteLink>
-      <form
-        className="box flow"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const fd = new FormData(e.currentTarget)
-          void run(async () => {
-            const { application } = await api.apply(
-              id,
-              {
-                viewingId: viewing?.id,
-                skipViewingReason: viewing ? undefined : textOf(fd, 'skipViewingReason'),
-                desiredMoveInDate: textOf(fd, 'desiredMoveInDate'),
-                occupants: Number(fd.get('occupants')),
-                message: textOf(fd, 'message') || undefined,
-              },
-              key,
-            )
-            go('/me/leases/' + application.id)
-            toast(t('applied'))
-          })
-        }}
-      >
-        {viewing ? (
-          <span>{t('viewed')}</span>
-        ) : (
-          <label>
-            {t('skipReason')}
-            <select name="skipViewingReason" required defaultValue="">
-              <option value="">{t('choose')}</option>
-              <option value="overseas">{t('abroad')}</option>
-              <option value="other">{t('other')}</option>
-            </select>
-          </label>
+      <h1>{confirm ? l('最后核对', '最終確認', 'Final review') : t('leaseApply')}</h1>
+      <div className="box flow">
+        <h3>{p.title}</h3>
+        <p>
+          {t('monthly')} {yen(offer.rent + offer.mgmtFee)} ·{' '}
+          {t(offer.costs.unconfirmed.length ? 'partial' : 'initial')} {yen(offer.costs.total)}
+        </p>
+        {offer.quoteId && (
+          <div className="note">
+            {l('中介报价', '見積もり', 'Agent quote')} · {offer.startDate} {offer.note}
+          </div>
         )}
-        <label>
-          {t('moveIn')}
-          <input name="desiredMoveInDate" type="date" required min={jstDate()} />
-        </label>
-        <label>
-          {t('occupants')}
-          <input name="occupants" type="number" defaultValue={1} required min={1} max={30} />
-        </label>
-        <label>
-          {t('note')}
-          <textarea name="message" maxLength={2000} />
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-          {t('consent')}
-        </label>
-        <button className="btn orange" type="submit" disabled={!agree || pending}>
-          {t('submitApplication')}
-        </button>
-      </form>
+        <p className="muted">{warning}</p>
+      </div>
+      {confirm ? (
+        <div className="box flow">
+          <h2>{l('申请资料', 'お申込内容', 'Application details')}</h2>
+          <p>
+            {t('moveIn')} {date} · {t('occupants')} {number}
+          </p>
+          <p>
+            {viewing
+              ? t('viewed')
+              : t('skipReason') +
+                ' · ' +
+                (skip === 'overseas' ? t('abroad') : l('其他原因', 'その他の理由', 'Another reason'))}
+          </p>
+          {note && <p>{note}</p>}
+          <Costs fees={offer.costs} />
+          <label className="check">
+            <input type="checkbox" checked={agreed} onChange={(e) => agree(e.target.checked)} />
+            {t('consent')}
+          </label>
+          <div className="actions">
+            <button className="soft" type="button" onClick={back} disabled={pending}>
+              {t('change')}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={!agreed || pending}
+              onClick={() =>
+                void run(async () => {
+                  if (!agreed || !confirm) return
+                  try {
+                    const { application } = await api.apply(
+                      id,
+                      {
+                        feeVersion: version,
+                        viewingId: viewing?.id,
+                        skipViewingReason: viewing ? undefined : skip,
+                        desiredMoveInDate: date,
+                        occupants: Number(number),
+                        message: note || undefined,
+                      },
+                      key,
+                    )
+                    go('/me/leases/' + application.id)
+                    toast(t('applied'))
+                  } catch (e) {
+                    back()
+                    r.reload()
+                    throw e
+                  }
+                })
+              }
+            >
+              {t('submitApplication')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form
+          className="box flow"
+          onSubmit={(e) => {
+            e.preventDefault()
+            review(offer.version)
+            window.scrollTo(0, 0)
+          }}
+        >
+          <details>
+            <summary>
+              {t('viewCosts')} · {yen(offer.costs.total)}
+            </summary>
+            <Costs fees={offer.costs} />
+          </details>
+          {viewing ? (
+            <span>{t('viewed')}</span>
+          ) : (
+            <label>
+              {t('skipReason')}
+              <select
+                name="skipViewingReason"
+                value={skip}
+                onChange={(e) => reason(e.target.value)}
+                required
+              >
+                <option value="">{t('choose')}</option>
+                <option value="overseas">{t('abroad')}</option>
+                <option value="other">{l('其他原因', 'その他の理由', 'Another reason')}</option>
+              </select>
+            </label>
+          )}
+          <label>
+            {t('moveIn')}
+            <input
+              name="desiredMoveInDate"
+              type="date"
+              value={date}
+              onChange={(e) => changeDate(e.target.value)}
+              required
+              min={jstDate()}
+            />
+          </label>
+          {offer.startDate && (
+            <button type="button" className="link fit" onClick={() => changeDate(offer.startDate!)}>
+              {l('采用报价起租日', '見積もりの日付', 'Use quoted date')} {offer.startDate}
+            </button>
+          )}
+          <label>
+            {t('occupants')}
+            <input
+              name="occupants"
+              type="number"
+              required
+              min={1}
+              max={30}
+              value={number}
+              onChange={(e) => count(e.target.value)}
+            />
+          </label>
+          <label>
+            {t('note')}
+            <textarea
+              name="message"
+              maxLength={2000}
+              value={note}
+              onChange={(e) => write(e.target.value)}
+            />
+          </label>
+          <button className="btn" type="submit">
+            {l('核对费用和资料', '費用と内容を確認', 'Review costs & details')}
+          </button>
+        </form>
+      )}
     </div>
   )
 }
@@ -290,7 +403,8 @@ function BackLine() {
 }
 export function Detail({ id }: { id: string }) {
   const [dialog, show] = useState<'inquiry' | 'viewing'>()
-  const { user, requireTenant, t } = useShell()
+  const { user, requireTenant, t, api } = useShell()
+  const { run } = useAction()
   const info = useData('detail/' + id, (a) => a.detail(id))
   const p = info.data?.property
   useEffect(() => {
@@ -351,7 +465,13 @@ export function Detail({ id }: { id: string }) {
         p={p}
         fees={info.data.costs}
         contact={(kind) => {
-          if (requireTenant()) show(kind)
+          if (!requireTenant()) return
+          if (kind === 'inquiry')
+            void run(async () => {
+              const q = await api.inquire(p.id)
+              go('/messages/' + q.threadId)
+            })
+          else show(kind)
         }}
         afterFees={
           (!user || user.role === 'student') && (
@@ -386,6 +506,8 @@ export function PropertyView({
   const { t, lang, user, api, login } = useShell(),
     { pending, run } = useAction()
   const [zoom, setZoom] = useState<number>()
+  const target = useDeviceStore().discovery?.target
+  const timed = useMemo(() => withTrip(p, target), [p, target])
   const [translation, set] = useState<{ lang: string; text: string }>()
   const translated = translation?.lang === lang
   const list = useMemo(() => [p], [p])
@@ -407,6 +529,12 @@ export function PropertyView({
       <PhotoWall p={p} open={setZoom}>
         <FavoriteButton p={p} />
       </PhotoWall>
+      {cityNumber(p.id) !== undefined && (
+        <SiteLink className="iv-more" href={'/unit?id=' + cityNumber(p.id)}>
+          <MapPin size={16} />
+          {pick(lang)('查看 3D 街区与周边', '3D 街区・周辺を見る', 'Explore 3D surroundings')}
+        </SiteLink>
+      )}
       <div className="details">
         <div className="detailmain">
           <div className="heading">
@@ -449,7 +577,16 @@ export function PropertyView({
             <SunTag p={p} />
             <Tags p={p} />
           </div>
-          <SchoolWay p={p} school={p.firstSchool ?? undefined} />
+          {target && timed.trip ? (
+            <div className="lk-way">
+              <b>
+                {target.name} · {routeSummary(timed, lang).split(' · ')[0]}
+              </b>
+              <Belt trip={timed.trip} names />
+            </div>
+          ) : (
+            <SchoolWay p={p} school={p.firstSchool ?? undefined} />
+          )}
           <dl className="facts">
             {facts.map(([k, v]) => (
               <div key={k}>
@@ -605,7 +742,7 @@ export function PropertyView({
                 {t('demoMap')} · {p.lat}, {p.lng}
               </small>
               <Suspense fallback={<Loading />}>
-                <PropertyMap properties={list} />
+                <PropertyMap properties={list} pin={target} />
               </Suspense>
             </Section>
           </div>

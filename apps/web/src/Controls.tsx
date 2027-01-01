@@ -2,6 +2,7 @@ import { Calendar } from './looks/parts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { UploadCloud } from 'lucide-react'
 import {
+  pick,
   channels,
   statusLabel,
   jstDate,
@@ -23,19 +24,51 @@ export function Status({ value }: { value: string }) {
 }
 export function RecordsList<T extends { id: string }>({
   path,
+  focus,
   children,
 }: {
+  focus?: string
   path: string
   children: (item: T) => ReactNode
 }) {
-  const data = useData(path, (api) => api.all<T>(path))
+  const { lang } = useShell(),
+    l = pick(lang)
+  const listing = /^\/(partner|admin)\/properties(\?|$)/.test(path)
+  const [page, change] = useState<{ path: string; history: string[] }>({ path, history: [] })
+  const cursors = page.path === path ? page.history : []
+  const cursor = cursors.at(-1)
+  const data = useData(path + (focus || cursor || ''), async (a) =>
+    focus
+      ? { items: [await a.get<T>(path + '/' + encodeURIComponent(focus))], nextCursor: null }
+      : listing
+        ? a.list<T>(path + (path.includes('?') ? '&' : '?') + 'limit=15', cursor)
+        : { items: await a.all<T>(path), nextCursor: null },
+  )
   return !data.data ? (
     <Loading {...data} />
-  ) : !data.data.length ? (
-    <Empty />
   ) : (
     <div className="records flow">
-      {data.data.map((row) => (
+      {!data.data.items.length && <Empty />}
+      {listing && (
+        <div className="head">
+          <button
+            className="soft"
+            disabled={!cursor}
+            onClick={() => change({ path, history: cursors.slice(0, -1) })}
+          >
+            {l('上一页', '前へ', 'Previous')}
+          </button>
+          <span>{cursors.length + 1}</span>
+          <button
+            className="soft"
+            disabled={!data.data.nextCursor}
+            onClick={() => change({ path, history: [...cursors, data.data!.nextCursor!] })}
+          >
+            {l('下一页', '次へ', 'Next')}
+          </button>
+        </div>
+      )}
+      {data.data.items.map((row) => (
         <article key={row.id} className="record flow">
           {children(row)}
         </article>

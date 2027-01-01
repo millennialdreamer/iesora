@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import {
+  AppState,
   BackHandler,
   RefreshControl,
   KeyboardAvoidingView,
@@ -50,11 +51,13 @@ import {
   type Route,
   type MobileState,
 } from './src/base'
+import { Discovery, type MapMemory } from './src/Discovery'
+import { Dashboard } from './src/Dashboard'
 import { Home, Schools } from './src/Browse'
 import { NativeAtlas, AtlasTabs, type AtlasView } from './src/NativeAtlas'
 import { schoolSearch } from './src/NativeAtlasFilters'
 import { Login, Profile } from './src/Auth'
-import { Detail } from './src/Detail'
+import { Detail, ShareHome } from './src/Detail'
 import { Messages } from './src/Messages'
 import { Account, Workspace } from './src/Records'
 
@@ -79,6 +82,12 @@ function Root() {
       new URLSearchParams(window.location.search).get('tab') === 'rentals'
     )
       return { tab: 'rentals' }
+    if (
+      Platform.OS === 'web' &&
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('tab') === 'map'
+    )
+      return { tab: 'map' }
     return { tab: 'home' }
   })
   const { theme, look: chosen } = useDevice()
@@ -89,11 +98,13 @@ function Root() {
   const [rentalSearch, setRentalSearch] = useState<string>()
   const [atlasView, setAtlasView] = useState<AtlasView>('map')
   const [compare, setCompare] = useState<string[]>([])
+  const mapMemory = useRef<MapMemory>({})
+  const [unread, setUnread] = useState(0)
   const [selected, focus] = useState<string>()
   const [auth, showLogin] = useState(false)
   const [locale, showLang] = useState(false)
   const [dressing, showLooks] = useState(false)
-  const [lang, choose] = useState<Lang>('zh')
+  const [lang, choose] = useState<Lang>(() => readDevice().language ?? 'zh')
   const skin = useMemo(() => makeSkin(look, dark, lang, fonts), [look, dark, lang, fonts])
   const [notice, message] = useState('')
   const [token, setToken] = useState<string | null>(null)
@@ -117,6 +128,7 @@ function Root() {
   const t = translator(lang)
   const currentToken = useRef<string | null>(null)
   const signOut = useCallback(() => {
+    mapMemory.current = {}
     currentToken.current = null
     setToken(null)
     setUser(null)
@@ -192,6 +204,35 @@ function Root() {
     }
   }, [api, revision, user?.role])
   useEffect(() => {
+    if (!user) {
+      setUnread(0)
+      return
+    }
+    let live = true
+    const sync = () => {
+      if (AppState.currentState !== 'active' && Platform.OS !== 'web') return
+      void api
+        .get<{ count: number }>('/notifications/unread-count')
+        .then((v) => {
+          if (live) setUnread(v.count)
+        })
+        .catch(() => {})
+    }
+    sync()
+    const timer = setInterval(sync, 12000)
+    const subscription = AppState.addEventListener('change', (v) => {
+      if (v === 'active') {
+        sync()
+        refresh()
+      }
+    })
+    return () => {
+      live = false
+      clearInterval(timer)
+      subscription.remove()
+    }
+  }, [user?.id, route, api, refresh, revision])
+  useEffect(() => {
     if (Platform.OS !== 'android') return
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (selected) {
@@ -202,7 +243,26 @@ function Root() {
         setAtlasView('map')
         return true
       }
-      if (route.tab !== 'home') {
+      if (route.tab === 'map' && route.id) {
+        navigate({
+          tab: 'me',
+          sub: route.sub === 'focus' ? 'favorites' : route.sub === 'past' ? 'history' : undefined,
+        })
+        return true
+      }
+      if ((route.tab === 'me' && route.sub) || (route.tab === 'messages' && route.id)) {
+        navigate({
+          tab: route.tab,
+          sub:
+            route.sub === 'leases' && route.id
+              ? 'leases'
+              : route.sub === 'shortlist'
+                ? 'favorites'
+                : undefined,
+        })
+        return true
+      }
+      if (route.tab !== 'home' || route.sub) {
         navigate({ tab: 'home' })
         return true
       }
@@ -249,8 +309,10 @@ function Root() {
     }
     navigate(next)
   }
+  const saving = useRef(new Set<string>())
   const toggle = (p: Property) => {
-    if (!requireStudent()) return
+    if (!requireStudent() || saving.current.has(p.id)) return
+    saving.current.add(p.id)
     api
       .favorite(p.id, !favorites.has(p.id))
       .then(({ isFavorite: saved }) => {
@@ -264,6 +326,7 @@ function Root() {
         if (route.tab === 'me') refresh()
       })
       .catch((e) => toast(errorMessage(e, lang)))
+      .finally(() => saving.current.delete(p.id))
   }
   const ctx: MobileState = {
     api,
@@ -293,12 +356,18 @@ function Root() {
   }
   const staff = !!user && user.role !== 'student'
   const atlas = route.tab === 'rentals'
+  const l = pick(lang)
+  const discovery =
+    (route.tab === 'home' && route.sub !== 'guides') ||
+    route.tab === 'map' ||
+    (route.tab === 'me' && ['history', 'favorites'].includes(route.sub || ''))
+  const dashboard = route.tab === 'me' && !route.sub
   const nav = [
-    ['home', 'compass-outline'],
-    ['rentals', 'home-outline'],
-    staff ? (['manage', 'briefcase-outline'] as const) : (['schools', 'school-outline'] as const),
-    ['messages', 'chatbubbles-outline'],
-    ['me', 'person-outline'],
+    ['home', 'home-outline', 'home', l('首页', 'ホーム', 'Home')],
+    ['map', 'map-outline', 'map', l('地图', '地図', 'Map')],
+    ['messages', 'chatbubble-ellipses-outline', 'chatbubble-ellipses', l('消息', 'メッセージ', 'Chats')],
+    ...(staff ? [['manage', 'briefcase-outline', 'briefcase', t('manage')] as const] : []),
+    ['me', 'person-outline', 'person', l('我的', 'マイページ', 'Me')],
   ] as const
   return (
     <SkinContext.Provider value={skin}>
@@ -306,7 +375,36 @@ function Root() {
         <SafeAreaView style={[ui.screen, { backgroundColor: '--bar' }]}>
           <View style={ui.screen}>
             <StatusBar barStyle={dark || look === 'c' || look === 'd' ? 'light-content' : 'dark-content'} />
-            {(!atlas || !!selected) && (
+            {ready && !selected && route.tab === 'home' && route.sub !== 'guides' && (
+              <View
+                style={[
+                  ui.between,
+                  { backgroundColor: '--panel', paddingHorizontal: 19, paddingTop: 11, paddingBottom: 4 },
+                ]}
+              >
+                <View style={[ui.row, { gap: 6 }]}>
+                  <Ionicons name="partly-sunny" color="--link" size={27} />
+                  <Text style={[ui.h2, { color: '--ink', letterSpacing: -0.6 }]}>住晴 Iesora</Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={user?.nickname ?? t('signIn')}
+                  onPress={() => (user ? go({ tab: 'me' }) : showLogin(true))}
+                  style={[ui.row, { gap: 6, minHeight: 39 }]}
+                >
+                  <Ionicons name="person-circle-outline" size={20} color="--link" />
+                  <Text style={[ui.label, { maxWidth: 101 }]} numberOfLines={1}>
+                    {user?.nickname ?? t('signIn')}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+            {((!atlas &&
+              !discovery &&
+              !dashboard &&
+              route.tab !== 'messages' &&
+              (route.tab !== 'me' || route.sub === 'agents')) ||
+              !!selected) && (
               <View
                 style={[
                   ui.between,
@@ -326,32 +424,36 @@ function Root() {
                     <Text style={[ui.h2, { color: '--bar-ink' }]}>住晴 Iesora</Text>
                   </Pressable>
                 )}
-                <View style={[ui.row, { gap: 15 }]}>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={pick(lang)('换外观', '見た目を変える', 'Change the look')}
-                    hitSlop={7}
-                    onPress={() => showLooks(true)}
-                  >
-                    <Ionicons name="color-palette-outline" size={22} color="--bar-ink" />
-                  </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('lang')}
-                    hitSlop={9}
-                    onPress={() => showLang(true)}
-                  >
-                    <Ionicons name="globe-outline" size={22} color="--bar-ink" />
-                  </Pressable>
-                  {ready && (
-                    <Button
-                      key={user?.id ?? 'guest'}
-                      label={user ? user.nickname.slice(0, 6) : t('signIn')}
-                      mode="bar"
-                      action={() => (user ? go({ tab: 'me' }) : showLogin(true))}
-                    />
-                  )}
-                </View>
+                {selected ? (
+                  <ShareHome id={selected} />
+                ) : (
+                  <View style={[ui.row, { gap: 15 }]}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={pick(lang)('换外观', '見た目を変える', 'Change the look')}
+                      hitSlop={7}
+                      onPress={() => showLooks(true)}
+                    >
+                      <Ionicons name="color-palette-outline" size={22} color="--bar-ink" />
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={t('lang')}
+                      hitSlop={9}
+                      onPress={() => showLang(true)}
+                    >
+                      <Ionicons name="globe-outline" size={22} color="--bar-ink" />
+                    </Pressable>
+                    {ready && (
+                      <Button
+                        key={user?.id ?? 'guest'}
+                        label={user ? user.nickname.slice(0, 6) : t('signIn')}
+                        mode="bar"
+                        action={() => (user ? go({ tab: 'me' }) : showLogin(true))}
+                      />
+                    )}
+                  </View>
+                )}
               </View>
             )}
             {!ready ? (
@@ -361,7 +463,11 @@ function Root() {
                 style={ui.flex}
                 behavior={Platform.OS === 'ios' ? 'padding' : undefined}
               >
-                {atlas ? (
+                {discovery ? (
+                  <View style={selected ? { display: 'none' } : ui.flex}>
+                    <Discovery memory={mapMemory} />
+                  </View>
+                ) : atlas ? (
                   <View style={selected ? { display: 'none' } : ui.flex}>
                     <NativeAtlas
                       current={rentalSearch}
@@ -372,6 +478,10 @@ function Root() {
                       setCompare={setCompare}
                       showLanguage={() => showLang(true)}
                     />
+                  </View>
+                ) : route.tab === 'messages' && !!route.id && !!user ? (
+                  <View style={selected ? { display: 'none' } : ui.flex}>
+                    <Messages key={route.id} />
                   </View>
                 ) : (
                   <ScrollView
@@ -387,6 +497,8 @@ function Root() {
                       <Home />
                     ) : route.tab === 'schools' ? (
                       <Schools />
+                    ) : dashboard ? (
+                      <Dashboard language={() => showLang(true)} looks={() => showLooks(true)} />
                     ) : route.tab === 'me' ? (
                       <Account />
                     ) : route.tab === 'manage' && staff ? (
@@ -414,23 +526,54 @@ function Root() {
               </Text>
             )}
             {!selected && atlas && atlasView !== 'full' && <AtlasTabs />}
-            {!selected && !atlas && (
+            {!selected && !atlas && !(route.tab === 'messages' && route.id && user) && (
               <View
                 style={[
                   ui.between,
-                  { gap: 1, paddingTop: 9, paddingBottom: 7, backgroundColor: '--bar' },
+                  { gap: 1, paddingTop: 5, paddingBottom: 4, backgroundColor: '--bar' },
                   (look === 'a' || look === 'b') && { borderTopWidth: 1, borderColor: '--line' },
                 ]}
               >
-                {nav.map(([k, name]) => (
+                {nav.map(([k, name, activeName, label]) => (
                   <Pressable
                     key={k}
                     accessibilityRole="tab"
                     aria-selected={k === route.tab}
                     onPress={() => go({ tab: k })}
-                    style={{ flex: 1, alignItems: 'center', gap: 4 }}
+                    style={{
+                      flex: 1,
+                      minHeight: 53,
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
                   >
-                    <Ionicons name={name} size={21} color={route.tab === k ? '--bar-on' : '--bar-muted'} />
+                    {k === 'messages' && unread > 0 && (
+                      <Text
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          right: '22%',
+                          zIndex: 1,
+                          backgroundColor: 'rgb(222,63,79)',
+                          color: 'rgb(255,255,255)',
+                          paddingHorizontal: 5,
+                          lineHeight: 16,
+                          minWidth: 16,
+                          textAlign: 'center',
+                          borderRadius: 10,
+                          overflow: 'hidden',
+                          fontSize: 10,
+                        }}
+                      >
+                        {unread > 99 ? '99+' : unread}
+                      </Text>
+                    )}
+                    <Ionicons
+                      name={route.tab === k ? activeName : name}
+                      size={23}
+                      color={route.tab === k ? '--bar-on' : '--bar-muted'}
+                    />
                     <Text
                       style={{
                         color: route.tab === k ? '--bar-on' : '--bar-muted',
@@ -438,7 +581,7 @@ function Root() {
                         fontWeight: '600',
                       }}
                     >
-                      {t(k)}
+                      {label}
                     </Text>
                   </Pressable>
                 ))}
@@ -467,6 +610,7 @@ function Root() {
                     selected={k === lang}
                     action={() => {
                       choose(k)
+                      saveDevice({ language: k })
                       showLang(false)
                       if (user)
                         api

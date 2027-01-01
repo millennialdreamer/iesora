@@ -408,6 +408,8 @@ export function statusLabel(status: string, lang: Lang) {
     confirmed: ['已确认', '確認済み', 'Confirmed'],
     open: ['待处理', '未対応', 'Open'],
     sent: ['已发送', '送信済み', 'Sent'],
+    reviewing: ['审核中', '審査中', 'Under review'],
+    needs_info: ['待补充资料', '追加情報が必要', 'More details needed'],
     pending: ['待处理', '保留', 'Pending'],
     none: ['无', 'なし', 'None'],
 
@@ -438,6 +440,19 @@ export function noticeText(n: { type: string; params: Record<string, string> }, 
         p.title + 'が値下げ：月額 ' + money(p.from) + ' → ' + money(p.to),
         p.title + ' got cheaper: ' + money(p.from) + ' → ' + money(p.to) + ' a month',
       ),
+      'application.submitted': l('收到正式申请', '申込みが届きました', 'Application received'),
+      'application.reviewing': l('申请已进入审核', '審査中です', 'Application under review'),
+      'application.needs_info': l(
+        '请补充申请资料',
+        '追加情報を提出してください',
+        'Additional details requested',
+      ),
+      'application.rejected': l(
+        '申请未通过，请查看原因',
+        '申込み結果をご確認ください',
+        'Application not selected',
+      ),
+      'application.approved': l('审核通过，待签约', '契約準備中', 'Approved, awaiting contract'),
       'favorite.applied': l(
         p.title + '已有人申请，想要就尽快问中介',
         p.title + 'に申込みが入りました',

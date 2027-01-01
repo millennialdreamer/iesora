@@ -28,6 +28,7 @@ async function prepareLease(propertyId: string, inquiryId: string, viewingId?: s
     student,
   )
   assert.equal(application.inquiryId, inquiryId)
+  await post('/partner/applications/' + application.id + '/review', {}, agent)
   const { contract } = await post('/partner/applications/' + application.id + '/approve', {}, agent)
   const { fileKey } = await upload(agent, 'contract')
   const path = '/contracts/' + contract.id

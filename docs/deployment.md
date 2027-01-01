@@ -23,8 +23,8 @@ python3 -m http.server 5178 --bind 127.0.0.1 --directory .local/pages-preview
 
 打开 [项目子路径](http://127.0.0.1:5178/iesora-campus/)。根路径版可以另开终端执行 `npm run experience:preview` 并访问 [5177](http://127.0.0.1:5177/)。预览只供开发检查。两个构建可分别发布，不需要给静态服务器设置数据库 URL。
 
-- [静态构建器](../scripts/experience-static.ts) 为房源详情、费用、学校、对比等生成 609 个可直接刷新和分享的 HTML 入口，并核对本地底图、授权声明、文件白名单与安全策略。公开构建不读取 `.env`，没有登录入口、账户 API 和后台。浏览器用本地存储保存收藏与模拟记录。
-- 公开版地图在示例区域使用随站分发的 12 张重绘底图。高倍缩放、超出覆盖范围或本地图块不可用时尝试加载 OSM 在线细节，受访问网络影响。使用者打开站点会向托管方请求静态文件，在线地图也可能请求相应图块。模拟咨询和预约不提交服务器。
+- [静态构建器](../scripts/experience-static.ts) 为房源详情、费用、学校、对比等生成 615 个可直接刷新和分享的 HTML 入口，并核对本地底图、授权声明、文件白名单与安全策略。公开构建不读取 `.env`，没有登录入口、账户 API 和后台。浏览器用本地存储保存收藏与模拟记录。
+- 3.0 的 /explore 和 /city 使用 OpenStreetMap 数据与 OpenFreeMap 瓦片。在线细节受访问网络影响。校园地图还提供本地示意底图。使用者打开站点会向托管方请求静态文件，在线地图也可能请求相应图块。模拟咨询和预约不提交服务器。
 - 克隆项目到自己的 GitHub Pages 时，若仓库名变化，修改 `package.json` 中 `experience:pages` 的 `--base` 和 `--outDir`、静态构建器的输出路径与断言，同步更换文档入口及二维码。根域名站点直接用根路径构建。
 - [GitHub Pages 使用范围](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) 适用于该静态演示。真实业务与交易使用独立的安全服务环境。
 
@@ -34,7 +34,7 @@ python3 -m http.server 5178 --bind 127.0.0.1 --directory .local/pages-preview
 
 1. 在源码目录执行 `npm run experience:test` 和 `npm run experience:pages`，确认测试和构建白名单通过。
 2. 将 [iesora-campus](https://github.com/millennialdreamer/iesora-campus) 克隆到源码仓库之外的空目录。只同步 `.local/pages-preview/iesora-campus/` 里的静态文件到分支 `main` 根目录。保留该目录的 `.git`，逐项核对旧哈希资源和失效路径。不要复制源码根目录、生产 API 包或任何环境文件。
-3. 在静态库查看 `git status --short`、`git diff --cached --stat` 和 `git ls-files`。当前构建只需要 HTML、JS、CSS、SVG、WebP 和 `licenses.txt`。确认无误后按正常流程提交并推送，Pages 来源为 `main` 的 `/`。等待构建完成，再用无登录窗口验证首页、费用直链、比较页和底图。
+3. 在静态库查看 `git status --short`、`git diff --cached --stat` 和 `git ls-files`。以静态构建器的文件白名单为准，保留字体、图片、地图和第三方许可声明。确认无误后按正常流程提交并推送，Pages 来源为 `main` 的 `/`。等待构建完成，再用无登录窗口验证首页、费用直链、比较页和底图。
 4. 备用站使用根路径构建。在对应静态托管项目里将 `.local/experience-build/` 的内容作为发布目录，保留站点原配置与访问范围。使用自己的域名时，也可以将同一目录部署在其他支持目录索引的 HTTPS 静态主机上。
 5. 回滚时用源站上一个已验证版本的构建物，或在静态仓库用 `git revert` 撤销指定发布提交后正常推送。保留已有历史，重新核对静态资源与入口。两个站的本机记录按域名隔离，不在站点间同步。
 

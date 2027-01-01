@@ -508,10 +508,23 @@ route(
   '/partner/properties',
   'agent',
   '管理自己的房源',
-  page.extend({ status: z.enum(enums.PropertyStatus).optional() }),
+  page.extend({
+    q: z.string().trim().max(120).optional(),
+    status: z.enum(enums.PropertyStatus).optional(),
+  }),
   async ({ agentId, input }) => {
     const list = await db.property.findMany({
-      where: { agentId, status: input.status ?? { not: 'deleted' } },
+      where: {
+        agentId,
+        status: input.status ?? { not: 'deleted' },
+        OR: input.q
+          ? [
+              { title: { contains: input.q, mode: 'insensitive' } },
+              { addressPublic: { contains: input.q, mode: 'insensitive' } },
+              { addressFull: { contains: input.q, mode: 'insensitive' } },
+            ]
+          : undefined,
+      },
       include: withListing,
       ...pageArgs(input),
     })

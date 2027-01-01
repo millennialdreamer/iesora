@@ -815,7 +815,7 @@ function More({
           {draft.schoolId || draft.to ? (
             number('tripMax', c.trip, 240)
           ) : (
-            <input disabled placeholder={c.selectSchool} />
+            <input disabled readOnly value="" placeholder={c.selectSchool} />
           )}
         </label>
       ),

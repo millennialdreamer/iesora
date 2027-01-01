@@ -2,9 +2,9 @@
   "expo": {
     "name": "住晴 Iesora",
     "slug": "iesora",
-    "version": "0.1.0",
+    "version": "3.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.iesora.demo"

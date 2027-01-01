@@ -8,6 +8,9 @@ import { knownInitial, type AtlasBudget } from './atlasBudget.js'
 const lat = z.number().finite().min(-85).max(85)
 const lng = z.number().finite().min(-180).max(180)
 const point = z.object({ id: z.string().min(1).max(100), lat, lng, name: z.string().max(256) })
+const position = z.object({ lat, lng })
+const camera = position.extend({ zoom: z.number().finite().min(5).max(19) })
+export type MapCamera = z.infer<typeof camera>
 const amount = z.number().int().nonnegative().safe()
 export const atlasBox = z
   .object({ north: lat, south: lat, west: lng, east: lng })
@@ -15,7 +18,14 @@ export const atlasBox = z
 const mode = z.enum(['monthly', 'initial'])
 export const atlasFrame = z.object({
   type: z.literal('iesora.map/1'),
+  revision: z.number().int().positive().safe().optional(),
   detail: z.boolean().optional(),
+  explore: z.boolean().optional(),
+  keepAll: z.boolean().optional(),
+  monthlyMax: z.number().positive().optional(),
+  camera: camera.optional(),
+  route: z.array(position).max(80).optional(),
+  pins: z.array(point).max(20).optional(),
   lang: z.enum(['zh', 'ja', 'en']),
   mode,
   expanded: z.boolean(),
@@ -57,7 +67,9 @@ export type AtlasBounds = z.infer<typeof atlasBox>
 /** The first page opens on the inner wards, where most homes are. The suburbs are one drag away. */
 export const innerTokyo: AtlasBounds = { south: 35.638, west: 139.655, north: 35.748, east: 139.787 }
 export const atlasEvent = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('ready') }),
+  z.object({ action: z.literal('ready'), partial: z.literal(true).optional() }),
+  position.extend({ action: z.literal('pin') }),
+  camera.extend({ action: z.literal('camera') }),
   z.object({ action: z.literal('select'), id: z.string() }),
   z.object({ action: z.literal('mode'), mode }),
   z.object({ action: z.literal('expand') }),
@@ -67,6 +79,12 @@ export const atlasEvent = z.discriminatedUnion('action', [
 ])
 export type AtlasEvent = z.infer<typeof atlasEvent>
 export type AtlasModel = {
+  explore?: boolean
+  keepAll?: boolean
+  camera?: MapCamera
+  monthlyMax?: number
+  route?: AtlasFrame['route']
+  pins?: AtlasFrame['pins']
   detail?: boolean
   properties: Property[]
   school?: Pick<School, 'id' | 'lat' | 'lng' | 'nameJa'> & Partial<School>
@@ -83,6 +101,8 @@ export type AtlasModel = {
   places?: NearPlace[]
 }
 export type AtlasActions = {
+  onPin?: (p: { lat: number; lng: number }) => void
+  onCamera?: (camera: MapCamera) => void
   onSelect: (id: string) => void
   onMode: (mode: AtlasFrame['mode']) => void
   onExpand: () => void
@@ -106,6 +126,12 @@ export function makeFrame(model: AtlasModel, lang: Lang): AtlasFrame {
   return {
     type: 'iesora.map/1',
     detail: model.detail,
+    explore: model.explore,
+    keepAll: model.keepAll,
+    camera: model.camera,
+    pins: model.pins,
+    route: model.route,
+    monthlyMax: model.monthlyMax,
     lang,
     mode: model.mode,
     expanded: model.expanded,
@@ -142,8 +168,39 @@ export function readAtlasMessage(value: unknown): unknown {
     return null
   }
 }
+// Only map state is allowed on this fast path. A revision ties a small update to its last full snapshot.
+const mapChange = atlasFrame
+  .pick({ mode: true, selected: true, camera: true, route: true })
+  .extend({
+    type: z.literal('iesora.map/change/1'),
+    revision: z.number().int().positive().safe(),
+  })
+  .strict()
+export function mapChangeText(frame: AtlasFrame, revision: number) {
+  const { mode, camera, selected, route } = frame
+  return JSON.stringify({ type: 'iesora.map/change/1', revision, mode, selected, camera, route })
+}
+export function decodeMapInput(input: unknown, previous?: AtlasFrame): AtlasFrame | undefined {
+  const value = readAtlasMessage(input)
+  if (!value || typeof value !== 'object' || !('type' in value)) return
+  if (value.type === 'iesora.map/change/1') {
+    const parsed = mapChange.safeParse(value)
+    if (!previous || !parsed.success || previous.revision !== parsed.data.revision) return
+    const { mode, selected, camera, route } = parsed.data
+    if (selected && !previous.homes.some((p) => p.id === selected)) return
+    return { ...previous, mode, selected, camera, route }
+  }
+  const parsed = atlasFrame.safeParse(value)
+  return parsed.success ? parsed.data : undefined
+}
 export function deliverAtlasEvent(msg: AtlasEvent, target: AtlasActions, frame: AtlasFrame) {
   switch (msg.action) {
+    case 'pin':
+      target.onPin?.({ lat: msg.lat, lng: msg.lng })
+      break
+    case 'camera':
+      target.onCamera?.({ lat: msg.lat, lng: msg.lng, zoom: msg.zoom })
+      break
     case 'select':
       if (frame.homes.some((p) => p.id === msg.id)) target.onSelect(msg.id)
       break

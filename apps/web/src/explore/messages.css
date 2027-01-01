@@ -1,0 +1,348 @@
+.im-shell {
+  max-width: 780px;
+  margin: 0 auto;
+  color: var(--ink);
+}
+.im-shell.im-open {
+  display: grid;
+  grid-template-columns: minmax(310px, 32%) 1fr;
+  height: calc(100dvh - var(--iv-top));
+  max-width: 1320px;
+  overflow: hidden;
+  border-inline: 1px solid var(--line);
+}
+.im-inbox {
+  padding-block: 14px;
+  min-width: 0;
+  overflow: auto;
+}
+.im-inbox > .head {
+  margin: 10px 24px 22px;
+}
+.im-inbox h1 {
+  font-size: 26px;
+}
+.im-peer {
+  display: flex;
+  gap: 13px;
+  align-items: center;
+  padding: 20px 22px;
+  border-bottom: 1px solid var(--line);
+}
+.im-peer[aria-current],
+.im-peer:hover {
+  background: var(--tint);
+}
+.im-peer > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 17px;
+  width: 46px;
+  height: 46px;
+  background: var(--paper);
+  color: var(--link);
+  font-size: 22px;
+  font-weight: 760;
+}
+.im-peer > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+.im-peer h3,
+.im-peer p,
+.im-peer b,
+.im-head h2,
+.im-head div > a {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  min-width: 0;
+}
+.im-peer h3 {
+  font-size: 16px;
+}
+.im-peer small {
+  white-space: nowrap;
+  font-size: 11px;
+}
+.im-peer b {
+  font-size: 14px;
+}
+.im-peer p {
+  font-size: 14px;
+  color: var(--muted);
+}
+.im-peer i {
+  color: var(--on);
+  background: var(--brand);
+  line-height: 20px;
+  min-width: 20px;
+  text-align: center;
+  border-radius: 18px;
+  padding: 0 5px;
+  font-style: normal;
+  font-size: 12px;
+}
+.im-room {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+}
+.im-head,
+.im-compose,
+.im-quick {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.im-head {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.im-head .iv-image {
+  width: 55px;
+}
+.im-head .iv-image .at-art span {
+  display: none;
+}
+.im-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.im-head h2 {
+  font-size: 18px;
+  margin-bottom: 4px;
+}
+.im-head .link {
+  font-size: 14px;
+  min-width: 0;
+}
+.im-head > a,
+.im-head > button {
+  flex: none;
+}
+.im-stream {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px;
+  background: var(--paper);
+}
+.im-safe {
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--muted);
+}
+.im-safe svg {
+  vertical-align: middle;
+}
+.im-bubble {
+  max-width: 84%;
+  align-self: flex-start;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.im-bubble.im-mine {
+  align-self: flex-end;
+}
+.im-bubble > div {
+  background: var(--panel);
+  border-radius: 18px 18px 18px 4px;
+  padding: 12px 16px;
+}
+.im-bubble.im-mine > div {
+  background: var(--tint);
+  border-bottom-left-radius: 18px;
+  border-bottom-right-radius: 4px;
+}
+.im-bubble p {
+  white-space: pre-wrap;
+}
+.im-bubble img {
+  max-width: min(100%, 330px);
+  max-height: 340px;
+  object-fit: contain;
+}
+.im-bubble > small {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+  font-size: 11px;
+}
+.im-bubble.im-mine > small {
+  justify-content: end;
+}
+.im-bubble .iv-more {
+  font-size: 12px;
+  min-height: 25px;
+}
+.im-bill {
+  width: min(450px, 96%);
+  max-width: 96%;
+}
+.im-bill h2,
+.im-bill summary {
+  color: var(--link);
+}
+.im-bill summary {
+  font-weight: 660;
+  cursor: pointer;
+}
+.im-tools {
+  padding: 10px 18px max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+.im-quick {
+  padding-bottom: 10px;
+  overflow: auto;
+  gap: 8px;
+  scrollbar-width: thin;
+}
+.im-quick a,
+.im-quick button {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 570;
+  color: var(--link);
+  border-radius: 20px;
+}
+.im-quick a:hover,
+.im-quick button:hover {
+  background: var(--tint);
+}
+.im-compose {
+  gap: 9px;
+}
+.im-compose textarea {
+  flex: 1;
+  background: var(--paper);
+  border: 1px solid transparent;
+  color: var(--ink);
+  border-radius: 22px;
+  resize: none;
+  min-height: 45px;
+  line-height: 1.45;
+  max-height: 140px;
+  padding: 11px 16px;
+  font-size: 16px;
+}
+.im-compose .filefield {
+  height: 42px;
+  max-width: 112px;
+  padding: 0;
+  display: flex;
+  gap: 7px;
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+  border-radius: 18px;
+}
+.im-compose .filefield span {
+  font-size: 13px;
+  text-align: center;
+  justify-content: center;
+  width: 100%;
+}
+.im-compose .filefield input {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  opacity: 0;
+  padding: 0;
+}
+.im-compose .filefield:focus-within {
+  outline: 2px solid var(--link);
+}
+@media (max-width: 880px) {
+  body:has(.iv-chatmain) {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  body:has(.iv-chatmain) > .iv-nav,
+  .iv-nav:has(+ .iv-chatmain) {
+    display: none;
+  }
+  .im-shell.im-open {
+    height: 100dvh;
+    display: flex;
+    border: 0;
+  }
+  .im-room {
+    flex: 1;
+    border: 0;
+  }
+  .im-shell.im-open .im-inbox {
+    display: none;
+  }
+  .im-inbox > .head {
+    margin: 0 0 14px;
+  }
+  .im-peer {
+    padding: 15px 0;
+    gap: 10px;
+  }
+  .im-head {
+    padding: 10px 14px;
+    gap: 10px;
+  }
+  .im-head .iv-image {
+    width: 45px;
+  }
+  .im-head h2 {
+    font-size: 16px;
+  }
+  .im-head .link {
+    font-size: 13px;
+  }
+  .im-tools {
+    padding: 9px 12px max(10px, env(safe-area-inset-bottom));
+  }
+  .im-quick {
+    scrollbar-width: none;
+  }
+  .im-stream {
+    padding: 14px;
+  }
+  .im-compose .filefield {
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+  }
+  .im-compose .filefield span {
+    font-size: 0;
+    gap: 0;
+  }
+  .im-compose .filefield svg {
+    width: 22px;
+    height: 22px;
+  }
+  .im-compose .iv-primary {
+    padding: 0;
+    width: 44px;
+    min-height: 44px;
+    flex: none;
+  }
+  .im-compose .iv-primary span {
+    display: none;
+  }
+}

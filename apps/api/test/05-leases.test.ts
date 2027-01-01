@@ -38,7 +38,7 @@ test('4, 5 · simultaneous applications, stale lease, atomic signing, append-onl
       }),
     ),
   )
-  assert.deepEqual(requests.map((r) => r.status).sort(), [200, 409])
+  assert.deepEqual(requests.map((r) => r.status).sort(), [200, 200])
   const winner = requests.findIndex((r) => r.status === 200)
   const t = users[winner]!,
     other = users[1 - winner]!
@@ -47,7 +47,11 @@ test('4, 5 · simultaneous applications, stale lease, atomic signing, append-onl
   assert.equal(app.id, repeat.application.id)
   const approve = '/partner/applications/' + app.id + '/approve'
   await post(approve, {}, b, 403)
+  await post(approve, {}, a, 409)
+  await post('/partner/applications/' + app.id + '/review', {}, a)
   const { contract: c } = await post(approve, {}, a)
+  const second = ((await requests[1 - winner]!.json()) as any).application
+  assert.equal((await get('/me/applications/' + second.id, other)).status, 'rejected')
   const contract = '/contracts/' + c.id
   const confirm = '/partner' + contract + '/confirm'
   const sign = '/me' + contract + '/confirm'
@@ -115,7 +119,10 @@ test('application withdrawal, contract cancellation and 14-day unilateral review
   const a1 = (await create()).application
   await post('/me/applications/' + a1.id + '/withdraw', {}, x)
   const a2 = (await create()).application
-  const approve = (id: string) => post('/partner/applications/' + id + '/approve', {}, b)
+  const approve = async (id: string) => {
+    await post('/partner/applications/' + id + '/review', {}, b)
+    return post('/partner/applications/' + id + '/approve', {}, b)
+  }
   const old = (await approve(a2.id)).contract
   await post('/contracts/' + old.id + '/cancel', { reason: '变更计划' }, b)
   const next = (await approve((await create()).application.id)).contract

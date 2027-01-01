@@ -42,12 +42,15 @@ import {
   type Tx,
 } from './core.js'
 import { owned } from './files.js'
+import { currentOffer } from './offers.js'
 import { openInquiry } from './inquiries.js'
 import { recordDeal, reputation } from './ledger.js'
 import { changeProperty, costs, setCosts } from './properties.js'
 
 export const applicationEdges = {
-  pending: ['approved', 'rejected', 'withdrawn'],
+  pending: ['reviewing', 'rejected', 'withdrawn'],
+  reviewing: ['needs_info', 'approved', 'rejected', 'withdrawn'],
+  needs_info: ['reviewing', 'rejected', 'withdrawn'],
   approved: ['completed', 'withdrawn', 'cancelled'],
 }
 const contractEdges = {
@@ -69,6 +72,15 @@ route(
     idempotent(user.id, key, ['application', id, input], async (tx) => {
       check(input.desiredMoveInDate >= jstDate(), '入住日期不能在过去')
       const inquiry = await openInquiry(tx, id, user.id)
+      conflict(
+        !(await tx.contractApplication.findFirst({ where: { propertyId: id, status: 'approved' } })),
+        '此房源已进入签约阶段',
+      )
+      const offer = await currentOffer(tx, id, user.id)
+      conflict(
+        input.feeVersion === undefined ? !offer.quoteId : offer.version === input.feeVersion,
+        '费用已更新，请重新核对后提交',
+      )
       const viewing = await tx.viewing.findFirst({
         where: {
           id: input.viewingId,
@@ -86,6 +98,7 @@ route(
           propertyId: id,
           agentId: inquiry.agentId,
           inquiryId: inquiry.id,
+          feeSnapshot: json(offer),
           viewingId: viewing?.id,
           skipViewingReason: viewing ? null : input.skipViewingReason,
           desiredMoveInDate: new Date(input.desiredMoveInDate),
@@ -169,6 +182,58 @@ async function applicationMove(
   })
   return tx.contractApplication.findUniqueOrThrow({ where: { id: app.id } })
 }
+async function handleReview(
+  tx: Tx,
+  user: Actor,
+  id: string,
+  kind: 'review' | 'request-info' | 'supplement',
+  reason?: string,
+) {
+  const app = found(await tx.contractApplication.findUnique({ where: { id } }))
+  await lock(tx, 'agent:' + app.agentId)
+  const prior = found(await tx.contractApplication.findUnique({ where: { id } }))
+  const student = kind === 'supplement'
+  allow(student ? prior.studentId === user.id : prior.agentId === user.agent?.id)
+  conflict(prior.status === (student ? 'needs_info' : kind === 'review' ? 'pending' : 'reviewing'))
+  const updated = await applicationMove(
+    tx,
+    user.id,
+    prior,
+    kind === 'request-info' ? 'needs_info' : 'reviewing',
+    student ? (prior.decisionNote ?? undefined) : reason,
+  )
+  const application = student
+    ? await tx.contractApplication.update({ where: { id }, data: { supplement: reason } })
+    : updated
+  return { application }
+}
+route(
+  'post',
+  '/partner/applications/:id/review',
+  'agent',
+  '受理并开始审核',
+  empty,
+  (c) => transaction((tx) => handleReview(tx, c.user, c.id, 'review')),
+  'ApplicationResult',
+)
+route(
+  'post',
+  '/partner/applications/:id/request-info',
+  'agent',
+  '要求补充资料',
+  reasonInput,
+  (c) => transaction((tx) => handleReview(tx, c.user, c.id, 'request-info', c.input.reason)),
+  'ApplicationResult',
+)
+route(
+  'post',
+  '/me/applications/:id/supplement',
+  'student',
+  '补交说明后继续审核',
+  reasonInput,
+  (c) => transaction((tx) => handleReview(tx, c.user, c.id, 'supplement', c.input.reason)),
+  'ApplicationResult',
+)
 async function contractMove(
   tx: Tx,
   userId: string,
@@ -210,10 +275,25 @@ async function decide(
   const application = await applicationMove(tx, user.id, prior, status, reason)
   if (status === 'approved') {
     conflict(prior.property.status === 'published', '房源不在架')
-    const contract = await tx.contract.create({
-      data: { applicationId: id, monthlyRent: prior.property.rent, mgmtFee: prior.property.mgmtFee },
+    // Same agent advisory lock as submissions. Both selection and peer decisions commit, or neither does.
+    const others = await tx.contractApplication.findMany({
+      where: {
+        id: { not: id },
+        propertyId: prior.propertyId,
+        status: { in: ['pending', 'reviewing', 'needs_info'] },
+      },
     })
-    const rows = await costs(tx, prior.propertyId)
+    for (const other of others)
+      await applicationMove(tx, user.id, other, 'rejected', '本轮已有其他申请进入签约')
+    const offer = prior.feeSnapshot as unknown as import('@iesora/shared').ReviewedOffer | null
+    const contract = await tx.contract.create({
+      data: {
+        applicationId: id,
+        monthlyRent: offer?.rent ?? prior.property.rent,
+        mgmtFee: offer?.mgmtFee ?? prior.property.mgmtFee,
+      },
+    })
+    const rows = offer?.costs ?? (await costs(tx, prior.propertyId))
     await setCosts(tx, contract.id, 'contract', contract.monthlyRent, contract.mgmtFee, rows.items)
     await audit(tx, user.id, 'contract.create', 'contract', contract.id, undefined, {
       status: 'draft',

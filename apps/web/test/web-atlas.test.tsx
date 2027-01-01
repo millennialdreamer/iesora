@@ -24,6 +24,7 @@ beforeEach(() => {
   sessionStorage.clear()
   localStorage.clear()
   vi.stubGlobal('scrollTo', vi.fn())
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   // Give the actual Leaflet viewport geometry without requesting external tiles in jsdom.
   vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (this: Element) {
     return this.classList.contains('am-base') ? 840 : 0
@@ -230,18 +231,23 @@ test('Expo native embed · the Android and iOS message targets accept a full fra
   window.ReactNativeWebView = { postMessage }
   try {
     render(<Embed />)
-    expect(postMessage).toHaveBeenCalledWith(JSON.stringify({ action: 'ready' }))
+    expect(postMessage).toHaveBeenCalledWith(JSON.stringify({ action: 'ready', partial: true }))
     fireEvent(document, new MessageEvent('message', { data: '{malformed' }))
     expect(document.querySelector('.am-base')).toBeNull()
     // Native Android dispatches to document. iOS dispatches to window.
-    fireEvent(document, new MessageEvent('message', { data: JSON.stringify(state) }))
+    fireEvent(document, new MessageEvent('message', { data: JSON.stringify({ ...state, revision: 11 }) }))
     expect((await btn(title(fit))).getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(await btn(title(next) + ' 入住费超 ' + yen(next.initialTotal! - 270000)))
     expect(JSON.parse(postMessage.mock.calls.at(-1)![0])).toEqual({ action: 'select', id: next.id })
     fireEvent(
       window,
       new MessageEvent('message', {
-        data: JSON.stringify({ ...state, mode: 'initial', selected: next.id }),
+        data: JSON.stringify({
+          type: 'iesora.map/change/1',
+          revision: 11,
+          mode: 'initial',
+          selected: next.id,
+        }),
       }),
     )
     expect(

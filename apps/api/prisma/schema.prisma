@@ -179,6 +179,9 @@ enum ApplicationStatus {
   withdrawn
   cancelled
 
+  reviewing
+  needs_info
+
   @@map("application_status")
 }
 
@@ -662,6 +665,8 @@ model ContractApplication {
   occupants         Int
   message           String?
   status            ApplicationStatus @default(pending)
+  feeSnapshot       Json?             @map("fee_snapshot")
+  supplement        String?
   decisionNote      String?           @map("decision_note")
   inquiry           Inquiry           @relation("ContractApplication_inquiry", fields: [inquiryId], references: [id])
   property          Property          @relation("ContractApplication_property", fields: [propertyId], references: [id])
@@ -920,6 +925,7 @@ model Message {
   senderId  String      @map("sender_id") @db.Uuid
   type      MessageType
   body      String?
+  quote     Json?
   fileKey   String?     @map("file_key") @db.Uuid
   readAt    DateTime?   @map("read_at") @db.Timestamptz(3)
   thread    Thread      @relation("Message_thread", fields: [threadId], references: [id])

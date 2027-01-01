@@ -1,4 +1,5 @@
 import { emptyProfile } from './finderText.js'
+import { finderPreferences, pinSchema, type Preferences, type DestinationPin } from './discover.js'
 import type { Profile } from './find.js'
 import type { Placed } from './floor.js'
 
@@ -19,6 +20,10 @@ export type Look = (typeof looks)[number]
 export type Device = {
   hidden: Record<string, HideReason>
   seen: string[]
+  language?: 'zh' | 'ja' | 'en'
+  discovery?: Preferences
+  pins?: DestinationPin[]
+  compare?: string[]
   profile?: Profile
   searches: SavedSearch[]
   notes: Record<string, Note>
@@ -61,6 +66,10 @@ function parse(text: string | null): Device {
       rooms: isRecord(v.rooms) ? (v.rooms as Device['rooms']) : {},
       steps: isRecord(v.steps) ? (v.steps as Device['steps']) : {},
       seen: list(v.seen),
+      language: v.language === 'ja' || v.language === 'en' || v.language === 'zh' ? v.language : undefined,
+      discovery: finderPreferences.safeParse(v.discovery).data,
+      pins: pinSchema.array().max(20).safeParse(v.pins).data,
+      compare: list(v.compare).slice(0, 3),
       recent: list(v.recent),
       searches: Array.isArray(v.searches)
         ? (v.searches as SavedSearch[]).filter((s) => isRecord(s) && Array.isArray(s.ids))

@@ -1,170 +1,54 @@
-import { SiteLink, appPath, sitePath, siteAsset } from '../sitePaths'
-import { Suspense, lazy, useEffect, useRef, useState } from 'react'
-import {
-  ChevronDown,
-  Globe2,
-  GraduationCap,
-  Heart,
-  Map as MapIcon,
-  NotebookText,
-  Share2,
-} from 'lucide-react'
-import { creditNote, guideSlugs, noReviews, languages, translator, type Lang } from '@iesora/shared'
-import { Context, Empty, visit, usePath, useShell, type Shell } from '../state'
+import { SiteLink, appPath, sitePath } from '../sitePaths'
+import { Suspense, lazy, useEffect, useRef, useState, useMemo } from 'react'
+import { Share2 } from 'lucide-react'
+import { creditNote, guideSlugs, noReviews, translator } from '@iesora/shared'
+import { Header } from '../explore/Header'
+import { Explore } from '../explore/Explore'
+import { DemoInbox, DemoPersonal } from './Demo'
+import { Context, Empty, visit, usePath, type Shell } from '../state'
 import { tabStorage } from '../tabStorage'
 import { atlasCopy } from '../atlas/copy'
 import { AtlasCompare } from '../atlas/AtlasCompare'
 import AtlasPage from '../atlas/AtlasPage'
 import { Agents, Article, Schools } from '../Rentals'
 import { Home, Homes } from '../Home'
-import { agents, homes, sampleApi, schools } from './catalog'
-import { sharePath, useDevice, lastMap } from './local'
+import { agents, homes, sampleApi, schools, sampleHome } from './catalog'
+import { sharePath, useDevice } from './local'
 import { DevicePage, FeeView, Listing, ShareSheet } from './interactions'
 import '../styles.css'
 import '../v1.css'
 import '../atlas/atlas.css'
 import '../finder.css'
-import { ThemeButton, useTheme } from '../theme'
+import { useTheme } from '../theme'
 import './experience.css'
 import '../ui.css'
 import { unitId } from '../city/unitId'
 import '../looks/looks.css'
 import '../looks/city.css'
 import '../looks/unit.css'
+import '../explore/iesora.css'
+import '../explore/messages.css'
 const City = lazy(() => import('../city/City'))
 const Unit = lazy(() => import('../city/Unit'))
 
 const noop = () => {}
-function Language() {
-  const { lang, t, changeLang } = useShell()
-  return (
-    <label className="sample-language">
-      <Globe2 />
-      {languages[lang]}
-      <ChevronDown />
-      <select value={lang} aria-label={t('language')} onChange={(e) => changeLang(e.target.value as Lang)}>
-        {Object.entries(languages).map(([value, name]) => (
-          <option value={value} key={value}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
-function Header({
-  atlas,
-  active,
-  detail,
-  share,
-}: {
-  atlas: boolean
-  active: string
-  detail: boolean
-  share: () => void
-}) {
-  const { lang, favoriteIds } = useShell()
-  const c = atlasCopy(lang),
-    { l } = c
-  const map = atlas ? '/rent' : lastMap()
-  const label = l('分享', '共有', 'Share'),
-    history = l('本机记录', '履歴', 'Activity')
-  const demo = l('公开体验 · 虚构房源', 'デモ・架空の物件', 'Demo · Sample homes')
-  const current = (key: string) => (key === active ? 'page' : undefined)
-  const home = (
-    <SiteLink className="at-brand" href="/">
-      <img src={siteAsset('/icon.svg')} alt="" />
-      <b>住晴</b> Iesora
-    </SiteLink>
-  )
-  const shareButton = (
-    <button type="button" onClick={share} className="at-user sample-share-btn">
-      <Share2 />
-      {label}
-    </button>
-  )
-  return (
-    <header className={'at-header sample-header' + (detail ? ' sample-listing' : '')}>
-      <div className="at-desktopbar">
-        {home}
-        <SiteLink href={map} aria-current={current('map')} className={atlas ? 'at-current' : ''}>
-          <MapIcon />
-          {c.find}
-        </SiteLink>
-        <SiteLink href="/schools" aria-current={current('schools')}>
-          {c.schools}
-        </SiteLink>
-        <SiteLink href="/guide/initial-costs" aria-current={current('guide')} className="at-guide">
-          {c.guide}
-        </SiteLink>
-        <span className="sample-badge">{demo}</span>
-        <div className="at-account">
-          <SiteLink href="/me/favorites" aria-current={current('saved')}>
-            <Heart />
-            {c.save}
-            {favoriteIds.size > 0 && <i>{favoriteIds.size}</i>}
-          </SiteLink>
-          <SiteLink href="/me" aria-current={current('records')}>
-            <NotebookText />
-            {history}
-          </SiteLink>
-          <Language />
-          <ThemeButton />
-          {shareButton}
-        </div>
-      </div>
-      {!atlas && (
-        <div className="sample-phone-bar">
-          {home}
-          <Language />
-          <ThemeButton />
-          {detail && shareButton}
-        </div>
-      )}
-      {!detail && (
-        <div className="at-bottom">
-          <SiteLink href={map} aria-current={current('map')}>
-            <MapIcon />
-            {c.rent}
-          </SiteLink>
-          <SiteLink href="/schools" aria-current={current('schools')}>
-            <GraduationCap />
-            {c.schools}
-          </SiteLink>
-          <SiteLink href="/me/favorites" aria-current={current('saved')}>
-            <Heart />
-            {c.save}
-            {favoriteIds.size > 0 && <i>{favoriteIds.size}</i>}
-          </SiteLink>
-          <SiteLink href="/me" aria-current={current('records')}>
-            <NotebookText />
-            {l('记录', '履歴', 'Activity')}
-          </SiteLink>
-          {shareButton}
-        </div>
-      )}
-    </header>
-  )
-}
-
 export function Experience() {
   const path = usePath()
   const [raw = '/', query = ''] = path.split('?')
-  const page = raw.replace(/\/+$/, '') || '/'
+  const route = raw.replace(/\/+$/, '') || '/'
+  const params = new URLSearchParams(query)
+  const pick = params.get('id')
+  const page =
+    route === '/listing' && pick && sampleHome(pick)
+      ? '/rent/' + pick + (params.has('fees') ? '/costs' : '')
+      : route
   const [, section, id, sub] = page.split('/')
   const school = section === 'schools' && id ? schools.find((s) => s.id === id) : undefined
-  const city = page === '/'
+  const city = page === '/city' || (page === '/' && location.hash.length > 1)
   const atlas = page === '/rent' || !!school
-  const listing = section === 'rent' && id ? homes.find((h) => h.id === id) : undefined
+  const listing = section === 'rent' && id ? sampleHome(id) : undefined
   const agent = section === 'agents' ? agents.find((a) => a.id === id) : undefined
   const detail = !!listing && !sub
-  const active = atlas
-    ? 'map'
-    : page === '/me/favorites'
-      ? 'saved'
-      : page === '/me'
-        ? 'records'
-        : section || ''
   const { data, save, temporary } = useDevice()
   const { lang } = data,
     t = translator(lang),
@@ -183,7 +67,7 @@ export function Experience() {
     'このページ内でのみ保存されます。',
     'Storage unavailable. Changes last until reload.',
   )
-  const favoriteIds = new Set(data.saved)
+  const favoriteIds = useMemo(() => new Set(data.saved), [data.saved])
   const shell: Shell = {
     notice,
     user: null,
@@ -204,9 +88,10 @@ export function Experience() {
     toast,
     toggleFavorite: async (p) => {
       const found = favoriteIds.has(p.id)
-      if (found) favoriteIds.delete(p.id)
-      else favoriteIds.add(p.id)
-      const stored = save({ saved: [...favoriteIds] })
+      const next = new Set(favoriteIds)
+      if (found) next.delete(p.id)
+      else next.add(p.id)
+      const stored = save({ saved: [...next] })
       toast(
         !stored
           ? volatile
@@ -245,16 +130,41 @@ export function Experience() {
   }, [])
   useTheme()
   useEffect(() => {
-    if (atlas) tabStorage.setItem('iesora.browse', page + (query ? '?' + query : ''))
+    if (atlas || ['/', '/explore', '/me/history', '/me/favorites'].includes(page))
+      tabStorage.setItem('iesora.browse', page + (query ? '?' + query : ''))
     share(false)
   }, [atlas, page, query])
   useEffect(() => {
     if (!location.hash) window.scrollTo(0, 0)
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang
-    document.title = (listing?.title ?? (page === '/compare' ? c.compareTitle : c.find)) + ' · 住晴 Iesora'
+    document.title =
+      (listing?.title ?? (page === '/compare' ? c.compareTitle : c.find)) + ' · 住晴 Iesora 3.0'
   }, [page, lang, listing])
   const content =
-    page === '/home' ? (
+    page === '/' || page === '/explore' || page === '/me/favorites' || page === '/me/history' ? (
+      <Explore
+        page={
+          page === '/'
+            ? 'home'
+            : page === '/explore'
+              ? 'explore'
+              : page === '/me/history'
+                ? 'history'
+                : 'favorites'
+        }
+        query={query}
+      />
+    ) : page === '/me' ? (
+      <DemoPersonal entries={data.entries} />
+    ) : page === '/messages' ? (
+      <DemoInbox
+        entries={data.entries}
+        id={params.get('home')}
+        save={(entries) => {
+          if (!save({ entries: entries.slice(0, 100) })) toast(volatile)
+        }}
+      />
+    ) : page === '/home' ? (
       <Home />
     ) : atlas ? (
       <AtlasPage query={query} schoolId={school?.id} />
@@ -266,7 +176,11 @@ export function Experience() {
           key={listing.id}
           home={listing}
           add={(entry) => {
-            if (!save({ entries: [entry, ...data.entries].slice(0, 100) })) toast(volatile)
+            const rest =
+              entry.kind === 'question'
+                ? data.entries
+                : data.entries.filter((r) => r.kind !== entry.kind || r.home !== entry.home)
+            if (!save({ entries: [entry, ...rest].slice(0, 100) })) toast(volatile)
           }}
         />
       )
@@ -274,9 +188,9 @@ export function Experience() {
       <Schools query={query} />
     ) : page === '/compare' ? (
       <AtlasCompare query={query} />
-    ) : page === '/me' || page === '/me/favorites' ? (
+    ) : page === '/me/activity' ? (
       <DevicePage
-        saved={page === '/me/favorites'}
+        saved={false}
         entries={data.entries}
         remove={(id) => save({ entries: data.entries.filter((r) => r.id !== id) })}
       />
@@ -320,15 +234,29 @@ export function Experience() {
     )
   return (
     <Context.Provider value={shell}>
-      <Header atlas={atlas} active={active} detail={detail} share={() => share(true)} />
-      <main className={atlas ? 'at-main' : 'wrap sample-wrap'}>
-        {!atlas && temporary && (
+      <Header
+        preview
+        page={section ?? ''}
+        detail={detail || atlas}
+        account={
+          <button
+            type="button"
+            className="iv-share"
+            aria-label={l('分享', '共有', 'Share')}
+            onClick={() => share(true)}
+          >
+            <Share2 size={18} />
+          </button>
+        }
+      />
+      <main className={atlas ? 'at-main' : page === '/explore' ? 'iv-mapmain' : 'wrap sample-wrap iv-main'}>
+        {!atlas && page !== '/explore' && temporary && (
           <p role="status" className="sample-note">
             {volatile}
           </p>
         )}
         {content}
-        {!atlas && (
+        {!atlas && page !== '/explore' && (
           <footer className="sample-foot">
             <span>
               {l(

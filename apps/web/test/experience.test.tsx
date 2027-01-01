@@ -51,8 +51,11 @@ test('Only fabricated inventory, no IDs, personal records, write client or file 
     'around',
     'asset',
     'costs',
+    'detail',
+    'discover',
     'get',
     'properties',
+    'property',
     'rate',
   ])
   await expect(sampleApi.all('/me')).rejects.toThrow()
@@ -117,7 +120,9 @@ test('First page shows the live map, sample homes and school search, and every l
   expect(new URLSearchParams(location.search).get('q')).toBe('早稻田大学')
 })
 test('Open the real Leaflet map, budget controls and cost view without a login or fetch', async () => {
-  open('/rent')
+  // Open this specific listing rather than relying on the ranking of a changing catalog.
+  const sample = homes.find((h) => h.title.includes('铃风公寓') && h.monthly === 75000)!
+  open('/rent?schoolId=' + campus.id + '&pick=' + sample.id + '&q=' + encodeURIComponent(sample.title))
   const marker = await button(/铃风公寓.*75,000/)
   expect(marker.getAttribute('aria-pressed')).toBe('true')
   fireEvent.click(await button('图层'))
@@ -140,6 +145,7 @@ test('Direct listing, device-only favorite and simulated inquiry persist locally
   expect(location.href).not.toContain('question')
   cleanup()
   open('/me')
+  fireEvent.click(await screen.findByRole('link', { name: '本机记录' }))
   expect(await screen.findByText('My local test question')).toBeTruthy()
   fireEvent.click(await button('删除本机记录'))
   expect(screen.queryByText('My local test question')).toBeNull()
@@ -201,8 +207,8 @@ test('Four appearances switch at once, are remembered, and carry the same homes'
   expect(document.documentElement.dataset.look).toBe('d')
   expect(await screen.findByText('太阳几点照进来')).toBeTruthy()
 })
-test('The front page is the map: conditions, near misses, suggestions and the link stay in step', async () => {
-  open('/')
+test('The multi-stop map: conditions, near misses, suggestions and the link stay in step', async () => {
+  open('/city')
   await screen.findByRole('button', { name: /套房源/ }, { timeout: 8000 })
   const score = () =>
     screen.getByRole('button', { name: /^[\d,]+\s*(符合|套房源)$/ }).textContent!.replace(/[^\d]/g, '')
@@ -246,3 +252,64 @@ test('The front page is the map: conditions, near misses, suggestions and the li
   expect(await screen.findByRole('heading', { name: '基本数据' })).toBeTruthy()
   expect(screen.getByRole('heading', { name: '周围 500 米' })).toBeTruthy()
 })
+
+test('3.0 · Home and the saved map use the same 9,272 samples. Pricing and local chat never make an API request', async () => {
+  const { homes: rows } = await sampleApi.discover()
+  expect(new Set(rows.map((x) => x.id)).size).toBe(9272)
+  open('/')
+  await screen.findByRole('button', { name: '为你推荐' })
+  expect(document.querySelector('.iv-nav nav')!.querySelectorAll('a')).toHaveLength(4)
+  const saveButtons = await screen.findAllByRole('button', { name: '收藏' })
+  fireEvent.click(saveButtons[0]!)
+  fireEvent.click(saveButtons[1]!)
+  expect(document.querySelectorAll('.iv-heart[aria-pressed=true]')).toHaveLength(2)
+  const href = document.querySelector('.iv-feature .iv-desc')!.getAttribute('href')!
+  const id = href.split('/').pop()!
+  const selected = rows.find((x) => x.id === id)!
+  expect(selected).toBeDefined()
+  cleanup()
+  open('/me/favorites')
+  expect(await screen.findByText(selected.title)).toBeTruthy()
+  expect(document.querySelectorAll('.iv-compact .iv-small')).toHaveLength(2)
+  fireEvent.click(await screen.findByRole('link', { name: '全部显示在地图' }))
+  expect(await button('查看全部')).toBeTruthy()
+  await waitFor(() => expect(document.querySelectorAll('.xp-price,.xp-heart')).toHaveLength(2))
+  expect(document.querySelectorAll('.xp-price svg,.xp-heart svg')).toHaveLength(2)
+  fireEvent.click(await button('入住费用'))
+  await waitFor(() =>
+    expect(document.querySelector('.xp-price[aria-pressed=true]')?.getAttribute('aria-label')).toContain(
+      knownInitial(selected)?.toLocaleString(),
+    ),
+  )
+  cleanup()
+  open('/messages?home=' + id)
+  const composer = await screen.findByRole('textbox')
+  fireEvent.change(composer, { target: { value: 'local sample chat 3.0' } })
+  fireEvent.click(await button('保存'))
+  await screen.findByText('local sample chat 3.0')
+  expect(sharePath(location.pathname, location.search)).toBe('/')
+  cleanup()
+  open('/messages')
+  expect(await screen.findByText('local sample chat 3.0')).toBeTruthy()
+}, 25000)
+test('3.0 · public monthly + move-in budgets, tagged homes and preferences persist on this device', async () => {
+  open('/')
+  fireEvent.click(await button('筛选'))
+  fireEvent.change(await screen.findByLabelText('月支出上限'), { target: { value: '65500' } })
+  fireEvent.change(await screen.findByLabelText('入住总额上限'), { target: { value: '180000' } })
+  fireEvent.click(await button('免礼金'))
+  fireEvent.click(await button('查看房源'))
+  const check = async () => {
+    await waitFor(() => expect(document.querySelectorAll('.iv-desc').length).toBeGreaterThan(0))
+    for (const node of document.querySelectorAll('.iv-desc')) {
+      const p = await sampleApi.property(node.getAttribute('href')!.split('/').pop()!)
+      expect(p.tags).toContain('noKeyMoney')
+      expect(p.monthly).toBeLessThanOrEqual(65500)
+      expect(knownInitial(p)).toBeLessThanOrEqual(180000)
+    }
+  }
+  await check()
+  cleanup()
+  open('/')
+  await check()
+}, 18000)

@@ -1,3 +1,5 @@
+import { applicationStage } from '@iesora/shared'
+import { Costs } from './Detail'
 import { useState } from 'react'
 import {
   localTime,
@@ -245,136 +247,151 @@ export function Inquiries({ side = 'me' }: { side?: 'me' | 'partner' | 'admin' }
   )
 }
 export function Viewings({ partner = false }: { partner?: boolean }) {
-  const { t, api, lang } = useShell()
   return (
     <RecordsList<Viewing> path={partner ? '/partner/viewings' : '/me/viewings'}>
-      {(v) => {
-        const prefix = '/partner/viewings/' + v.id
-        const confirm = partner && v.status === 'requested',
-          accept = !partner && v.status === 'rescheduling'
-        return (
-          <>
-            <div className="head">
-              <h3>{v.property.title}</h3>
-              <Status value={v.status} />
-            </div>
-            <p>
-              {t(v.mode)} · {partner ? v.student.nickname : v.agent.company} · {t(v.contactMethod)}{' '}
-              {v.contactValue}
-            </p>
-            {(v.confirmedSlot ? [v.confirmedSlot] : v.candidateSlots).map((slot, i) => (
-              <div className="head" key={i}>
-                <b>
-                  {slotText(slot)}
-                  {!partner && localTime(slot.startAt, lang) && (
-                    <small>{localTime(slot.startAt, lang)}</small>
-                  )}
-                </b>
-                {confirm ? (
-                  <ConfirmAction
-                    title={t('confirm')}
-                    work={(fd) =>
-                      api.post(prefix + '/confirm', {
-                        slotIndex: i,
-                        meetingPlace: textOf(fd, 'meetingPlace') || undefined,
-                      })
-                    }
-                  >
-                    <p>{slotText(slot)}</p>
-                    <label>
-                      {t('meeting')}
-                      <input name="meetingPlace" />
-                    </label>
-                  </ConfirmAction>
-                ) : accept ? (
-                  <Action
-                    title={t('accept')}
-                    work={() => api.post('/me/viewings/' + v.id + '/accept', { slotIndex: i })}
-                  />
-                ) : null}
-              </div>
-            ))}
-            {v.meetingPlace && (
-              <p>
-                {t('meeting')} · {v.meetingPlace}
-              </p>
-            )}
-            {v.note && <p>{v.note}</p>}
-            {!partner && v.mode === 'online' && v.status === 'confirmed' && v.meetingPlace && (
-              <p className="muted">
-                {pick(lang)(
-                  '把上面的链接发给家人，可以一起看。',
-                  '上のリンクを家族に送れば一緒に見られます。',
-                  'Send the link above to family and they can join.',
-                )}
-              </p>
-            )}
-            {v.recordingUrl && (
-              <a className="soft fit" href={v.recordingUrl} target="_blank" rel="noreferrer">
-                {pick(lang)('看录像', '録画を見る', 'Watch the recording')}
-              </a>
-            )}
-            <div className="actions">
-              {partner && ['confirmed', 'completed'].includes(v.status) && (
-                <ConfirmAction
-                  title={pick(lang)('留下录像', '録画を共有', 'Add recording')}
-                  work={(fd) => api.post(prefix + '/recording', { url: textOf(fd, 'url') })}
-                >
-                  <label>
-                    {pick(lang)(
-                      '录像链接（https 开头）',
-                      '録画のリンク（https）',
-                      'Recording link (https)',
-                    )}
-                    <input name="url" type="url" required pattern="https://.*" maxLength={500} />
-                  </label>
-                </ConfirmAction>
-              )}
-              {confirm && (
-                <ConfirmAction
-                  title={t('propose')}
-                  work={(fd) => api.post(prefix + '/propose', { slots: readSlots(fd) })}
-                >
-                  <SlotFields />
-                </ConfirmAction>
-              )}
-              {partner && v.status === 'confirmed' && (
-                <>
-                  <Action title={t('complete')} work={() => api.post(prefix + '/complete')} />
-                  <ConfirmAction title={t('noShow')} work={() => api.post(prefix + '/no-show')} />
-                </>
-              )}
-              {['requested', 'rescheduling', 'confirmed'].includes(v.status) && (
-                <Reason title={t('cancel')} path={'/viewings/' + v.id + '/cancel'} />
-              )}
-              {!partner && v.status === 'confirmed' && (
-                <a className="link" href={'/rent/' + v.propertyId + '/apply'}>
-                  {t('apply')}
-                </a>
-              )}
-            </div>
-            {v.cancelReason && <small>{v.cancelReason}</small>}
-          </>
-        )
-      }}
+      {(v) => <ViewingRow v={v} partner={partner} />}
     </RecordsList>
   )
 }
-export function Applications({ partner = false }: { partner?: boolean }) {
-  const { t, api } = useShell()
+export function ViewingRow({ v, partner }: { v: Viewing; partner: boolean }) {
+  const { t, api, lang } = useShell()
+  const prefix = '/partner/viewings/' + v.id
+  const confirm = partner && v.status === 'requested',
+    accept = !partner && v.status === 'rescheduling'
   return (
-    <RecordsList<Application> path={partner ? '/partner/applications' : '/me/applications'}>
+    <>
+      <div className="head">
+        <h3>{v.property.title}</h3>
+        <Status value={v.status} />
+      </div>
+      <p>
+        {t(v.mode)} · {partner ? v.student.nickname : v.agent.company} · {t(v.contactMethod)}{' '}
+        {v.contactValue}
+      </p>
+      {(v.confirmedSlot ? [v.confirmedSlot] : v.candidateSlots).map((slot, i) => (
+        <div className="head" key={i}>
+          <b>
+            {slotText(slot)}
+            {!partner && localTime(slot.startAt, lang) && <small>{localTime(slot.startAt, lang)}</small>}
+          </b>
+          {confirm ? (
+            <ConfirmAction
+              title={t('confirm')}
+              work={(fd) =>
+                api.post(prefix + '/confirm', {
+                  slotIndex: i,
+                  meetingPlace: textOf(fd, 'meetingPlace') || undefined,
+                })
+              }
+            >
+              <p>{slotText(slot)}</p>
+              <label>
+                {t('meeting')}
+                <input name="meetingPlace" />
+              </label>
+            </ConfirmAction>
+          ) : accept ? (
+            <Action
+              title={t('accept')}
+              work={() => api.post('/me/viewings/' + v.id + '/accept', { slotIndex: i })}
+            />
+          ) : null}
+        </div>
+      ))}
+      {v.meetingPlace && (
+        <p>
+          {t('meeting')} · {v.meetingPlace}
+        </p>
+      )}
+      {v.note && <p>{v.note}</p>}
+      {!partner && v.mode === 'online' && v.status === 'confirmed' && v.meetingPlace && (
+        <p className="muted">
+          {pick(lang)(
+            '把上面的链接发给家人，可以一起看。',
+            '上のリンクを家族に送れば一緒に見られます。',
+            'Send the link above to family and they can join.',
+          )}
+        </p>
+      )}
+      {v.recordingUrl && (
+        <a className="soft fit" href={v.recordingUrl} target="_blank" rel="noreferrer">
+          {pick(lang)('看录像', '録画を見る', 'Watch the recording')}
+        </a>
+      )}
+      <div className="actions">
+        {partner && ['confirmed', 'completed'].includes(v.status) && (
+          <ConfirmAction
+            title={pick(lang)('留下录像', '録画を共有', 'Add recording')}
+            work={(fd) => api.post(prefix + '/recording', { url: textOf(fd, 'url') })}
+          >
+            <label>
+              {pick(lang)('录像链接（https 开头）', '録画のリンク（https）', 'Recording link (https)')}
+              <input name="url" type="url" required pattern="https://.*" maxLength={500} />
+            </label>
+          </ConfirmAction>
+        )}
+        {!partner && ['confirmed', 'rescheduling'].includes(v.status) && (
+          <ConfirmAction
+            title={pick(lang)('申请改期', '日程を変更', 'Reschedule')}
+            work={(fd) => api.post('/me/viewings/' + v.id + '/reschedule', { slots: readSlots(fd) })}
+          >
+            <SlotFields />
+          </ConfirmAction>
+        )}
+        {partner && ['requested', 'confirmed'].includes(v.status) && (
+          <ConfirmAction
+            title={t('propose')}
+            work={(fd) => api.post(prefix + '/propose', { slots: readSlots(fd) })}
+          >
+            <SlotFields />
+          </ConfirmAction>
+        )}
+        {partner && v.status === 'confirmed' && (
+          <>
+            <Action title={t('complete')} work={() => api.post(prefix + '/complete')} />
+            <ConfirmAction title={t('noShow')} work={() => api.post(prefix + '/no-show')} />
+          </>
+        )}
+        {['requested', 'rescheduling', 'confirmed'].includes(v.status) && (
+          <Reason title={t('cancel')} path={'/viewings/' + v.id + '/cancel'} />
+        )}
+        {!partner && v.status === 'confirmed' && (
+          <a className="link" href={'/rent/' + v.propertyId + '/apply'}>
+            {t('apply')}
+          </a>
+        )}
+      </div>
+      {v.cancelReason && <small>{v.cancelReason}</small>}
+    </>
+  )
+}
+export function Applications({ partner = false, focus }: { partner?: boolean; focus?: string }) {
+  const { t, api, lang } = useShell()
+  return (
+    <RecordsList<Application> focus={focus} path={partner ? '/partner/applications' : '/me/applications'}>
       {(v) => (
         <>
           <div className="head">
             <h3>{v.property.title}</h3>
-            <Status value={v.status} />
+            <span className="badge">{applicationStage(v.status, lang)}</span>
           </div>
           <p>
             {partner ? v.student.nickname : v.agent.company} · {t('moveIn')}{' '}
             {v.desiredMoveInDate.slice(0, 10)} · {t('occupants')} {v.occupants}
           </p>
           {v.message && <p>{v.message}</p>}
+          {v.decisionNote && <p className="note">{v.decisionNote}</p>}
+          {v.supplement && (
+            <p>
+              {pick(lang)('补充资料', '追加情報', 'More details')} · {v.supplement}
+            </p>
+          )}
+          {v.feeSnapshot && (
+            <details>
+              <summary>{pick(lang)('提交时的费用', '申込時の費用', 'Costs when submitted')}</summary>
+              <Costs fees={v.feeSnapshot.costs} />
+            </details>
+          )}
           <div className="actions">
             {!partner ? (
               <a className="btn compact" href={'/me/leases/' + v.id}>
@@ -384,22 +401,40 @@ export function Applications({ partner = false }: { partner?: boolean }) {
               <a className="btn compact" href={'/partner/contracts/' + v.contract.id}>
                 {t('contract')}
               </a>
-            ) : v.status === 'pending' ? (
+            ) : ['pending', 'reviewing', 'needs_info'].includes(v.status) ? (
               <>
-                <ConfirmAction
-                  title={t('accept')}
-                  work={async () => {
-                    const res = await api.post<{ contract: { id: string } }>(
-                      '/partner/applications/' + v.id + '/approve',
-                    )
-                    go('/partner/contracts/' + res.contract.id)
-                  }}
-                />
-                <Reason
-                  title={t('reject')}
-                  path={'/partner/applications/' + v.id + '/reject'}
-                  required={false}
-                />
+                {v.status === 'pending' && (
+                  <ConfirmAction
+                    title={pick(lang)('受理申请', '審査を開始', 'Start review')}
+                    work={() => api.post('/partner/applications/' + v.id + '/review')}
+                  />
+                )}
+                {v.status === 'reviewing' && (
+                  <>
+                    <Reason
+                      title={pick(lang)('要求补件', '追加情報を依頼', 'Request details')}
+                      path={'/partner/applications/' + v.id + '/request-info'}
+                    />
+                    <ConfirmAction
+                      title={pick(lang)('进入待签约', '契約へ進む', 'Select for contract')}
+                      work={async () => {
+                        const r = await api.post<{ contract: { id: string } }>(
+                          '/partner/applications/' + v.id + '/approve',
+                        )
+                        go('/partner/contracts/' + r.contract.id)
+                      }}
+                    >
+                      <p className="note">
+                        {pick(lang)(
+                          '只有此申请进入待签约，其他申请会自动结束并收到通知。',
+                          'この申込だけ契約へ進み、他の申込者には見送りが通知されます。',
+                          'This closes all other open applications and notifies those applicants.',
+                        )}
+                      </p>
+                    </ConfirmAction>
+                  </>
+                )}
+                <Reason title={t('reject')} path={'/partner/applications/' + v.id + '/reject'} />
               </>
             ) : null}
           </div>

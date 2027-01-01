@@ -65,26 +65,30 @@
 :root[data-look='b'] {
   --bar: #fbfbf8;
   --panel: #fff;
-  --paper: #f3f6fa;
-  --tint: #dfe9fb;
-  --ink: #14213a;
-  --sub: #36445f;
-  --muted: #5b6880;
-  --faint: #8c97ab;
-  --line: #dce4ee;
-  --line-strong: #a9b6c9;
-  --brand: #1f5fe0;
-  --brand-soft: #9db9f2;
+  --paper: #f3f7f4;
+  --tint: #e2f3e9;
+  --ink: #152f28;
+  --sub: #37554a;
+  --muted: #5d7069;
+  --faint: #82948d;
+  --line: #dfe9e3;
+  --line-strong: #acbfb6;
+  --brand: #116047;
+  --brand-soft: #95cbb4;
   --on: #fff;
-  --link: #1a53c8;
-  --hot: #1f5fe0;
+  --link: #116048;
+  --hot: #116047;
   --hot-text: #c23c14;
   --hot-tint: #fff3d6;
-  --slab: #14213a;
-  --cast: #14306a;
-  --card: #1f5fe0;
+  --slab: #152f28;
+  --cast: #143b30;
+  --card: #116047;
   --card-ink: #fff;
   --card-pop: #ffc83d;
+}
+:root[data-look='b'] {
+  --edge: #193b30;
+  --sun-ink: #152f28;
 }
 /* C: the first clear day */
 :root[data-look='c'] {
@@ -166,20 +170,20 @@
 }
 :root[data-theme='dark'],
 :root[data-theme='dark'][data-look='b'] {
-  --bar: #0f172a;
-  --panel: #0f172a;
-  --paper: #18223a;
+  --bar: #11231e;
+  --panel: #11231e;
+  --paper: #1d332b;
   --tint: #1e2d50;
-  --ink: #e9eef8;
+  --ink: #eef7f2;
   --sub: #c3cde0;
   --muted: #9aa7c0;
   --faint: #74819b;
   --line: #29354f;
   --line-strong: #4b5a7a;
-  --brand: #2f6cf0;
-  --brand-soft: #35508a;
+  --brand: #167453;
+  --brand-soft: #365d4d;
   --link: #8fb3ff;
-  --hot: #2f6cf0;
+  --hot: #167453;
   --hot-text: #ffa98c;
   --hot-tint: #33290f;
   --slab: #2a3857;

@@ -1,17 +1,18 @@
 import { useState } from 'react'
 import { guideSlugs, polyString, railStop, readPoly, type Lang } from '@iesora/shared'
-import { homes, schools, stations, agents } from './catalog'
+import { sampleHome, homes, schools, stations, agents } from './catalog'
 import { comparison, compareUrl, readBox, boxString } from '../atlas/query'
 import { tabStorage } from '../tabStorage'
 
 export type Entry =
+  | { id: string; home: string; at: string; kind: 'form'; date: string; occupants: number }
   | { id: string; home: string; at: string; kind: 'question'; message: string }
   | { id: string; home: string; at: string; kind: 'tour'; slot: string; mode: 'online' | 'onsite' }
 type Device = { lang: Lang; saved: string[]; entries: Entry[] }
 const defaults: Device = { lang: 'zh', saved: [], entries: [] }
 const storageKey = 'iesora.sample.v1'
 export function isHome(id: string) {
-  return homes.some((h) => h.id === id)
+  return typeof id === 'string' && !!sampleHome(id)
 }
 function read(): { data: Device; temporary: boolean } {
   try {
@@ -31,7 +32,12 @@ function read(): { data: Device; temporary: boolean } {
                   isHome(x.home) &&
                   typeof x.at === 'string' &&
                   Number.isFinite(Date.parse(x.at)) &&
-                  ((x.kind === 'question' && typeof x.message === 'string') ||
+                  ((x.kind === 'form' &&
+                    typeof x.date === 'string' &&
+                    Number.isFinite(Date.parse(x.date)) &&
+                    Number.isInteger(x.occupants) &&
+                    x.occupants > 0) ||
+                    (x.kind === 'question' && typeof x.message === 'string') ||
                     (x.kind === 'tour' &&
                       typeof x.slot === 'string' &&
                       Number.isFinite(Date.parse(x.slot)) &&
@@ -70,6 +76,7 @@ export function sharePath(path: string, query: string) {
   const p = new URLSearchParams(query)
   const page = path.replace(/\/+$/, '') || '/'
   const [, section, id] = page.split('/')
+  if (page === '/explore') return '/explore'
   if (section === 'compare') {
     const ids = comparison(p.get('ids')).filter(isHome)
     const school = schools.find((s) => s.id === p.get('schoolId'))

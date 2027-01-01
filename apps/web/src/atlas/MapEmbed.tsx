@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { atlasFrame, readAtlasMessage, type AtlasEvent, type AtlasFrame } from '@iesora/shared'
+import { decodeMapInput, type AtlasEvent, type AtlasFrame } from '@iesora/shared'
 import AtlasMap from './AtlasMap'
 import { LentLook } from '../looks/look'
 
@@ -24,22 +24,24 @@ export default function MapEmbed() {
   const [frame, set] = useState<AtlasFrame>()
   useEffect(() => {
     let acknowledged = false
+    let previous: AtlasFrame | undefined
     const receive = (message: Event) => {
       const e = message as MessageEvent<unknown>
       if (!window.ReactNativeWebView && (e.source !== window.parent || e.origin !== parentOrigin())) return
-      const data = atlasFrame.safeParse(readAtlasMessage(e.data))
-      if (data.success) {
-        set(data.data)
+      const data = decodeMapInput(e.data, previous)
+      if (data) {
+        previous = data
+        set(data)
         acknowledged = true
       }
     }
     window.addEventListener('message', receive)
     // Android dispatches messages on document, iOS on window.
     document.addEventListener('message', receive)
-    emit({ action: 'ready' })
+    emit({ action: 'ready', partial: true })
     // A warm iframe can mount before its native/web parent has subscribed.
     const ping = window.setInterval(() => {
-      if (!acknowledged) emit({ action: 'ready' })
+      if (!acknowledged) emit({ action: 'ready', partial: true })
       else window.clearInterval(ping)
     }, 500)
     return () => {

@@ -4059,6 +4059,15 @@
             "required": false
           },
           {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "required": false
+          },
+          {
             "name": "status",
             "in": "query",
             "schema": {
@@ -4551,6 +4560,98 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Extraction"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/discovery": {
+      "get": {
+        "operationId": "getDiscovery",
+        "summary": "地图与推荐共用的公开房源、车站和学校",
+        "tags": [
+          "discovery"
+        ],
+        "x-role": "public",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inventory"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/me/archived-favorites": {
+      "get": {
+        "operationId": "getMeArchivedFavorites",
+        "summary": "已下架的收藏，仅显示收藏编号和状态",
+        "tags": [
+          "me"
+        ],
+        "x-role": "student",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArchivedFavorites"
                 }
               }
             }
@@ -5950,6 +6051,271 @@
         }
       }
     },
+    "/me/properties/{id}/offer": {
+      "get": {
+        "operationId": "getMePropertiesIdOffer",
+        "summary": "我的申请费用和版本",
+        "tags": [
+          "me"
+        ],
+        "x-role": "student",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewedOffer"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/threads/{id}/activity": {
+      "get": {
+        "operationId": "getThreadsIdActivity",
+        "summary": "会话关联的最近预约与申请",
+        "tags": [
+          "threads"
+        ],
+        "x-role": "login",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadActivity"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/partner/threads/{id}/quote": {
+      "post": {
+        "operationId": "postPartnerThreadsIdQuote",
+        "summary": "发送本次咨询的逐项报价",
+        "tags": [
+          "partner"
+        ],
+        "x-role": "agent",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "firstRent",
+                            "mgmtFee",
+                            "deposit",
+                            "keyMoney",
+                            "agencyFee",
+                            "guarantorFee",
+                            "fireInsurance",
+                            "keyExchange",
+                            "other"
+                          ]
+                        },
+                        "months": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 120,
+                          "multipleOf": 0.01,
+                          "nullable": true
+                        },
+                        "amount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 1000000000,
+                          "nullable": true
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 90,
+                          "nullable": true
+                        },
+                        "refundable": {
+                          "type": "boolean",
+                          "default": false
+                        },
+                        "confirmed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "code"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 8,
+                    "maxItems": 50
+                  },
+                  "startDate": {
+                    "type": "string"
+                  },
+                  "overseas": {
+                    "type": "string",
+                    "enum": [
+                      "yes",
+                      "no",
+                      "unknown"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "items",
+                  "startDate",
+                  "overseas"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
     "/properties/{id}/viewings": {
       "post": {
         "operationId": "postPropertiesIdViewings",
@@ -6249,6 +6615,104 @@
                     "items",
                     "nextCursor"
                   ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/me/viewings/{id}/reschedule": {
+      "post": {
+        "operationId": "postMeViewingsIdReschedule",
+        "summary": "重新提出看房时间",
+        "tags": [
+          "me"
+        ],
+        "x-role": "student",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "slots": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "startAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "endAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "startAt",
+                        "endAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 3
+                  }
+                },
+                "required": [
+                  "slots"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ViewingResult"
                 }
               }
             }
@@ -7731,6 +8195,15 @@
               "minimum": 1,
               "maximum": 50,
               "default": 20
+            },
+            "required": false
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 120
             },
             "required": false
           },
@@ -10262,6 +10735,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "feeVersion": {
+                    "type": "string",
+                    "minLength": 64,
+                    "maxLength": 64
+                  },
                   "viewingId": {
                     "type": "string",
                     "format": "uuid"
@@ -10376,7 +10854,9 @@
                 "completed",
                 "rejected",
                 "withdrawn",
-                "cancelled"
+                "cancelled",
+                "reviewing",
+                "needs_info"
               ]
             },
             "required": false
@@ -10541,7 +11021,9 @@
                 "completed",
                 "rejected",
                 "withdrawn",
-                "cancelled"
+                "cancelled",
+                "reviewing",
+                "needs_info"
               ]
             },
             "required": false
@@ -10633,6 +11115,225 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContractApplication"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/partner/applications/{id}/review": {
+      "post": {
+        "operationId": "postPartnerApplicationsIdReview",
+        "summary": "受理并开始审核",
+        "tags": [
+          "partner"
+        ],
+        "x-role": "agent",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/partner/applications/{id}/request-info": {
+      "post": {
+        "operationId": "postPartnerApplicationsIdRequestInfo",
+        "summary": "要求补充资料",
+        "tags": [
+          "partner"
+        ],
+        "x-role": "agent",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "429": {
+            "$ref": "#/components/responses/429"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/me/applications/{id}/supplement": {
+      "post": {
+        "operationId": "postMeApplicationsIdSupplement",
+        "summary": "补交说明后继续审核",
+        "tags": [
+          "me"
+        ],
+        "x-role": "student",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationResult"
                 }
               }
             }
@@ -14451,8 +15152,17 @@
               "completed",
               "rejected",
               "withdrawn",
-              "cancelled"
+              "cancelled",
+              "reviewing",
+              "needs_info"
             ]
+          },
+          "feeSnapshot": {
+            "nullable": true
+          },
+          "supplement": {
+            "type": "string",
+            "nullable": true
           },
           "decisionNote": {
             "type": "string",
@@ -15157,6 +15867,9 @@
           },
           "body": {
             "type": "string",
+            "nullable": true
+          },
+          "quote": {
             "nullable": true
           },
           "fileKey": {
@@ -16139,6 +16852,290 @@
           "status"
         ]
       },
+      "Inventory": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "agentId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "buildingName": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "prefecture": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "addressPublic": {
+                  "type": "string"
+                },
+                "addressFull": {
+                  "type": "string"
+                },
+                "lat": {
+                  "type": "number"
+                },
+                "lng": {
+                  "type": "number"
+                },
+                "layout": {
+                  "type": "string"
+                },
+                "sizeSqm": {
+                  "type": "number"
+                },
+                "floor": {
+                  "type": "integer"
+                },
+                "totalFloors": {
+                  "type": "integer"
+                },
+                "orientation": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "structure": {
+                  "type": "string",
+                  "enum": [
+                    "wood",
+                    "light_steel",
+                    "steel",
+                    "rc",
+                    "src"
+                  ],
+                  "nullable": true
+                },
+                "builtYear": {
+                  "type": "integer",
+                  "nullable": true
+                },
+                "rent": {
+                  "type": "integer"
+                },
+                "mgmtFee": {
+                  "type": "integer"
+                },
+                "availableFrom": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "studentOk",
+                      "foreignerOk",
+                      "noGuarantor",
+                      "overseasScreening",
+                      "noKeyMoney",
+                      "noDeposit",
+                      "lowInitialCost",
+                      "nearStation",
+                      "freeInternet",
+                      "furnished",
+                      "autoLock",
+                      "elevator",
+                      "deliveryBox",
+                      "cornerRoom",
+                      "southFacing",
+                      "newlyBuilt",
+                      "separateBath",
+                      "petsOk",
+                      "sharingOk",
+                      "womenOnly"
+                    ]
+                  }
+                },
+                "description": {
+                  "type": "string"
+                },
+                "sourceLocale": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "in_review",
+                    "published",
+                    "rejected",
+                    "hidden",
+                    "rented",
+                    "deleted"
+                  ]
+                },
+                "rejectReason": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "delistReason": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "delistNote": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "viewCount": {
+                  "type": "integer"
+                },
+                "availabilityConfirmedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "publishedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "nullable": true
+                },
+                "firstSchoolId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "nullable": true
+                },
+                "art": {
+                  "type": "integer"
+                },
+                "needsReview": {
+                  "type": "boolean"
+                },
+                "initialTotal": {
+                  "type": "integer"
+                },
+                "unconfirmedCount": {
+                  "type": "integer"
+                },
+                "yearAverage": {
+                  "type": "integer"
+                },
+                "savings": {
+                  "type": "integer"
+                },
+                "stations": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "stationId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "line": {
+                        "type": "string"
+                      },
+                      "sort": {
+                        "type": "integer"
+                      },
+                      "walkMin": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "stationId",
+                      "line",
+                      "sort",
+                      "walkMin"
+                    ]
+                  }
+                },
+                "photos": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PropertyPhoto"
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "agentId",
+                "stations"
+              ]
+            }
+          },
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Agent"
+            }
+          },
+          "stations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Station"
+            }
+          },
+          "schools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/School"
+            }
+          }
+        },
+        "required": [
+          "items",
+          "agents",
+          "stations",
+          "schools"
+        ]
+      },
+      "ArchivedFavorites": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "propertyId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "monthly": {
+                  "type": "integer",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "propertyId",
+                "createdAt",
+                "monthly"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "PropertyDetail": {
         "type": "object",
         "properties": {
@@ -16741,6 +17738,103 @@
         },
         "required": [
           "inquiry"
+        ]
+      },
+      "ReviewedOffer": {
+        "type": "object",
+        "properties": {
+          "rent": {
+            "type": "integer"
+          },
+          "mgmtFee": {
+            "type": "integer"
+          },
+          "costs": {
+            "$ref": "#/components/schemas/Costs"
+          },
+          "version": {
+            "type": "string"
+          },
+          "quoteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "overseas": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "rent",
+          "mgmtFee",
+          "costs",
+          "version"
+        ]
+      },
+      "ThreadActivity": {
+        "type": "object",
+        "properties": {
+          "inquiry": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "property": {
+                "$ref": "#/components/schemas/PropertyBrief"
+              },
+              "agent": {
+                "$ref": "#/components/schemas/Agent"
+              },
+              "student": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "nickname": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "nickname"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "property",
+              "agent",
+              "student"
+            ]
+          },
+          "readThrough": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "viewing": {
+            "$ref": "#/components/schemas/Viewing",
+            "nullable": true
+          },
+          "application": {
+            "$ref": "#/components/schemas/ContractApplication",
+            "nullable": true
+          }
+        },
+        "required": [
+          "inquiry",
+          "readThrough",
+          "viewing",
+          "application"
         ]
       },
       "ViewingResult": {

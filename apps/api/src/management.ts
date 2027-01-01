@@ -236,10 +236,22 @@ route(
   '/admin/properties',
   'admin',
   '房源审核列表',
-  page.extend({ status: z.enum(enums.PropertyStatus).optional() }),
+  page.extend({
+    q: z.string().trim().max(120).optional(),
+    status: z.enum(enums.PropertyStatus).optional(),
+  }),
   async ({ input }) => {
     const rows = await db.property.findMany({
-      where: { status: input.status ?? { not: 'deleted' } },
+      where: {
+        status: input.status ?? { not: 'deleted' },
+        OR: input.q
+          ? [
+              { title: { contains: input.q, mode: 'insensitive' } },
+              { addressPublic: { contains: input.q, mode: 'insensitive' } },
+              { addressFull: { contains: input.q, mode: 'insensitive' } },
+            ]
+          : undefined,
+      },
       include: withListing,
       ...pageArgs(input),
     })

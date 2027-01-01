@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, copyFileSync, mkdirSync, readdirSync, lstatSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import assert from 'node:assert/strict'
-import { homes, schools, agents } from '../apps/web/src/experience/catalog'
+import { homes, schools, agents, samples } from '../apps/web/src/experience/catalog'
 
 const pages = process.argv.includes('--pages')
 const output = resolve(pages ? '.local/pages-preview/iesora-campus' : '.local/experience-build')
@@ -26,6 +26,12 @@ for (const text of [
 }
 const paths = new Map([
   ['home', '认识住晴'],
+  ['city', '多地通勤地图'],
+  ['explore', '地图找房'],
+  ['listing', '房源详情'],
+  ['messages', '本机模拟会话'],
+  ['me/history', '浏览记录'],
+  ['me/activity', '本机记录'],
   ['unit', '房源详情和周围地图'],
   ['rent', '按学校找房的地图'],
   ['compare', '房源对比'],
@@ -119,7 +125,7 @@ console.log(
   'Static-only package verified.',
   paths.size + 1,
   'entry pages,',
-  homes.length,
+  samples().homes.length,
   'fictional homes,',
   schools.length,
   'schools.',

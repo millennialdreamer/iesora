@@ -6,6 +6,8 @@ import {
   atlasEvent,
   deliverAtlasEvent,
   makeFrame,
+  mapChangeText,
+  type AtlasFrame,
   readAtlasMessage,
   type AtlasActions,
   type AtlasBounds,
@@ -29,6 +31,12 @@ export function AtlasBridge(props: Props) {
   const [ready, setReady] = useState(false)
   const [failed, fail] = useState(false)
   const {
+    explore,
+    keepAll,
+    camera,
+    pins,
+    route,
+    monthlyMax,
     properties,
     school,
     station,
@@ -44,16 +52,19 @@ export function AtlasBridge(props: Props) {
     places,
     start,
   } = props
-  const state = useMemo(
+  const fixed = useMemo(
     () => ({
       ...makeFrame(
         {
+          explore,
+          keepAll,
+          pins,
+          monthlyMax,
           properties,
           school,
           station,
-          selected,
           budget,
-          mode,
+          mode: 'monthly',
           expanded,
           detail,
           seen,
@@ -69,12 +80,14 @@ export function AtlasBridge(props: Props) {
     }),
     [
       start,
+      explore,
+      keepAll,
+      pins,
+      monthlyMax,
       properties,
       school,
       station,
-      selected,
       budget,
-      mode,
       expanded,
       detail,
       seen,
@@ -86,19 +99,35 @@ export function AtlasBridge(props: Props) {
       lang,
     ],
   )
-  const payload = JSON.stringify(state)
-  const send = useCallback(() => {
-    if (web) frame.current?.contentWindow?.postMessage(payload, new URL(origin).origin)
-    else native.current?.postMessage(payload)
-  }, [payload])
+  const state = useMemo<AtlasFrame>(
+    () => ({ ...fixed, camera, route, mode, selected }),
+    [fixed, camera, route, mode, selected],
+  )
+  const partial = useRef(false),
+    version = useRef(0)
+  const previous = useRef<AtlasFrame | undefined>(undefined)
+  const send = useCallback(
+    (force = false) => {
+      if (!force && previous.current === state) return
+      const update = !force && partial.current && previous.current?.homes === state.homes
+      const payload = update
+        ? mapChangeText(state, version.current)
+        : JSON.stringify({ ...state, revision: ++version.current })
+      if (web) frame.current?.contentWindow?.postMessage(payload, new URL(origin).origin)
+      else native.current?.postMessage(payload)
+      previous.current = state
+    },
+    [state],
+  )
   const receive = useCallback(
     (data: unknown) => {
       const event = atlasEvent.safeParse(readAtlasMessage(data))
       if (!event.success) return
       if (event.data.action === 'ready') {
+        partial.current = !!event.data.partial
         setReady(true)
         fail(false)
-        send()
+        send(true)
       } else deliverAtlasEvent(event.data, props, state)
     },
     [props, state, send],
@@ -128,7 +157,6 @@ export function AtlasBridge(props: Props) {
           title={t('map')}
           ref={frame}
           src={endpoint}
-          onLoad={send}
           referrerPolicy="strict-origin-when-cross-origin"
           style={{ border: 0, width: '100%', height: '100%', display: 'block' }}
         />
@@ -140,11 +168,10 @@ export function AtlasBridge(props: Props) {
           style={styles.container}
           originWhitelist={['http://*', 'https://*']}
           javaScriptCanOpenWindowsAutomatically={false}
-          applicationNameForUserAgent="Iesora/1.0"
+          applicationNameForUserAgent="Iesora/3.0"
           onMessage={(e) => {
             if (e.nativeEvent.url === endpoint) receive(e.nativeEvent.data)
           }}
-          onLoadEnd={send}
           onError={() => fail(true)}
           onHttpError={(e) => {
             if (e.nativeEvent.url === endpoint) fail(true)

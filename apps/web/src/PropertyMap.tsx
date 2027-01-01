@@ -1,6 +1,16 @@
 import { tabStorage } from './tabStorage'
 import { useEffect, useState } from 'react'
-import { commute, makeFrame, localized, type School, type Property } from '@iesora/shared'
+import {
+  withTrip,
+  tripWaypoints,
+  routeSummary,
+  type DestinationPin,
+  commute,
+  makeFrame,
+  localized,
+  type School,
+  type Property,
+} from '@iesora/shared'
 import { useShell, useData } from './state'
 import { useDark } from './theme'
 import AtlasMap from './atlas/AtlasMap'
@@ -18,9 +28,11 @@ function previousSchool() {
 export default function PropertyMap({
   properties,
   embedded = false,
+  pin,
 }: {
   properties: Property[]
   embedded?: boolean
+  pin?: DestinationPin
 }) {
   const { lang } = useShell()
   const dark = useDark()
@@ -29,16 +41,25 @@ export default function PropertyMap({
   const [picked, select] = useState<string>()
   const [mode, choose] = useState<'monthly' | 'initial'>('monthly')
   const home = properties[0]
-  const schoolId = embedded ? new URLSearchParams(location.search).get('schoolId') : previousSchool()
+  const schoolId = pin
+    ? undefined
+    : embedded
+      ? new URLSearchParams(location.search).get('schoolId')
+      : previousSchool()
   const schoolQuery = useData('detailSchool:' + schoolId, (api) =>
     schoolId ? api.get<School>('/schools/' + encodeURIComponent(schoolId)) : Promise.resolve(null),
   )
-  const school = schoolQuery.data || home?.firstSchool || undefined
-  const list = school ? properties.map((p) => ({ ...p, commute: commute(p, school) })) : properties
+  const school = pin ? undefined : schoolQuery.data || home?.firstSchool || undefined
+  const list = school
+    ? properties.map((p) => ({ ...p, commute: commute(p, school) }))
+    : pin
+      ? properties.map((p) => withTrip(p, pin))
+      : properties
   const frame = makeFrame(
     {
       properties: list,
-      school,
+      school: pin ? { ...pin, nameJa: pin.name } : school,
+      route: tripWaypoints(list[0], pin),
       selected: picked || home?.id,
       budget: {},
       mode,
@@ -69,6 +90,12 @@ export default function PropertyMap({
   }, [expanded])
   return (
     <>
+      {pin && list[0] && (
+        <div className="at-destination">
+          <Footprints size={15} />
+          {pin.name} · {routeSummary(list[0], lang)}
+        </div>
+      )}
       {!embedded && school && list.length === 1 && (
         <div className="at-destination">
           <Footprints size={15} />

@@ -225,6 +225,7 @@ export type Viewing = Row &
     cancelReason: string | null
   }
 export type Message = Row & {
+  quote?: import('./offer.js').AgentQuote | null
   threadId: string
   senderId: string
   type: 'text' | 'image'
@@ -260,6 +261,8 @@ export type Application = Row &
     occupants: number
     message: string | null
     decisionNote: string | null
+    supplement?: string | null
+    feeSnapshot?: import('./offer.js').ReviewedOffer | null
     status: Values<'ApplicationStatus'>
     skipViewingReason: string | null
     contract: Pick<Contract, 'id' | 'status' | 'version'> | null
