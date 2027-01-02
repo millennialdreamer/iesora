@@ -82,9 +82,9 @@ export function makeEngine(
     canvas,
     antialias: true,
     alpha: false,
-    powerPreference: 'low-power',
+    powerPreference: 'high-performance',
   })
-  renderer.setPixelRatio(Math.min(small ? 1.7 : 1.6, devicePixelRatio || 1))
+  renderer.setPixelRatio(Math.min(2.2, devicePixelRatio || 1))
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -111,10 +111,15 @@ export function makeEngine(
     height = 1,
     pan = 0,
     tilt = 0,
-    zoom = 1
+    zoom = 1,
+    panX = 0,
+    panZ = 0,
+    viewDist = 3
+  const _look = new T.Vector3()
   let state: StudioState,
     focus: Focus | undefined,
-    eye = new T.Vector3()
+    eye = new T.Vector3(),
+    panRef: { x: number; y: number } | undefined
   let dirty = true,
     stopped = false,
     frame = 0,
@@ -127,6 +132,8 @@ export function makeEngine(
   function resetCamera() {
     if (!state) return
     zoom = 1
+    panX = 0
+    panZ = 0
     const r = a.rooms[state.room] ?? a.rooms[0]!
     if (state.mode === 'inside') {
       eye = chooseEye(a, state.room, state.items)
@@ -204,8 +211,10 @@ export function makeEngine(
                 Math.max(Math.abs(corner.dot(right)) / camera.aspect, Math.abs(corner.dot(up))) / tangent,
             )
           }
-      camera.position.copy(target).addScaledVector(dir, (dist * (small ? 1.054 : 1.119)) / zoom)
-      camera.lookAt(target)
+      viewDist = (dist * (small ? 1.054 : 1.119)) / zoom
+      const look = _look.set(target.x + panX, target.y, target.z + panZ)
+      camera.position.copy(look).addScaledVector(dir, viewDist)
+      camera.lookAt(look)
     }
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -469,7 +478,7 @@ export function makeEngine(
   function controls(action: CameraAction) {
     if (action === 'reset') resetCamera()
     if (action === 'in' || action === 'out')
-      zoom = limit(zoom * (action === 'in' ? 1.15 : 0.87), 0.73, 2.45)
+      zoom = limit(zoom * (action === 'in' ? 1.15 : 0.87), 0.42, 3.4)
     if (action === 'left' || action === 'right') pan += ((action === 'left' ? -1 : 1) * pi) / 6
     if (action === 'walk' || action === 'back') walk(action === 'walk' ? 0.27 : -0.27)
     invalidate()
@@ -515,6 +524,8 @@ export function makeEngine(
     canvas.setPointerCapture(e.pointerId)
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     if (fingers.size > 1) {
+      const [q1, q2] = [...fingers.values()]
+      panRef = { x: (q1!.x + q2!.x) / 2, y: (q1!.y + q2!.y) / 2 }
       pinch = span()
       grab = undefined
       moved = true
@@ -541,8 +552,19 @@ export function makeEngine(
     point.y = e.clientY
     if (fingers.size >= 2) {
       const n = span()
-      if (pinch > 0) zoom = limit((zoom * n) / pinch, 0.73, 2.45)
+      if (pinch > 0) zoom = limit((zoom * n) / pinch, 0.42, 3.4)
       pinch = n
+      if (panRef && state.mode !== 'inside') {
+        const pts = [...fingers.values()]
+        const cx = (pts[0]!.x + pts[1]!.x) / 2
+        const cy = (pts[0]!.y + pts[1]!.y) / 2
+        const scale = (viewDist * 2 * Math.tan((36 * pi) / 360)) / Math.max(1, height)
+        const dxC = cx - panRef.x,
+          dyC = cy - panRef.y
+        panX = limit(panX + (Math.sin(pan) * dyC - Math.cos(pan) * dxC) * scale, -a.width * 0.6, a.width * 0.6)
+        panZ = limit(panZ + (Math.cos(pan) * dyC + Math.sin(pan) * dxC) * scale, -(a.depth + a.balcony) * 0.6, (a.depth + a.balcony) * 0.6)
+        panRef = { x: cx, y: cy }
+      }
     } else if (grab) {
       pointer(e)
       const p = ray.ray.intersectPlane(floor, new T.Vector3())
@@ -553,13 +575,14 @@ export function makeEngine(
     } else {
       const inner = state.mode === 'inside'
       pan += ((inner ? 1 : -1) * dx * 4.4) / width
-      tilt = limit(tilt + (dy * 2.7) / height, inner ? -1.26 : 0.22, inner ? 1.24 : 1.54)
+      tilt = limit(tilt + (dy * 2.7) / height, inner ? -1.26 : 0.02, inner ? 1.24 : 1.53)
     }
     invalidate()
   }
   function up(e: PointerEvent) {
     if (!fingers.has(e.pointerId)) return
     fingers.delete(e.pointerId)
+    if (fingers.size < 2) panRef = undefined
     if (!fingers.size) {
       if (e.type === 'pointerup' && !moved) events.select(down)
       if (prev) events.move(prev, true)
@@ -570,7 +593,7 @@ export function makeEngine(
   }
   const wheel = (e: WheelEvent) => {
     e.preventDefault()
-    zoom = limit(zoom * Math.exp(-e.deltaY * 0.0015), 0.73, 2.45)
+    zoom = limit(zoom * Math.exp(-e.deltaY * 0.0015), 0.42, 3.4)
     invalidate()
   }
   const fail = (e: Event) => {
