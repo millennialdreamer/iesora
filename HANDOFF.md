@@ -4,6 +4,13 @@
 
 **先看 [3.0 截图和双端验收](docs/v3.md)。** 从 [源码仓库](https://github.com/millennialdreamer/iesora) 获取 Web、Expo、API、数据库迁移和测试。[公开体验站](https://millennialdreamer.github.io/iesora-campus/) 仅发布浏览器使用的静态文件。
 
+## 原生 3.0.1
+
+- [安卓体验 APK 与校验文件](https://github.com/millennialdreamer/iesora/releases/tag/v3.0.1) 对外分发。仅测试样例，首次打开无需电脑。公开源码仓库不会自动更新两个网页站点。
+- [手机安装与构建](docs/mobile-install.md) 说明两套标识、版本变量、地图和 TestFlight 交接。iOS 两套工程已通过未签名的设备编译。仍需付费开发者团队签名和上传。
+- 内测入口由 Mac 使用者手动打开。按 [启动说明](docs/mobile-install.md#已有内测包时) 配对后，选择租客或测试中介。账号和配对信息不得嵌进源码或公开体验包。
+- 每次发布分别检查 Hermes 入口、签名、应用标识、地图、照片、字体和内测证书范围。更新 APK 必须沿用各自原签名，构建号须大于 30101。
+
 ## 拿到工程先做什么
 
 在根目录执行 `git status -sb` 和 `git remote -v`，确认工作分支与改动。标准源站是 `https://github.com/millennialdreamer/iesora.git`，默认分支 `main`。任何人都能克隆或 fork，本地开发不依赖原作者的 GitHub、Sites、聊天记录、机器路径或登录状态。直接推送和更新现有站点仍需对应平台的写权限。自行部署可改用自己的仓库与域名。
@@ -30,6 +37,8 @@ npm run desk:mobile
 - 默认版再次启动用 `npm run db:up` 和 `npm run dev`。停止时分别在终端按 Ctrl+C，再执行 `npm run db:down`。所有数据库操作都在当前副本的项目目录内进行。
 - 更换机器时克隆代码、执行 `npm ci` 和初始化即可。开发密钥由 `scripts/database.mjs` 随机生成。真实 `.env`、用户文件、数据库、服务凭据和工具缓存不纳入 Git。三套环境模板在各应用的 `.env.example`，参考 [README 配置](README.md#5-配置与上线边界)。
 - 原生调试可用 `npm run mobile`。桌面组合在 iOS 模拟器中使用 `EXPO_PUBLIC_API_URL=http://127.0.0.1:4311/api/v1 EXPO_PUBLIC_MAP_URL=http://127.0.0.1:5174 npm run desk:web -w @iesora/mobile`，再在 Expo 终端按 i。Android 模拟器对应的主机地址改用 `10.0.2.2`。实体设备需要可用的测试网络和独立测试配置，避免把演示取码接口开放到公网。
+
+- 真机编译、签名和安装验证见[手机安装包](docs/mobile-install.md)。
 
 ## 先验收一条业务链
 

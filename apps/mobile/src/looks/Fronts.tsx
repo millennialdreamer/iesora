@@ -28,7 +28,7 @@ import {
 import { Pressable, ScrollView, Text, View, useSkin } from '../native'
 import { Button, ui, useApp } from '../base'
 import { NativeAtlasPhoto } from '../NativeAtlasPhoto'
-import { MAP } from '../session'
+import { stockImage } from '../stockImage'
 import { Choice, Drawing } from './parts'
 import { hexToRgb, SunRoom, SunTag } from './Sun'
 
@@ -117,7 +117,7 @@ function Hero({ height }: { height: number }) {
   return (
     <View style={[StyleSheet.absoluteFill, { height, overflow: 'hidden' }]}>
       <Image
-        source={{ uri: MAP.replace(/\/+$/, '') + '/photos/room-16.webp' }}
+        source={stockImage('/photos/room-16.webp')}
         style={{ width: '100%', height: '100%' }}
         resizeMode="cover"
         accessible={false}

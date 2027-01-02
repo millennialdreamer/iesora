@@ -2,15 +2,17 @@
   "expo": {
     "name": "住晴 Iesora",
     "slug": "iesora",
-    "version": "3.0.0",
+    "version": "3.0.1",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.iesora.demo"
+      "bundleIdentifier": "app.iesora.demo",
+      "buildNumber": "30101"
     },
     "android": {
-      "package": "app.iesora.demo"
+      "package": "app.iesora.demo",
+      "versionCode": 30101
     },
     "web": {
       "bundler": "metro",

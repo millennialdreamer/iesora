@@ -1,5 +1,9 @@
 # 住晴 Iesora 3.0
 
+**[下载 Android 3.0.1 独立体验版](https://github.com/millennialdreamer/iesora/releases/download/v3.0.1/Iesora-3.0.1-experience.apk)** · [校验文件](https://github.com/millennialdreamer/iesora/releases/tag/v3.0.1) · [Android 和 iOS 构建交接](docs/mobile-install.md)
+
+免登录，内置 9,272 套样例。消息、预约、申请只在设备上演示。与 Mac 配对的内测版单独构建。iPhone 工程和未签名设备构建已准备，尚无 TestFlight 邀请。
+
 **[打开住晴 3.0](https://millennialdreamer.github.io/iesora-campus/) · [直接试地图](https://millennialdreamer.github.io/iesora-campus/explore/) · [备用地图](https://iesora-campus.cris-john.chatgpt.site/explore/) · [手机界面、启动命令和双端验收](docs/v3.md)**
 
 <img src="docs/images/v3/feed.png" width="220" alt="手机推荐首页" /> <img src="docs/images/v3/highlight.png" width="220" alt="App 只看免礼金的房源" /> <img src="docs/images/v3/chat.png" width="220" alt="会话与专属报价样例" />
@@ -103,7 +107,9 @@ npm run mobile
 # 也可以单独用 npm run mobile:web 启动 Web 预览，两个命令使用同一端口
 ```
 
-Expo 开发终端可按 `i` 或 `a` 启动已安装的模拟器。iOS 模拟器使用 `127.0.0.1`，Android 模拟器默认用 `10.0.2.2`。地图通过 WebView 载入同一 Web 项目的 Leaflet 页面，需保持 Web 服务运行。Expo Web 可直接在浏览器查看。默认后端只监听回环地址。Android 真机 USB 调试可通过 `adb reverse tcp:4310 tcp:4310` 和 `adb reverse tcp:5173 tcp:5173`，再把 `apps/mobile/.env.example` 复制成同目录的 `.env`，使用其中的回环地址。调试 Metro 时同样转发 8082 端口。不要把带开发取码功能的 API 公开到局域网或互联网。
+**手机安装包**　原生预生成、签名与真机检查见[手机安装包](docs/mobile-install.md)。发布配置包含内置地图和样例照片。
+
+Expo 开发终端可按 `i` 或 `a` 启动已安装的模拟器。iOS 模拟器使用 `127.0.0.1`，Android 模拟器默认用 `10.0.2.2`。普通 Expo 调试的 WebView 通过 Web 服务载入 Leaflet 页面。原生安装包已内置这张地图。Expo Web 可直接在浏览器查看。默认后端只监听回环地址。Android 真机 USB 调试可通过 `adb reverse tcp:4310 tcp:4310` 和 `adb reverse tcp:5173 tcp:5173`，再把 `apps/mobile/.env.example` 复制成同目录的 `.env`，使用其中的回环地址。调试 Metro 时同样转发 8082 端口。不要把带开发取码功能的 API 公开到局域网或互联网。
 
 3.0 新增两次迁移。现有桌面副本启动数据库后用 `npm run shared && npm run db:generate && npm run db:migrate && npm run db:catalog && npm run db:status`。两次 SQL 变更说明见 [3.0 迁移](docs/v3.md#实现与迁移)。开发种子只补缺，不会重写已存在的房源。
 

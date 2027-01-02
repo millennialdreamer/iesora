@@ -38,7 +38,7 @@ import {
 import { Command, Select, DateEntry, ContactFields, useTimes } from './Common'
 import { Tags, SaveHome } from './Browse'
 import { markSeen, useDevice } from './device'
-import { localLink, SHARE_ORIGIN } from './session'
+import { demo, localLink, SHARE_ORIGIN } from './session'
 import { copyOut, FakeHelp, HomeNotes, MoneyPlan, Surroundings } from './HomeLife'
 import { FloorPlan } from './FloorPlan'
 import { MapView } from './MapView'
@@ -83,12 +83,12 @@ export function Booking({
   close: () => void
   booked?: () => void
 }) {
-  const { user, t, api, navigate, refresh, toast } = useApp(),
+  const { user, t, api, navigate, refresh, toast, lang } = useApp(),
     { busy, run } = useWork()
   const [key] = useState(operationKey)
   const [contact, set] = useState<Contact>({
     method: user?.email ? 'email' : user?.phone ? 'phone' : 'wechat',
-    value: ask ? '' : user?.email || user?.phone || '',
+    value: ask ? '' : demo ? 'iesora_demo' : user?.email || user?.phone || '',
   })
   const [message, write] = useState(ask ? t('sampleQuestion') : '')
   const [mode, change] = useState('online')
@@ -98,6 +98,15 @@ export function Booking({
       <Text style={ui.note}>
         {p.title} · {p.agent.company}
       </Text>
+      {demo && (
+        <Text style={ui.muted}>
+          {pick(lang)(
+            '本机演示，可用示例微信。不保存联系方式，也不会发送。',
+            '見学のデモです。連絡先は保存・送信しません。',
+            'Try the example WeChat ID. Contact details are neither stored nor sent.',
+          )}
+        </Text>
+      )}
       {!ask && (
         <>
           <Select options={['online', 'onsite']} selected={mode} change={change} />
@@ -129,7 +138,15 @@ export function Booking({
               close()
               if (booked) booked()
               else navigate({ tab: 'me', sub: 'viewings' })
-              toast(t('booked'))
+              toast(
+                demo
+                  ? pick(lang)(
+                      '已在本机记下预约',
+                      '端末に見学予定を保存しました',
+                      'Demo viewing saved on this device',
+                    )
+                  : t('booked'),
+              )
             }
             refresh()
           })
@@ -452,7 +469,7 @@ export function ShareHome({ id }: { id: string }) {
   const { lang, toast } = useApp(),
     l = pick(lang)
   const [fallback, display] = useState(false)
-  const url = SHARE_ORIGIN + '/rent/' + encodeURIComponent(id)
+  const url = SHARE_ORIGIN + (demo ? '/listing/?id=' : '/rent/') + encodeURIComponent(id)
   const label = l('分享房源', '物件を共有', 'Share home')
   const hint = l(
     '本机开发链接，只能在本机打开。',
@@ -497,7 +514,17 @@ export function ShareHome({ id }: { id: string }) {
     </>
   )
 }
-export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; schoolId?: string }) {
+export function Detail({
+  p,
+  fees,
+  schoolId,
+  renderApplication,
+}: {
+  p: Property
+  fees: Breakdown
+  schoolId?: string
+  renderApplication?: (close: () => void) => React.ReactNode
+}) {
   const { t, user, api, requireStudent, lang, navigate, login } = useApp(),
     { run, busy } = useWork()
   const [dialog, show] = useState<'ask' | 'view' | 'fees' | 'apply'>()
@@ -582,7 +609,7 @@ export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; sc
             mode="soft"
             disabled={busy}
             action={() =>
-              !user
+              !user && !demo
                 ? login()
                 : run(async () => set(translation ? '' : (await api.translate(p.id, lang)).text))
             }
@@ -593,7 +620,13 @@ export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; sc
           <Text style={ui.h3}>
             {p.agent.company} · {t(p.agent.verified ? 'verified' : 'unverified')}
           </Text>
-          <Text style={ui.muted}>{p.agent.licenseNo}</Text>
+          {demo ? (
+            <Text style={ui.muted}>
+              {l('虚构房源与中介，仅供体验', '架空の物件・会社です', 'Sample home and agency')}
+            </Text>
+          ) : (
+            <Text style={ui.muted}>{p.agent.licenseNo}</Text>
+          )}
           {!!reply && <Text style={[ui.label, { color: color.orange }]}>{reply}</Text>}
           <Pair label={t('credit')} value={String(p.agent.creditScore)} />
           <Pair label={t('rating')} value={String(p.agent.rating || '—')} />
@@ -679,11 +712,17 @@ export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; sc
             </View>
           </View>
           <Text style={[ui.muted, { fontSize: 11.5, lineHeight: 16 }]}>
-            {l(
-              '中介看不到你的电话和邮箱，除非你自己写。',
-              '電話番号やメールは、自分で書かない限り不動産会社に見えません。',
-              'The agent cannot see your phone or email unless you share it.',
-            )}
+            {demo
+              ? l(
+                  '仅在本机模拟，不会联系中介。',
+                  '端末内のデモです。会社に送信されません。',
+                  'Local demo. No agent will be contacted.',
+                )
+              : l(
+                  '中介看不到你的电话和邮箱，除非你自己写。',
+                  '電話番号やメールは、自分で書かない限り不動産会社に見えません。',
+                  'The agent cannot see your phone or email unless you share it.',
+                )}
           </Text>
         </View>
       )}
@@ -695,7 +734,8 @@ export function Detail({ p, fees, schoolId }: { p: Property; fees: Breakdown; sc
         </Sheet>
       )}
       {(dialog === 'ask' || dialog === 'view') && <Booking close={close} p={p} ask={dialog === 'ask'} />}
-      {dialog === 'apply' && <ApplicationForm close={close} p={p} />}
+      {dialog === 'apply' &&
+        (renderApplication ? renderApplication(close) : <ApplicationForm close={close} p={p} />)}
     </View>
   )
 }

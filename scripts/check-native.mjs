@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -11,9 +12,22 @@ mkdirSync(scratch, { recursive: true })
 const work = mkdtempSync(join(scratch, 'native-check-'))
 const text = (file) => readFileSync(join(work, file), 'utf8')
 try {
-  for (const file of ['assets', 'src', 'App.tsx', 'index.ts', 'app.json', 'package.json', 'tsconfig.json'])
+  for (const file of [
+    'assets',
+    'src',
+    'App.tsx',
+    'index.ts',
+    'app.json',
+    'app.config.js',
+    'withNativeMap.js',
+    'withPhoneLab.js',
+    'native',
+    'package.json',
+    'tsconfig.json',
+  ])
     cpSync(join(mobile, file), join(work, file), { recursive: true })
-  const { expo: config } = JSON.parse(text('app.json'))
+  const { expo: base } = JSON.parse(text('app.json'))
+  const config = createRequire(import.meta.url)(join(work, 'app.config.js'))({ config: base })
   const result = spawnSync(
     process.execPath,
     [
@@ -46,6 +60,40 @@ try {
     existsSync(join(work, 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp')) ||
       existsSync(join(work, 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png')),
   )
+  if (process.env.EXPO_PUBLIC_PACKAGED_MAP === '1') {
+    const expected = readFileSync(join(root, '.local/mobile-assets/iesora-atlas.html'))
+    assert.ok(expected.length > 1000000)
+    assert.ok(pbx.includes('iesora-atlas.html in Resources'))
+    assert.ok(pbx.includes('iesora-notices.txt in Resources'))
+    assert.ok(!/\brelease\s*\{[^{}]*signingConfig signingConfigs\.debug/.test(android))
+    assert.ok(android.includes('Iesora: sign release separately'))
+    assert.match(android, /^\s*resValue "string", "react_native_dev_server_ip", "127\.0\.0\.1"$/m)
+    assert.ok(android.includes('-ffile-prefix-map='))
+    for (const dest of [join('ios', ios.slice(0, -10)), 'android/app/src/main/assets']) {
+      assert.ok(readFileSync(join(work, dest, 'iesora-atlas.html')).equals(expected))
+      assert.ok(text(join(dest, 'iesora-notices.txt')).includes('OpenStreetMap'))
+    }
+    const manifest = text('android/app/src/main/AndroidManifest.xml')
+    assert.ok(manifest.includes('android:allowBackup="false"'))
+    assert.ok(!text(plistPath).includes('NSFaceIDUsageDescription'))
+    const edition = process.env.EXPO_PUBLIC_EDITION
+    if (edition) {
+      const env = text('ios/.xcode.env')
+      assert.ok(env.includes('export EXPO_PUBLIC_EDITION=' + edition + '\n'))
+      assert.ok(env.includes('export EXPO_PUBLIC_PACKAGED_MAP=1\n'))
+    }
+    const lab = edition === 'internal'
+    assert.equal(manifest.includes('@xml/iesora_lab'), lab)
+    assert.equal(pbx.includes('IesoraLab.m in Sources'), lab)
+    assert.equal(pbx.includes('iesora-lab.cer in Resources'), lab)
+    assert.equal(text(plistPath).includes('NSLocalNetworkUsageDescription'), lab)
+    if (lab) {
+      const anchor = readFileSync(join(root, '.local/mobile-lab/iesora-lab.cer'))
+      assert.ok(readFileSync(join(work, 'android/app/src/main/res/raw/iesora_lab.cer')).equals(anchor))
+      assert.ok(readFileSync(join(work, 'ios', ios.slice(0, -10), 'iesora-lab.cer')).equals(anchor))
+    }
+    console.log('Verified embedded atlas in both projects and unsigned Android release template')
+  }
   console.log('Verified Expo prebuild for iOS and Android', config.version, config.android.package)
 } finally {
   // Only the fresh, private directory created by mkdtempSync above.

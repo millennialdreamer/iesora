@@ -8,10 +8,12 @@ import {
   localized,
   type User,
   type Lang,
+  type Session,
   type School,
 } from '@iesora/shared'
 import { Button, Sheet, Field, Chip, ui, useApp, useLoad, useWork } from './base'
 import { SelectFile } from './Common'
+import { internal } from './session'
 export function Login({ close }: { close: () => void }) {
   const { t, api, lang, logged } = useApp(),
     { busy, run } = useWork()
@@ -20,6 +22,35 @@ export function Login({ close }: { close: () => void }) {
     [code, write] = useState(''),
     [otp, pin] = useState(''),
     [mfa, requireMfa] = useState(false)
+  if (internal) {
+    const l = pick(lang)
+    const title = l('选择内测身份', 'テスト用アカウント', 'Choose test profile')
+    return (
+      <Sheet title={title} close={close}>
+        <Text style={ui.muted}>
+          {l(
+            '这些是共享测试账号。操作会保存在已配对的电脑上，请勿发送真实材料。',
+            '共有テスト用です。個人情報を入力しないでください。',
+            'Shared test accounts. Data is saved on the paired Mac. Use fictional details only.',
+          )}
+        </Text>
+        {['student', 'agent1', 'agent2', 'agent3'].map((role, i) => (
+          <Button
+            key={role}
+            label={i === 0 ? t('tenant') : t('agent') + ' ' + i}
+            mode={i === 0 ? 'solid' : 'soft'}
+            disabled={busy}
+            action={() =>
+              run(async () => {
+                const session = await api.post<Session>('/lab/session', { role, locale: lang })
+                await logged(session)
+              })
+            }
+          />
+        ))}
+      </Sheet>
+    )
+  }
   const request = (recipient: string) =>
     run(async () => {
       const res = await api.requestCode(recipient)

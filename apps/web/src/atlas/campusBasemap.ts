@@ -1,4 +1,11 @@
 import { siteAsset } from '../sitePaths'
+
+declare global {
+  interface Window {
+    /** Present in the signed app's local, read-only renderer. */
+    iesoraMapTiles?: Readonly<Record<string, string>>
+  }
+}
 import L from 'leaflet'
 import { railNet, lineColor } from '@iesora/shared'
 import type { MapInk } from '../looks/look'
@@ -110,7 +117,8 @@ export function campusBasemap(
     for (const piece of pieces) {
       if (focused.includes(piece)) {
         if (!map.hasLayer(piece.image)) piece.image.addTo(map)
-        if (!piece.mask.src) piece.mask.src = siteAsset('/maps/' + piece.key + '.webp')
+        if (!piece.mask.src)
+          piece.mask.src = window.iesoraMapTiles?.[piece.key] ?? siteAsset('/maps/' + piece.key + '.webp')
         else if (piece.ready && (piece.drawn !== ink || piece.canvas.width !== seen(piece))) {
           colour(piece.canvas, piece.mask, ink, seen(piece))
           piece.drawn = ink

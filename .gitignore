@@ -17,3 +17,22 @@ output/listings-*.csv
 .playwright-cli/
 
 release/
+
+# Native projects, private signing material and compiled app packages
+apps/mobile/android/
+apps/mobile/ios/
+*.jks
+*.keystore
+*.p12
+*.p8
+*.pass
+*.pem
+*.key
+*.cer
+*.der
+*.mobileprovision
+*.apk
+*.aab
+*.ipa
+*.xcarchive/
+*.app/

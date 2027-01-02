@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Image } from 'react-native'
 import { View, Text, Pressable, TextInput, useDark } from './native'
 import { AtlasBridge } from './AtlasBridge'
-import { MAP } from './session'
+import { stockImage } from './stockImage'
 import { NativeAtlasPhoto } from './NativeAtlasPhoto'
 import {
   guides,
@@ -279,7 +279,7 @@ export function Home() {
         style={{ borderRadius: 20, overflow: 'hidden', aspectRatio: 1.25, justifyContent: 'flex-end' }}
       >
         <Image
-          source={{ uri: MAP.replace(/\/+$/, '') + '/photos/town-01.webp' }}
+          source={stockImage('/photos/town-01.webp')}
           style={{ position: 'absolute', width: '100%', height: '100%' }}
           resizeMode="cover"
           accessible={false}

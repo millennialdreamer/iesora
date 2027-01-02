@@ -4,11 +4,10 @@ import { Pressable, ScrollView, Text, View, useDark } from './native'
 import { SvgXml } from 'react-native-svg'
 import { homeGallery, pick, samplePhotos, stagedSample, type Property } from '@iesora/shared'
 import { useApp } from './base'
-import { MAP } from './session'
+import { stockImage } from './stockImage'
 import { atlasLabels } from './NativeAtlasTexts'
 
 type Slide = { url?: string; svg?: string; label: string; plan: boolean; room?: boolean; staged?: string }
-const site = (path: string) => MAP.replace(/\/+$/, '') + path
 export function useSlides(p: Property, large = false): Slide[] {
   const { api, lang } = useApp()
   return useMemo(() => {
@@ -24,7 +23,7 @@ export function useSlides(p: Property, large = false): Slide[] {
     const empty = stagedSample(p)
     const real = samplePhotos(p)
     const drawn: Slide[] = real.map((x) => ({
-      url: site(large ? x.large : x.small),
+      url: large ? x.large : x.small,
       label: l('示例照片', 'サンプル写真', 'Sample photo'),
       plan: false,
       room: x.kind === 'room',
@@ -38,8 +37,8 @@ export function useSlides(p: Property, large = false): Slide[] {
       })
     if (empty)
       drawn.push({
-        url: site(empty.empty),
-        staged: site(empty.staged),
+        url: empty.empty,
+        staged: empty.staged,
         label: l('空房示意', '空室イメージ', 'Empty room sample'),
         plan: false,
       })
@@ -63,9 +62,11 @@ export function Picture({ slide, spare }: { slide: Slide; spare?: Slide }) {
     <Image
       style={[styles.fill, dark && { opacity: 0.86 }]}
       resizeMode={shown.plan ? 'contain' : 'cover'}
-      source={{
-        uri: shown.url ?? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(shown.svg ?? ''),
-      }}
+      source={
+        shown.url && /^\/(photos|rooms)\/[a-z0-9-]+\.webp$/.test(shown.url)
+          ? stockImage(shown.url)
+          : { uri: shown.url ?? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(shown.svg ?? '') }
+      }
       onError={() => setTimeout(() => fail(slide.url), 0)}
       accessibilityLabel={shown.label}
     />

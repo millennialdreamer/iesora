@@ -6,9 +6,9 @@ import { ActionIcon } from './Discovery'
 import { NativeAtlasPhoto } from './NativeAtlasPhoto'
 import { pick, upcoming, yen, type PersonalJourney } from '@iesora/shared'
 
-type Props = { language: () => void; looks: () => void }
+type Props = { disconnect?: () => void; language: () => void; looks: () => void }
 const empty: PersonalJourney = { applications: [], viewings: [], inquiries: [] }
-export function Dashboard({ language, looks }: Props) {
+export function Dashboard({ language, looks, disconnect }: Props) {
   const { user, lang, t, api, login, navigate, open, signOut } = useApp()
   const l = pick(lang),
     student = user?.role === 'student'
@@ -178,6 +178,11 @@ export function Dashboard({ language, looks }: Props) {
         {group('language-outline', t('lang'), language)}
         {group('color-palette-outline', l('外观', 'テーマ', 'Appearance'), looks)}
         {user && group('log-out-outline', t('logout'), signOut)}
+        {disconnect &&
+          group('unlink-outline', l('断开内测连接', 'テスト接続を解除', 'Disconnect from Mac'), () => {
+            if (user) void api.post('/auth/logout').catch(() => {})
+            disconnect()
+          })}
       </View>
     </>
   )

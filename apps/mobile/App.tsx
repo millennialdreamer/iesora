@@ -38,7 +38,7 @@ import {
   type Property,
   type Lang,
 } from '@iesora/shared'
-import { API, readToken, storeToken } from './src/session'
+import { API, internal, readToken, storeToken } from './src/session'
 import {
   State,
   useApp,
@@ -68,13 +68,21 @@ if (Platform.OS === 'web' && typeof window !== 'undefined') {
   if (isLook(asked) && readDevice().look !== asked) saveDevice({ look: asked })
 }
 export default function App() {
+  if (internal) {
+    const { Pairing } = require('./src/Pairing') as typeof import('./src/Pairing')
+    return (
+      <SafeAreaProvider>
+        <Pairing>{(disconnect) => <Root disconnect={disconnect} />}</Pairing>
+      </SafeAreaProvider>
+    )
+  }
   return (
     <SafeAreaProvider>
       <Root />
     </SafeAreaProvider>
   )
 }
-function Root() {
+function Root({ disconnect }: { disconnect?: () => void }) {
   const [route, navigate] = useState<Route>(() => {
     if (
       Platform.OS === 'web' &&
@@ -384,7 +392,9 @@ function Root() {
               >
                 <View style={[ui.row, { gap: 6 }]}>
                   <Ionicons name="partly-sunny" color="--link" size={27} />
-                  <Text style={[ui.h2, { color: '--ink', letterSpacing: -0.6 }]}>住晴 Iesora</Text>
+                  <Text style={[ui.h2, { color: '--ink', letterSpacing: -0.6 }]}>
+                    {internal ? '住晴 · 内测' : '住晴 Iesora'}
+                  </Text>
                 </View>
                 <Pressable
                   accessibilityRole="button"
@@ -498,7 +508,11 @@ function Root() {
                     ) : route.tab === 'schools' ? (
                       <Schools />
                     ) : dashboard ? (
-                      <Dashboard language={() => showLang(true)} looks={() => showLooks(true)} />
+                      <Dashboard
+                        disconnect={disconnect}
+                        language={() => showLang(true)}
+                        looks={() => showLooks(true)}
+                      />
                     ) : route.tab === 'me' ? (
                       <Account />
                     ) : route.tab === 'manage' && staff ? (

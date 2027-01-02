@@ -252,7 +252,9 @@ export function ContactFields({ contact, set }: { contact: Contact; set: (c: Con
         value={contact.value}
         onChangeText={(value) => set({ ...contact, value })}
       />
-      <Text style={ui.muted}>{t('privateContact')}</Text>
+      {process.env.EXPO_PUBLIC_EDITION !== 'experience' && (
+        <Text style={ui.muted}>{t('privateContact')}</Text>
+      )}
     </>
   )
 }

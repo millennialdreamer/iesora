@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Linking, Platform, StyleSheet } from 'react-native'
 import { Text, View, useSkin, ActivityIndicator } from './native'
 import { WebView } from 'react-native-webview'
+import { mapDocument, mapSender, isMapCredit } from './mapSource'
 import {
   atlasEvent,
   deliverAtlasEvent,
@@ -18,8 +19,21 @@ import { MAP } from './session'
 
 const web = Platform.OS === 'web'
 const origin = MAP.replace(/\/+$/, '')
-const endpoint = origin + '/map/atlas'
+// Production bundles contain the renderer and base tiles. Expo Go and Web still use the dev host.
+const embedded = !web && process.env.EXPO_PUBLIC_PACKAGED_MAP === '1'
+const localMap = () => {
+  if (Platform.OS === 'android') return 'file:///android_asset/iesora-atlas.html'
+  // Only the iOS binary needs its signed bundle path. Web and Android never load this module.
+  const { bundleDirectory } = require('expo-file-system/legacy') as typeof import('expo-file-system/legacy')
+  if (!bundleDirectory) throw new Error('Missing app resource directory')
+  const bundle = bundleDirectory.replace(/\/+$/, '')
+  return (bundle.startsWith('file://') ? bundle : 'file://' + bundle) + '/iesora-atlas.html'
+}
+const endpoint = embedded ? localMap() : origin + '/map/atlas'
 const source = { uri: endpoint }
+const credit = (url: string) => {
+  if (isMapCredit(url)) void Linking.openURL(url).catch(() => undefined)
+}
 
 type Props = AtlasActions & AtlasModel & { onList: () => void; start?: AtlasBounds }
 export function AtlasBridge(props: Props) {
@@ -27,6 +41,7 @@ export function AtlasBridge(props: Props) {
   const { look } = useSkin()
   const frame = useRef<HTMLIFrameElement>(null)
   const native = useRef<WebView>(null)
+  const loaded = useRef(false)
   const [attempt, retry] = useState(0)
   const [ready, setReady] = useState(false)
   const [failed, fail] = useState(false)
@@ -103,8 +118,8 @@ export function AtlasBridge(props: Props) {
     ],
   )
   const state = useMemo<AtlasFrame>(
-    () => ({ ...fixed, camera, route, mode, selected }),
-    [fixed, camera, route, mode, selected],
+    () => ({ ...fixed, camera, route, mode: spotlight?.cost ?? mode, selected }),
+    [fixed, camera, route, mode, selected, spotlight],
   )
   const partial = useRef(false),
     version = useRef(0)
@@ -169,19 +184,31 @@ export function AtlasBridge(props: Props) {
           ref={native}
           source={source}
           style={styles.container}
-          originWhitelist={['http://*', 'https://*']}
+          originWhitelist={['*']}
+          allowingReadAccessToURL={embedded && Platform.OS === 'ios' ? endpoint : undefined}
+          allowFileAccess={false}
+          allowFileAccessFromFileURLs={false}
+          allowUniversalAccessFromFileURLs={false}
           javaScriptCanOpenWindowsAutomatically={false}
           applicationNameForUserAgent="Iesora/3.0"
+          onLoadStart={() => {
+            loaded.current = false
+          }}
+          onLoad={(e) => {
+            loaded.current = mapDocument(e.nativeEvent.url, endpoint)
+          }}
+          onOpenWindow={(e) => credit(e.nativeEvent.targetUrl)}
           onMessage={(e) => {
-            if (e.nativeEvent.url === endpoint) receive(e.nativeEvent.data)
+            if (mapSender(e.nativeEvent.url, endpoint, loaded.current, Platform.OS === 'android'))
+              receive(e.nativeEvent.data)
           }}
           onError={() => fail(true)}
           onHttpError={(e) => {
-            if (e.nativeEvent.url === endpoint) fail(true)
+            if (mapDocument(e.nativeEvent.url, endpoint)) fail(true)
           }}
           onShouldStartLoadWithRequest={(r) => {
-            if (r.url === endpoint || r.url === 'about:blank') return true
-            if (r.url.startsWith('https://www.openstreetmap.org/')) void Linking.openURL(r.url)
+            if (mapDocument(r.url, endpoint)) return true
+            credit(r.url)
             return false
           }}
         />
@@ -196,6 +223,7 @@ export function AtlasBridge(props: Props) {
                   mode="soft"
                   label={t('retry')}
                   action={() => {
+                    loaded.current = false
                     fail(false)
                     setReady(false)
                     retry((n) => n + 1)
