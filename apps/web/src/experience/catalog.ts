@@ -14,7 +14,7 @@ import {
 import surroundings from './around.json'
 import { cityBill, cityListing, cityText } from '../city/listing'
 import { world } from '../city/world'
-import { cityNumber, type Catalog } from '@iesora/shared'
+import { cityNumber, featuredCityNumbers, type Catalog } from '@iesora/shared'
 import { moreHomes } from './moreHomes'
 import {
   calculateItems,
@@ -224,7 +224,8 @@ let allSamples: Catalog | undefined
 export function samples(): Catalog {
   if (!allSamples) {
     const now = Date.now()
-    const city = world().homes.map((h) => cityListing(h.id, agents, now))
+    const city = featuredCityNumbers().map((n) => cityListing(n, agents, now))
+    for (const a of agents) a.activeListings = [...homes, ...city].filter((p) => p.agentId === a.id).length
     const byId = new Map(stations.map((s) => [s.id, s]))
     for (const p of city) for (const s of p.stations) byId.set(s.stationId, s.station)
     allSamples = { homes: [...homes, ...city], schools, stations: [...byId.values()] }
@@ -233,7 +234,10 @@ export function samples(): Catalog {
 }
 export function sampleHome(id: string) {
   const n = cityNumber(id)
-  return n === undefined ? homes.find((h) => h.id === id) : samples().homes[homes.length + n]
+  if (n === undefined) return homes.find((h) => h.id === id)
+  const idx = featuredCityNumbers().indexOf(n)
+  if (idx >= 0) return samples().homes[homes.length + idx]
+  return cityListing(n, agents, 1735689600000)
 }
 export function sampleCosts(id: string) {
   const n = cityNumber(id)
@@ -248,8 +252,6 @@ const catalog = {
   async property(id: string) {
     return required(sampleHome(id))
   },
-  // The offline demo carries one dated reference rate.
-  rate: () => Promise.resolve({ cny: 0.041, date: '2026-12-31' }),
   async all<T>(path: string) {
     const [route = '', query = ''] = path.split('?')
     const params = new URLSearchParams(query),
@@ -282,6 +284,6 @@ const catalog = {
   asset: () => '',
 } satisfies Pick<
   Client,
-  'discover' | 'detail' | 'property' | 'rate' | 'all' | 'get' | 'properties' | 'costs' | 'around' | 'asset'
+  'discover' | 'detail' | 'property' | 'all' | 'get' | 'properties' | 'costs' | 'around' | 'asset'
 >
 export const sampleApi = catalog as unknown as Client

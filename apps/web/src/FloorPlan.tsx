@@ -1,243 +1,177 @@
-import { useRef, useState, type PointerEvent } from 'react'
-import { RotateCw, Trash2 } from 'lucide-react'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ArrowUpRight, Box, ChevronRight, Ruler } from 'lucide-react'
 import {
-  addFurniture,
-  floorOf,
-  furnitureKinds,
-  furnitureName,
-  furnitureSize,
+  createStudioPacket,
+  mainReference,
+  metres,
   pick,
-  roomJo,
-  roomName,
-  roomSqm,
-  settle,
-  spanOf,
-  trouble,
-  type Placed,
+  planDrawing,
+  readStudio,
+  roomLabel,
+  studioKey,
+  studioModel,
+  type Apartment,
   type Property,
-  type RoomKey,
+  type StartTime,
+  type StudioPacket,
+  type StudioState,
 } from '@iesora/shared'
+import { siteAsset } from './sitePaths'
 import { useSlides } from './atlas/Gallery'
-import { saveDevice, useDeviceStore } from './device'
 import { useShell } from './state'
-
-const none: Placed[] = []
-/** Tap a room for its size and photos, or try out furniture at real scale. */
-export function FloorPlan({ p }: { p: Property }) {
-  const { lang } = useShell()
-  const l = pick(lang)
-  const floor = floorOf(p.layout, p.sizeSqm)
-  const [room, choose] = useState<RoomKey>()
-  const [at, hold] = useState<number>()
-  const [ghost, drag] = useState<Placed>()
-  const saved = useDeviceStore().rooms[p.id] ?? none
-  const list = ghost && at !== undefined ? saved.map((x, i) => (i === at ? ghost : x)) : saved
-  const board = useRef<HTMLDivElement>(null)
-  const start = useRef<{ x: number; y: number; p: Placed }>(undefined)
-  const slides = useSlides(p)
-  const save = (next: Placed[]) => saveDevice((d) => ({ rooms: { ...d.rooms, [p.id]: next } }))
-  const top = floor.balcony.h,
-    tall = floor.depth + top
-  const box = (r: { x: number; y: number; w: number; h: number }) => ({
-    left: (r.x / floor.width) * 100 + '%',
-    top: ((r.y + top) / tall) * 100 + '%',
-    width: (r.w / floor.width) * 100 + '%',
-    height: (r.h / tall) * 100 + '%',
-  })
-  const move = (e: PointerEvent) => {
-    const from = start.current,
-      size = board.current?.getBoundingClientRect()
-    if (!from || !size?.width) return
-    const scale = floor.width / size.width
-    drag(
-      settle(floor, {
-        ...from.p,
-        x: from.p.x + (e.clientX - from.x) * scale,
-        y: from.p.y + (e.clientY - from.y) * scale,
-      }),
-    )
+import { useDark } from './theme'
+import { saveRoom, useDeviceStore } from './device'
+import './room-entry.css'
+const Studio = lazy(() => import('./studio/Studio'))
+export function useRoomEditor(p: Property, demo = false) {
+  const { lang, user, toggleFavorite, favoriteIds } = useShell()
+  const l = pick(lang),
+    dark = useDark(),
+    data = useDeviceStore(),
+    key = studioKey(p.id, user?.id)
+  const gallery = useSlides(p)
+  const saved = data.studios?.[key]
+  const prior = useMemo(() => readStudio(p, saved), [p, saved])
+  const model = useMemo(() => studioModel(p, prior?.local), [p, prior])
+  const canFavorite = demo || user?.role === 'student'
+  const packet = (start?: StartTime) =>
+    createStudioPacket(p, lang, dark, prior, data.rooms[p.id], canFavorite, start)
+  const [working, set] = useState<StudioPacket | undefined>(() =>
+    new URLSearchParams(location.search).get('studio') === '1' ? packet() : undefined,
+  )
+  function close() {
+    set(undefined)
+    const url = new URL(location.href)
+    if (url.searchParams.has('studio')) {
+      url.searchParams.delete('studio')
+      history.replaceState(history.state, '', url)
+    }
   }
-  const drop = () => {
-    if (ghost && at !== undefined) save(saved.map((x, i) => (i === at ? ghost : x)))
-    start.current = undefined
-    drag(undefined)
+  async function save(s: StudioState) {
+    if (!saveRoom(key, s)) return 'failed' as const
+    if (!canFavorite) return 'local' as const
+    if (!favoriteIds.has(p.id) && !(await toggleFavorite(p))) return 'local' as const
+    return 'saved' as const
   }
-  const nudge = (i: number, x: number, y: number) =>
-    save(saved.map((q, n) => (n === i ? settle(floor, { ...q, x: q.x + x, y: q.y + y }) : q)))
-  const held = at === undefined ? undefined : list[at]
-  const issue = at !== undefined && held ? trouble(floor, list, at) : undefined
-  const shown = [...floor.rooms, floor.balcony].filter((r) => r.key === room)
-  const tagged = p.photos.flatMap((x, i) => (x.room === room && slides[i] ? [slides[i]!] : []))
-  const pictures =
-    room && !p.photos.length && ['main', 'bed', 'living'].includes(room)
-      ? slides.filter((s) => s.kind === 'room')
-      : tagged
-  return (
-    <section className="floor">
-      <h2>{l('房间怎么摆', '間取りと家具', 'Rooms and furniture')}</h2>
-      <p className="small muted">
-        {l(
-          '按户型和面积画的参考图，尺寸以现场为准。',
-          '間取りと面積から描いた参考図です。寸法は現地で確認してください。',
-          'Drawn from the layout and floor area. Measure on site before you buy.',
-        )}
-      </p>
-      <div className="floor-grid">
-        <div className="floor-board" ref={board} style={{ aspectRatio: floor.width + ' / ' + tall }}>
-          {[floor.balcony, ...floor.rooms].map((r) => (
-            <button
-              type="button"
-              key={r.id}
-              className={'floor-room is-' + r.key}
-              style={box(r)}
-              aria-pressed={room === r.key}
-              onClick={() => {
-                choose(room === r.key ? undefined : r.key)
-                hold(undefined)
-              }}
-            >
-              <span>{roomName(r.key, lang)}</span>
-              {['main', 'bed', 'living'].includes(r.key) && (
-                <small>{l(roomJo(r) + ' 叠', roomJo(r) + '畳', roomSqm(r) + ' m²')}</small>
-              )}
-            </button>
-          ))}
-          {list.map((q, i) => {
-            const [w, h] = spanOf(q)
-            return (
-              <button
-                type="button"
-                key={i}
-                className={'floor-item is-' + q.kind}
-                data-bad={!!trouble(floor, list, i)}
-                aria-pressed={at === i}
-                aria-label={furnitureName(q.kind, lang)}
-                style={box({ x: q.x, y: q.y, w, h })}
-                onPointerDown={(e) => {
-                  e.currentTarget.setPointerCapture?.(e.pointerId)
-                  hold(i)
-                  start.current = { x: e.clientX, y: e.clientY, p: q }
-                }}
-                onPointerMove={move}
-                onPointerUp={drop}
-                onPointerCancel={drop}
-                onFocus={() => hold(i)}
-                onKeyDown={(e) => {
-                  const step = {
-                    ArrowLeft: [-0.1, 0],
-                    ArrowRight: [0.1, 0],
-                    ArrowUp: [0, -0.1],
-                    ArrowDown: [0, 0.1],
-                  }[e.key]
-                  if (!step) return
-                  e.preventDefault()
-                  nudge(i, step[0]!, step[1]!)
-                }}
-              >
-                <span>{furnitureName(q.kind, lang)}</span>
-              </button>
-            )
-          })}
-        </div>
-        <div className="floor-side">
-          {held && at !== undefined ? (
-            <div className="floor-info" aria-live="polite">
-              <b>{furnitureName(held.kind, lang)}</b>
-              <span>{furnitureSize[held.kind].map((n) => Math.round(n * 100)).join(' × ')} cm</span>
-              <p className={issue ? 'bad' : 'good'}>
-                {issue === 'wall'
-                  ? l('放不下，压到墙了', '壁にかかっています', 'Crosses a wall')
-                  : issue === 'overlap'
-                    ? l('和别的家具撞上了', '他の家具と重なっています', 'Overlaps another piece')
-                    : l('放得下', '置けます', 'It fits')}
-              </p>
-              <div className="actions">
-                <button
-                  type="button"
-                  className="soft"
-                  onClick={() =>
-                    save(saved.map((q, i) => (i === at ? settle(floor, { ...q, turned: !q.turned }) : q)))
-                  }
-                >
-                  <RotateCw size={15} />
-                  {l('转个方向', '回転', 'Turn')}
-                </button>
-                <button
-                  type="button"
-                  className="soft"
-                  onClick={() => {
-                    save(saved.filter((_, i) => i !== at))
-                    hold(undefined)
-                  }}
-                >
-                  <Trash2 size={15} />
-                  {l('拿走', '取り除く', 'Remove')}
-                </button>
+  const open = (hour?: number, month?: number) =>
+    set(packet(hour == null || month == null ? undefined : { hour, month }))
+  const refIndex = mainReference(p, model)
+  const reference = p.photos.length
+    ? gallery[refIndex]?.src
+    : p.art
+      ? siteAsset('/photos/room-' + String(((p.art - 1) % 20) + 1).padStart(2, '0') + '-s.webp')
+      : undefined
+  const portal =
+    working && working.home.id === p.id
+      ? createPortal(
+          <Suspense
+            fallback={
+              <div className="rs-loading">
+                <Box size={34} />
+                {l('正在打开房间', '部屋を読み込み中', 'Opening room')}
+                <button onClick={close}>{l('返回', '戻る', 'Back')}</button>
               </div>
-            </div>
-          ) : room && shown.length ? (
-            <div className="floor-info" aria-live="polite">
-              <b>{roomName(room, lang)}</b>
-              {shown.map((r) => (
-                <span key={r.id}>
-                  {l(
-                    '约 ' + roomSqm(r) + ' m²（' + roomJo(r) + ' 叠）',
-                    '約' + roomSqm(r) + '㎡（' + roomJo(r) + '畳）',
-                    'About ' + roomSqm(r) + ' m² (' + roomJo(r) + ' tatami)',
-                  )}
-                  {' · ' + r.w.toFixed(1) + ' × ' + r.h.toFixed(1) + ' m'}
-                </span>
-              ))}
-              {pictures.length ? (
-                <div className="floor-photos">
-                  {pictures.map((s) => (
-                    <img key={s.src} src={s.src} alt={roomName(room, lang)} loading="lazy" />
-                  ))}
-                </div>
-              ) : (
-                <p className="muted small">
-                  {l('这个房间还没有照片', 'この部屋の写真はまだありません', 'No photo of this room yet')}
-                </p>
-              )}
-            </div>
-          ) : (
-            <p className="muted small">
-              {l(
-                '点房间看面积和照片。加家具后可以拖着摆。',
-                '部屋をタップすると広さと写真、家具はドラッグで動かせます。',
-                'Tap a room for its size and photos. Drag furniture to move it.',
-              )}
-            </p>
-          )}
-          <h3>{l('放一件试试', '家具を置く', 'Add furniture')}</h3>
-          <div className="chips">
-            {furnitureKinds.map((k) => (
+            }
+          >
+            <Studio packet={working} reference={reference} onClose={close} onSave={save} />
+          </Suspense>,
+          document.body,
+        )
+      : null
+  return { open, model, portal, saved: !!prior }
+}
+
+export function RoomEntry({ launch, saved }: { launch: () => void; saved: boolean }) {
+  const l = pick(useShell().lang)
+  return (
+    <button type="button" className="rs-entry" onClick={launch}>
+      <Box size={19} />
+      <b>
+        {saved
+          ? l('继续我的布置', '配置を続ける', 'Resume layout')
+          : l('3D 看房与布置', '3Dで内見・配置', '3D tour & furniture')}
+      </b>
+      <ChevronRight size={15} />
+    </button>
+  )
+}
+export function FloorPlan({
+  p,
+  model,
+  open,
+  photo,
+}: {
+  p: Property
+  model: Apartment
+  open: () => void
+  photo: (i: number) => void
+}) {
+  const { lang } = useShell()
+  const l = pick(lang),
+    dark = useDark()
+  const [selected, choose] = useState(0)
+  const room = model.rooms[selected] ?? model.rooms[0]!
+  const svg = useMemo(
+    () => planDrawing(model, { lang, night: dark, selectedRoom: room.id }),
+    [model, lang, dark, room.id],
+  )
+  return (
+    <section className="rs">
+      <h2>{l('房间怎么摆', '間取りと家具', 'Rooms and furniture')}</h2>
+      <div className="rs-grid">
+        <button
+          className="rs-blueprint"
+          type="button"
+          onClick={open}
+          aria-label={l('打开 3D 房间', '3Dの部屋を開く', 'Open in 3D')}
+        >
+          <img
+            loading="lazy"
+            src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)}
+            alt={l('分户模拟平面图', '推定間取り図', 'Estimated floor plan')}
+          />
+          <ArrowUpRight size={20} />
+        </button>
+        <div className="rs-side">
+          <div className="rs-choices">
+            {model.rooms.map((r) => (
               <button
+                key={r.id}
                 type="button"
                 className="chip"
-                key={k}
-                disabled={saved.length >= 14}
-                onClick={() => {
-                  save([...saved, addFurniture(floor, saved, k)])
-                  hold(saved.length)
-                }}
+                onClick={() => choose(r.id)}
+                aria-pressed={room.id === r.id}
               >
-                {furnitureName(k, lang)}
+                {roomLabel(r, lang)}
               </button>
             ))}
           </div>
-          {saved.length > 0 && (
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                save([])
-                hold(undefined)
-              }}
-            >
-              {l('全部清空', 'すべて消す', 'Clear all')}
-            </button>
+          <h3>
+            {roomLabel(room, lang)} · {(room.w * room.d).toFixed(1)} m²
+          </h3>
+          <p>
+            <Ruler size={16} />
+            {metres(room.w)} × {metres(room.d)} · {l('层高', '天井高', 'Height')} {metres(model.height)}
+          </p>
+          <small>
+            {l(
+              '按本套房源估算，尺寸与插座需现场确认。',
+              '推定値です。寸法とコンセントは現地でご確認ください。',
+              'Estimated. Check dimensions and outlets on site.',
+            )}
+          </small>
+          {p.photos.map((v, i) =>
+            v.room === (room.kind === 'wc' ? 'toilet' : room.kind) ? (
+              <button type="button" key={v.fileKey} className="link" onClick={() => photo(i)}>
+                {roomLabel(room, lang)} · {l('看照片', '写真を見る', 'View photo')} {i + 1}
+              </button>
+            ) : null,
           )}
+          <button type="button" className="btn" onClick={open}>
+            <Box size={18} />
+            {l('进入 3D 布置', '3Dで家具を配置', 'Furnish in 3D')}
+          </button>
         </div>
       </div>
     </section>

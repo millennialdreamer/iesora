@@ -319,12 +319,12 @@ function Root({ disconnect }: { disconnect?: () => void }) {
   }
   const saving = useRef(new Set<string>())
   const toggle = (p: Property) => {
-    if (!requireStudent() || saving.current.has(p.id)) return
+    if (!requireStudent() || saving.current.has(p.id)) return false
     saving.current.add(p.id)
-    api
+    return api
       .favorite(p.id, !favorites.has(p.id))
       .then(({ isFavorite: saved }) => {
-        if (token !== currentToken.current) return
+        if (token !== currentToken.current) return false
         setFavorites((old) => {
           const next = new Set(old)
           if (saved) next.add(p.id)
@@ -332,8 +332,12 @@ function Root({ disconnect }: { disconnect?: () => void }) {
           return next
         })
         if (route.tab === 'me') refresh()
+        return saved
       })
-      .catch((e) => toast(errorMessage(e, lang)))
+      .catch((e) => {
+        toast(errorMessage(e, lang))
+        return false
+      })
       .finally(() => saving.current.delete(p.id))
   }
   const ctx: MobileState = {

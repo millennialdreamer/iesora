@@ -192,6 +192,44 @@ function responses(): Record<string, Schema> {
           unconfirmedCount: integer,
           stations: array(ref('PropertyStation')),
           photos: array(ref('PropertyPhoto')),
+          roomEvidence: {
+            type: 'object',
+            description: '可选。由公开缩略图自动推测的隔断、色彩和采光区域，不能用作实测依据。',
+            properties: {
+              plan: {
+                type: 'object',
+                properties: {
+                  aspect: { type: 'number' },
+                  cuts: array({ type: 'object' }),
+                  marks: array({ type: 'object' }),
+                },
+              },
+              ...Object.fromEntries(
+                ['room', 'living', 'bed', 'kitchen', 'bath'].map((k) => [
+                  k,
+                  {
+                    type: 'object',
+                    properties: {
+                      wall: str,
+                      floor: str,
+                      bright: { type: 'number' },
+                      width: { type: 'number' },
+                      plate: { type: 'number' },
+                      edges: integer,
+                      panes: integer,
+                      sill: { type: 'number' },
+                      paper: str,
+                      trim: str,
+                      grain: str,
+                      zone: str,
+                      trees: bool,
+                    },
+                  },
+                ]),
+              ),
+              balcony: { type: 'object', properties: { rail: str, floor: str, trim: str } },
+            },
+          },
           commute: object({ meters: integer, walkMin: integer, estimated: bool }),
           trip: tripShape,
           trip2: tripShape,
@@ -248,7 +286,6 @@ function responses(): Record<string, Schema> {
       },
       ['places'],
     ),
-    Rate: object({ cny: { type: 'number' }, date: str }),
     Roommates: object({
       school: nullable(str),
       verified: bool,

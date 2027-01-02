@@ -6,6 +6,7 @@ import {
   decodeMapInput,
   mapChangeText,
   cityPropertyId,
+  featuredCityNumbers,
   cityNumber,
   discoverHomes,
   knownInitial,
@@ -24,11 +25,11 @@ const catalog = () =>
     encoding: 'utf8',
   })
 const future = (n: number) => jstDate(new Date(Date.now() + 86400000 * n))
-test('V3 · additive 9272-home backfill, school / double caps, saved map, city-to-contract path, staff paging and delist', async () => {
+test('V3 · additive 1000-home backfill, school / double caps, saved map, city-to-contract path, staff paging and delist', async () => {
   const schema = new URL(process.env.DATABASE_URL!).searchParams.get('schema')
   assert.match(schema ?? '', /^v1test_[a-f0-9]{32}$/)
   assert.equal(await db.property.count(), 20)
-  assert.match(catalog(), /9252/)
+  assert.match(catalog(), /980/)
   const id = cityPropertyId(528)
   const [student, admin] = await Promise.all([access('v3-catalog'), access('admin')])
   const owner = await db.property.findUniqueOrThrow({
@@ -38,9 +39,9 @@ test('V3 · additive 9272-home backfill, school / double caps, saved map, city-t
   const agent = await access(owner.agent.user.email!.split('@')[0]!)
   const data = unpackInventory(await get('/discovery'))
   const { homes } = data
-  assert.equal(homes.length, 9272)
-  assert.equal(new Set(homes.map((p) => p.id)).size, 9272)
-  assert.equal(homes.filter((p) => cityNumber(p.id) !== undefined).length, 9000)
+  assert.equal(homes.length, 1000)
+  assert.equal(new Set(homes.map((p) => p.id)).size, 1000)
+  assert.equal(homes.filter((p) => cityNumber(p.id) !== undefined).length, 728)
   const p = homes.find((p) => p.id === id)!
   assert.ok(p && p.stations.length > 0)
   const path = '/properties/' + id
@@ -86,14 +87,14 @@ test('V3 · additive 9272-home backfill, school / double caps, saved map, city-t
   )
   const moved = decodeMapInput(changed, decoded)
   assert.ok(Buffer.byteLength(changed) < 300)
-  assert.ok(Buffer.byteLength(JSON.stringify(decoded)) > 1000000)
+  assert.ok(Buffer.byteLength(JSON.stringify(decoded)) > 100000)
   assert.equal(moved?.mode, 'initial')
   assert.equal(moved?.homes, decoded.homes)
   assert.equal(moved?.camera?.zoom, 16)
   assert.equal(decodeMapInput(changed, { ...decoded, revision: 2 }), undefined)
   assert.equal(decodeMapInput({ ...JSON.parse(changed), selected: 'missing' }, decoded), undefined)
   assert.equal(decodeMapInput({ ...JSON.parse(changed), payload: 'bad' }, decoded), undefined)
-  assert.equal(decoded.homes.length, 9272)
+  assert.equal(decoded.homes.length, 1000)
   assert.equal(decoded.homes.find((h) => h.id === id)?.saved, true)
   assert.doesNotMatch(
     JSON.stringify(frame),
@@ -112,6 +113,21 @@ test('V3 · additive 9272-home backfill, school / double caps, saved map, city-t
       [id],
     )
   }
+  // Model an existing development DB with an older sample and an existing student's record.
+  // The re-seed must retain its deep link and favourite, while keeping it off browse surfaces.
+  const legacyId = cityPropertyId(
+    Array.from({ length: 9000 }, (_, n) => n).find((n) => !featuredCityNumbers().includes(n))!,
+  )
+  const legacy = '/properties/' + legacyId
+  const old = await db.property.findUniqueOrThrow({ where: { id } })
+  await db.property.create({ data: { ...old, id: legacyId, title: 'Legacy 1K', i18nJson: {} } })
+  await call('PUT', legacy + '/favorite', {}, student)
+  assert.match(catalog(), /new homes: 0/)
+  assert.equal((await get(legacy)).property.id, legacyId)
+  assert.ok((await get('/me/favorites', student)).items.some((v: { id: string }) => v.id === legacyId))
+  const refreshed = unpackInventory(await get('/discovery')).homes
+  assert.equal(refreshed.length, 1000)
+  assert.ok(!refreshed.some((h) => h.id === legacyId))
   await call('PUT', path + '/favorite', {}, student)
   assert.ok((await get('/me/favorites', student)).items.some((v: { id: string }) => v.id === id))
   const { threadId, inquiry } = await post(

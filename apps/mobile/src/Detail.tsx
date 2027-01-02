@@ -40,7 +40,7 @@ import { Tags, SaveHome } from './Browse'
 import { markSeen, useDevice } from './device'
 import { demo, localLink, SHARE_ORIGIN } from './session'
 import { copyOut, FakeHelp, HomeNotes, MoneyPlan, Surroundings } from './HomeLife'
-import { FloorPlan } from './FloorPlan'
+import { FloorPlan, useRoomEditor } from './FloorPlan'
 import { MapView } from './MapView'
 import { Pressable, SafeAreaView, ScrollView, Text, View, Switch, useSkin } from './native'
 import { Belt, SchoolWay, SunPlan, SunRoom, SunTag, tripTo } from './looks/Sun'
@@ -446,7 +446,7 @@ function Top({
             backgroundColor: '--panel',
           }}
         >
-          <SunRoom orientation={p.orientation} plain style={{ width: 112, height: 112 }} />
+          <SunRoom p={p} plain style={{ width: 112, height: 112 }} />
         </View>
       </View>
     )
@@ -545,10 +545,13 @@ export function Detail({
   const student = !user || user.role === 'student'
   const body = useRef<Scroller>(null)
   const mapY = useRef(0)
+  const studio = useRoomEditor(p)
   return (
     <View style={ui.flex}>
+      {studio.modal}
       <ScrollView ref={body} contentContainerStyle={ui.body}>
         <Top p={p} trip={trip} zoom={zoom} destination={target?.name} />
+        {studio.entry}
         <View style={ui.tight}>
           <View style={ui.between}>
             <Text
@@ -593,7 +596,7 @@ export function Detail({
           />
           <Button label={t('viewCosts')} mode="soft" action={() => show('fees')} />
         </View>
-        <SunPlan p={p} />
+        <SunPlan p={p} model={studio.model} onOpen={studio.open} />
         <MoneyPlan p={p} fees={fees} />
         <View style={ui.box}>
           <Pair label={t('layout')} value={p.layout + ' · ' + p.sizeSqm + ' m²'} />
@@ -647,7 +650,7 @@ export function Detail({
         </Text>
         <Text style={ui.muted}>{p.addressPublic}</Text>
         <MapView p={p} schoolId={schoolId} pin={target} />
-        <FloorPlan p={p} />
+        <FloorPlan p={p} model={studio.model} open={() => studio.open()} photo={zoom} />
         <Surroundings p={p} />
         {student && <HomeNotes p={p} />}
         <FakeHelp />

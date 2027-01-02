@@ -462,49 +462,6 @@ h2 {
   display: block;
   width: 100%;
 }
-.lk-room .floor {
-  fill: color-mix(in srgb, var(--sun) 9%, var(--panel));
-}
-.lk-room .walls {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 3.5;
-}
-.lk-room .glass {
-  stroke: var(--brand);
-  stroke-width: 5;
-}
-[data-look='a'] .lk-room :is(.walls, .glass) {
-  stroke: var(--link);
-}
-[data-look='a'] .lk-room .glass {
-  stroke: var(--sun);
-}
-.lk-room .beam {
-  fill: var(--sun);
-}
-.lk-room .beam.low,
-.lk-room .ball.low {
-  fill: #ff9d4d;
-}
-.lk-room .things > * {
-  fill: color-mix(in srgb, var(--panel) 55%, transparent);
-  stroke: color-mix(in srgb, var(--ink) 60%, transparent);
-  stroke-width: 1.6;
-}
-.lk-room .path {
-  fill: none;
-  stroke: var(--line-strong);
-  stroke-dasharray: 2 5;
-}
-.lk-room .ball {
-  fill: var(--sun);
-}
-.lk-room text {
-  fill: var(--muted);
-  font: 600 11px var(--sans);
-  text-anchor: middle;
-}
 .lk-sunplan {
   display: grid;
   grid-template-columns: minmax(0, 340px) minmax(0, 1fr);

@@ -1,5 +1,4 @@
 import { OAuth2Client } from 'google-auth-library'
-import type { Rate } from '@iesora/shared'
 import { config } from './config.js'
 import { fail, unavailable } from './core.js'
 import { deliver, lineReady, mailReady, sendMail } from './outbound.js'
@@ -21,7 +20,6 @@ export interface Gateways {
   push(userId: string, type: string, channel?: string, params?: unknown): Promise<void>
   /** Delivery routes that really work on this server. The in-app inbox always does. */
   channels(): readonly string[]
-  cnyRate(): Promise<Rate>
   paymentPreview(amount: number): { enabled: false; charged: false; amount: number }
 }
 export const adapters: Gateways = {
@@ -51,15 +49,6 @@ export const adapters: Gateways = {
   },
   push: deliver,
   channels: () => ['app', ...(mailReady() ? ['email'] : []), ...(lineReady() ? ['line'] : [])],
-  async cnyRate() {
-    const r = await fetch('https://api.frankfurter.dev/v1/latest?base=CNY&symbols=JPY', {
-      signal: AbortSignal.timeout(4000),
-    })
-    const body = (await r.json()) as { date?: string; rates?: { JPY?: number } }
-    const yen = body.rates?.JPY
-    if (!r.ok || !body.date || !yen || yen < 5 || yen > 100) throw Error('rate')
-    return { cny: 1 / yen, date: body.date }
-  },
   paymentPreview(amount) {
     return { amount, enabled: false, charged: false }
   },

@@ -122,6 +122,7 @@ export type Property = Row & {
   firstSchoolId: string | null
   firstSchool: School | null
   art: number
+  roomEvidence?: import('./studio/plan.js').Evidence
   stations: { stationId: string; line: string; walkMin: number; sort: number; station: Station }[]
   photos: {
     fileKey: string

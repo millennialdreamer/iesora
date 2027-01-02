@@ -42,9 +42,8 @@ import { PhotoViewer, PhotoWall } from './atlas/Gallery'
 import { markSeen, useDeviceStore } from './device'
 import { MoneyPlan } from './Money'
 import { HomeNotes } from './Notes'
-import { FloorPlan } from './FloorPlan'
+import { FloorPlan, RoomEntry, useRoomEditor } from './FloorPlan'
 import { Surroundings } from './Surroundings'
-import { OutsideSearch } from './OutsideSearch'
 import { go, recall, useShell, useAction, useData, Section, Dialog, Loading } from './state'
 import { FavoriteButton, Tags } from './Home'
 import { SunPlan, SunTag } from './looks/Sun'
@@ -506,6 +505,7 @@ export function PropertyView({
   const { t, lang, user, api, login } = useShell(),
     { pending, run } = useAction()
   const [zoom, setZoom] = useState<number>()
+  const studio = useRoomEditor(p, !!sampleText)
   const target = useDeviceStore().discovery?.target
   const timed = useMemo(() => withTrip(p, target), [p, target])
   const [translation, set] = useState<{ lang: string; text: string }>()
@@ -529,12 +529,16 @@ export function PropertyView({
       <PhotoWall p={p} open={setZoom}>
         <FavoriteButton p={p} />
       </PhotoWall>
-      {cityNumber(p.id) !== undefined && (
-        <SiteLink className="iv-more" href={'/unit?id=' + cityNumber(p.id)}>
-          <MapPin size={16} />
-          {pick(lang)('查看 3D 街区与周边', '3D 街区・周辺を見る', 'Explore 3D surroundings')}
-        </SiteLink>
-      )}
+      {studio.portal}
+      <div className="rs-strip">
+        <RoomEntry launch={() => studio.open()} saved={studio.saved} />
+        {cityNumber(p.id) !== undefined && (
+          <SiteLink className="iv-more" href={'/unit?id=' + cityNumber(p.id) + '&street=1'}>
+            <MapPin size={16} />
+            {pick(lang)('查看 3D 街区与周边', '3D 街区・周辺を見る', 'Explore 3D surroundings')}
+          </SiteLink>
+        )}
+      </div>
       <div className="details">
         <div className="detailmain">
           <div className="heading">
@@ -702,7 +706,7 @@ export function PropertyView({
           </nav>
           <div id="home-sun" />
           <Section title={pick(lang)('太阳几点照进来', '日の入る時間', 'When the sun comes in')}>
-            <SunPlan p={p} />
+            <SunPlan p={p} model={studio.model} onOpen={studio.open} />
           </Section>
           <div id="home-fees" />
           <Section title={t('fees')}>
@@ -747,10 +751,9 @@ export function PropertyView({
             </Section>
           </div>
           <div id="home-plan" />
-          <FloorPlan p={p} />
+          <FloorPlan p={p} model={studio.model} open={() => studio.open()} photo={setZoom} />
           <div id="home-area" />
           <Surroundings p={p} />
-          <OutsideSearch city={p.city} max={p.monthly} />
           {!staff && <HomeNotes p={p} />}
           <details className="notes">
             <summary>

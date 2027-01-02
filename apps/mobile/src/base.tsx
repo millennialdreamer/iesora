@@ -55,7 +55,7 @@ export type MobileState = {
   navigate: (to: Route) => void
   open: (home: Pick<Property, 'id'>) => void
   favorites: Set<string>
-  toggle: (p: Property) => void
+  toggle: (p: Property) => void | boolean | Promise<boolean>
   login: () => void
   logged: (auth: Session) => Promise<void>
   signOut: () => void

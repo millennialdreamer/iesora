@@ -58,7 +58,6 @@ test('Only fabricated inventory, no IDs, personal records, write client or file 
     'get',
     'properties',
     'property',
-    'rate',
   ])
   await expect(sampleApi.all('/me')).rejects.toThrow()
   expect(knownInitial(homes[1]!)).toBeUndefined()
@@ -259,13 +258,14 @@ test('2.0 renderer regression · conditions, near misses, suggestions and share 
   await waitFor(() => expect(location.pathname).toBe('/unit'))
   cleanup()
   render(<Experience />)
-  expect(await screen.findByRole('heading', { name: '基本数据' })).toBeTruthy()
-  expect(screen.getByRole('heading', { name: '周围 500 米' })).toBeTruthy()
+  expect(await screen.findByText('太阳几点照进来')).toBeTruthy()
+  expect(screen.getByText('房间怎么摆')).toBeTruthy()
+  expect(location.pathname).toMatch(/^\/(?:listing|rent)/)
 })
 
-test('3.0 · Home and the saved map use the same 9,272 samples. Pricing and local chat never make an API request', async () => {
+test('3.0 · Home and the saved map use the same 1,000 samples. Pricing and local chat never make an API request', async () => {
   const { homes: rows } = await sampleApi.discover()
-  expect(new Set(rows.map((x) => x.id)).size).toBe(9272)
+  expect(new Set(rows.map((x) => x.id)).size).toBe(1000)
   open('/')
   await screen.findByRole('button', { name: '为你推荐' })
   expect(document.querySelector('.iv-nav nav')!.querySelectorAll('a')).toHaveLength(4)
@@ -435,3 +435,25 @@ test('Grouped filter changes travel, surroundings and dwelling together, dismiss
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '关闭' }))
   expect(JSON.parse(localStorage.getItem('iesora.device.v1')!).discovery).toEqual(f)
 }, 20000)
+
+test('3.1 · 0547 opens from a share link, saves locally without graphics hardware and resumes after reload', async () => {
+  const id = '1e503000-0000-4000-8000-000000000547'
+  const page = '/listing/?id=' + id
+  const app = open(page + '&studio=1')
+  await screen.findByText('3D 暂不可用，已切换到平面布置')
+  expect(screen.getByRole('dialog', { name: '房间怎么摆' })).toBeTruthy()
+  fireEvent.click(await button('雨夜台灯'))
+  expect(await screen.findByText('20:30')).toBeTruthy()
+  fireEvent.click(await button('保存并收藏'))
+  await screen.findByText('已保存到本机并收藏房源')
+  const saved = JSON.parse(localStorage.getItem('iesora.device.v1')!).studios['guest/' + id]
+  expect(saved.weather).toBe('rain')
+  expect(saved.ceiling).toBe(false)
+  expect(saved.items.filter((p: { light?: boolean }) => p.light === true)).toHaveLength(1)
+  fireEvent.click(await button('返回房源'))
+  expect(location.search).toBe('?id=' + id)
+  app.unmount()
+  open(page)
+  fireEvent.click(await button('继续我的布置'))
+  expect(await screen.findByText('20:30')).toBeTruthy()
+})

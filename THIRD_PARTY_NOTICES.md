@@ -18,7 +18,6 @@
 | 首页的电车轨道和详情页的周边店铺设施（[tracks.data.ts](apps/web/src/city/tracks.data.ts)、[around.data.ts](apps/web/src/city/around.data.ts)，由 [osm.mts](scripts/city/osm.mts) 生成） | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，[ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)，经 [Overpass API](https://overpass-api.de/) 取得。两份整理后的数据沿用 ODbL                                                     |
 | 水灾图层和「可能淹到几楼」                                                                                                                                                              | [ハザードマップポータルサイト](https://disaportal.gsi.go.jp/)（国土交通省・国土地理院）洪水浸水想定区域（想定最大規模），按[该站使用条款](https://disaportal.gsi.go.jp/hazardmapportal/hazardmap/copyright/copyright.html)注明出处。文字说明由本项目根据图层颜色加工 |
 | 「帮我选街区」的大概房租（[areas.ts](packages/shared/src/areas.ts)）                                                                                                                    | [総務省統計局「令和5年住宅・土地統計調査」](https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040210057&fileKind=0)第121-2表，民营借家每叠月租，不含 0 日元。按 8 叠、小户型系数 1.18 估算，加工由本项目完成                                           |
-| 人民币对照                                                                                                                                                                              | [Frankfurter](https://frankfurter.dev/)，欧洲央行参考汇率，界面标注汇率日期                                                                                                                                                                                          |
 
 `apps/web/public/rooms/` 的空房和摆家具示例图由 AI 生成，不对应任何真实房间，界面标注为 AI 图。
 
@@ -30,7 +29,7 @@
 
 ## 软件
 
-[浏览器发行声明](apps/web/public/licenses.txt) 包含项目、React、React DOM、Scheduler、Leaflet、MapLibre GL JS、Lucide React、Zod 和两种字体的许可原文。它随网站静态文件一起发布。
+[浏览器发行声明](apps/web/public/licenses.txt) 包含项目、React、React DOM、Scheduler、Leaflet、MapLibre GL JS、Lucide React、Three.js、Zod 和两种字体的许可原文。它随网站静态文件一起发布。
 
 [应用版本锁](package-lock.json) 和 [制图工具版本锁](scripts/maps/package-lock.json) 记录依赖版本、来源、完整性与许可元数据。安装后可在各依赖包内查看完整声明。Expo 原生客户端、React Native、Prisma、Sharp、矢量解析器及随附资源沿用上游许可。发布安装包或重新打包这些依赖时也应附带实际分发版本的许可与资源声明。
 

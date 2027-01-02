@@ -37,6 +37,8 @@ import {
   pick,
   preferenceCount,
   relatedHomes,
+  priorSamples,
+  recoverSamples,
   reviewAge,
   routeSummary,
   tripWaypoints,
@@ -244,8 +246,14 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
     home = page === 'home',
     saved = page === 'favorites',
     past = page === 'history'
-  const focus = params.get('focus'),
-    focusHome = focus ? catalog.homes.find((h) => h.id === focus) : undefined
+  const focus = params.get('focus')
+  const legacy = priorSamples([...favoriteIds, ...device.seen, ...(focus ? [focus] : [])])
+  const old = useData('former/' + legacy.join(), (a) => recoverSamples(a, legacy))
+  const accessible = useMemo(
+    () => (old.data?.length ? [...catalog.homes, ...old.data] : catalog.homes),
+    [catalog, old.data],
+  )
+  const focusHome = focus ? accessible.find((h) => h.id === focus) : undefined
   const cached = feed.get(page)?.query === key ? feed.get(page) : undefined
   const [order, sort] = useState<OrderBy>(cached?.order ?? 'smart')
   const [loose, other] = useState(cached?.loose ?? false)
@@ -273,22 +281,22 @@ function Finder({ catalog, page, query }: Props & { catalog: Catalog }) {
     [catalog, f, ranking, home, order],
   )
   const liked = useMemo(
-    () => relatedHomes([...favoriteIds], catalog.homes, f.target),
-    [catalog, favoriteIds, f.target],
+    () => relatedHomes([...favoriteIds], accessible, f.target),
+    [accessible, favoriteIds, f.target],
   )
   const ids = device.compare ?? blank
   const compared = ids.filter((id) => catalog.homes.some((x) => x.id === id))
   const pool = useMemo(() => {
-    if (past) return relatedHomes(device.seen, catalog.homes, f.target)
+    if (past) return relatedHomes(device.seen, accessible, f.target)
     if (saved || only) return liked
     if (!onMap) return loose ? result.other : result.fit
     const priced = [...result.fit, ...result.other]
     const set = new Set(priced.map((x) => x.id))
     const extras = liked.filter((x) => !set.has(x.id))
     if (focusHome && !set.has(focusHome.id) && !favoriteIds.has(focusHome.id))
-      extras.unshift(...relatedHomes([focusHome.id], catalog.homes, f.target))
+      extras.unshift(...relatedHomes([focusHome.id], accessible, f.target))
     return [...priced, ...extras]
-  }, [catalog, saved, past, f, liked, only, result, onMap, loose, focusHome, favoriteIds, device.seen])
+  }, [accessible, saved, past, f, liked, only, result, onMap, loose, focusHome, favoriteIds, device.seen])
   const sections = useMemo(() => filterSections(catalog, lang), [catalog, lang])
   const notes = useMemo(() => filterSummary(sections, f, lang), [sections, f, lang])
   const custom = onMap && map.custom ? device.spotlight : undefined

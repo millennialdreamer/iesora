@@ -37,7 +37,8 @@ web='cd apps/web && npx vitest run --maxWorkers 2 --minWorkers 1'
 ui='cd apps/api && npx tsx test/runWeb.ts'
 {
   lane types 'npm run typecheck --workspaces --if-present && npm run openapi -w @iesora/api -- --check'
-  lane api 'cd apps/api && npx tsx --test --test-concurrency=2 test/*.test.ts'
+  # A single worker avoids contention on Prisma's global migration lock on slower volumes.
+  lane api 'cd apps/api && npx tsx --test --test-concurrency="${IESORA_API_WORKERS:-2}" test/*.test.ts'
 } &
 {
   lane ui-journey "$ui journey client pages photos rooms"

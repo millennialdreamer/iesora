@@ -195,7 +195,7 @@ function FrontA({ ask, homes }: Props) {
             onPress={() => open(p)}
             style={{ width: 118, gap: 6 }}
           >
-            <SunRoom orientation={p.orientation} plain style={{ width: 118, height: 118 }} />
+            <SunRoom p={p} plain style={{ width: 118, height: 118 }} />
             <Text numberOfLines={1} style={ui.muted}>
               {p.title}
             </Text>

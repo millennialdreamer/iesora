@@ -17,7 +17,7 @@ import { yen, jstDate, operationKey, tokyoTime, type Property } from '@iesora/sh
 import { Dialog, useShell, Empty, go } from '../state'
 import { PropertyView, Costs } from '../Detail'
 import { atlasCopy } from '../atlas/copy'
-import { homes, sampleCosts, translation, sampleHome, samples } from './catalog'
+import { homes, sampleCosts, translation, sampleHome } from './catalog'
 import { lastMap, type Entry } from './local'
 import { Calendar } from '../looks/parts'
 import { QuickQuestions } from '../looks/Questions'
@@ -388,7 +388,7 @@ export function DevicePage({
   const { lang, t, favoriteIds } = useShell(),
     c = atlasCopy(lang),
     { l } = c
-  const liked = samples().homes.filter((h) => favoriteIds.has(h.id))
+  const liked = [...favoriteIds].flatMap((id) => sampleHome(id) ?? [])
   const empty = saved ? !liked.length : !entries.length
   const next = entries
     .filter(

@@ -62,6 +62,9 @@ try {
   )
   if (process.env.EXPO_PUBLIC_PACKAGED_MAP === '1') {
     const expected = readFileSync(join(root, '.local/mobile-assets/iesora-atlas.html'))
+    const editor = readFileSync(join(root, '.local/mobile-assets/iesora-studio.html'))
+    assert.ok(editor.length > 490000 && editor.includes('iesoraExamples'))
+    assert.ok(pbx.includes('iesora-studio.html in Resources'))
     assert.ok(expected.length > 1000000)
     assert.ok(pbx.includes('iesora-atlas.html in Resources'))
     assert.ok(pbx.includes('iesora-notices.txt in Resources'))
@@ -70,6 +73,7 @@ try {
     assert.match(android, /^\s*resValue "string", "react_native_dev_server_ip", "127\.0\.0\.1"$/m)
     assert.ok(android.includes('-ffile-prefix-map='))
     for (const dest of [join('ios', ios.slice(0, -10)), 'android/app/src/main/assets']) {
+      assert.ok(readFileSync(join(work, dest, 'iesora-studio.html')).equals(editor))
       assert.ok(readFileSync(join(work, dest, 'iesora-atlas.html')).equals(expected))
       assert.ok(text(join(dest, 'iesora-notices.txt')).includes('OpenStreetMap'))
     }

@@ -1,5 +1,4 @@
 import { unpackInventory, type Inventory, type Catalog } from './inventory.js'
-import type { Rate } from './money.js'
 import type { RoommateInput, Roommates } from './trust.js'
 import type { Around } from './around.js'
 import type { Frequency, RateInput, SearchAlert, SharedBrief, SharedList } from './plans.js'
@@ -256,7 +255,6 @@ export function createApi(
     },
     detail: (id: string) => get<PropertyDetail>('/properties/' + id),
     property: async (id: string) => (await get<PropertyDetail>('/properties/' + id)).property,
-    rate: () => get<Rate>('/rates/cny'),
     roommates: () => get<Roommates>('/roommates'),
     saveRoommate: (input: RoommateInput) => send<Roommates>('/roommates/me', 'PUT', input),
     hello: (id: string, text: string) => post<Roommates>('/roommates/' + id + '/hello', { text }),

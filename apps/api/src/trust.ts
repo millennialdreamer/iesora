@@ -5,48 +5,12 @@ import {
   median,
   roommateInput,
   schoolMail,
-  type Rate,
   type RoommateCard,
 } from '@iesora/shared'
 import type { Property } from '@prisma/client'
 import { db } from './db.js'
 import { route } from './http.js'
-import {
-  allow,
-  audit,
-  check,
-  conflict,
-  day,
-  fail,
-  found,
-  hour,
-  lock,
-  notify,
-  transaction,
-  type Tx,
-} from './core.js'
-import { adapters } from './services.js'
-
-/* ---------- exchange rate ---------- */
-let rate: { value: Rate; at: number } | undefined
-route(
-  'get',
-  '/rates/cny',
-  'public',
-  '日元兑人民币的参考汇率（欧洲央行）',
-  empty,
-  async () => {
-    if (!rate || Date.now() - rate.at > 6 * hour) {
-      const value = await adapters.cnyRate().catch(() => undefined)
-      // An old rate still carries its own date, so it is better than none.
-      if (value) rate = { value, at: Date.now() }
-      else if (rate) rate.at = Date.now() - 5 * hour
-    }
-    return rate?.value ?? fail(503, 'rate', '暂时取不到汇率')
-  },
-  'Rate',
-)
-
+import { allow, audit, check, conflict, day, found, lock, notify, transaction, type Tx } from './core.js'
 /* ---------- how fast an agency answers ---------- */
 const enoughReplies = 5
 /** Median wait for the first answer over 90 days. Unanswered questions count as at least two days. */

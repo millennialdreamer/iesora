@@ -38,6 +38,7 @@ export type Device = {
   steps: Record<string, boolean>
   /** Furniture tried out on each home's floor plan. */
   rooms: Record<string, Placed[]>
+  studios?: Record<string, import('./studio/project.js').StudioState>
 }
 const blank: Device = {
   hidden: {},
@@ -65,6 +66,7 @@ function parse(text: string | null): Device {
       hidden: isRecord(v.hidden) ? (v.hidden as Device['hidden']) : {},
       notes: isRecord(v.notes) ? (v.notes as Device['notes']) : {},
       papers: isRecord(v.papers) ? (v.papers as Device['papers']) : {},
+      studios: isRecord(v.studios) ? (v.studios as Device['studios']) : {},
       rooms: isRecord(v.rooms) ? (v.rooms as Device['rooms']) : {},
       steps: isRecord(v.steps) ? (v.steps as Device['steps']) : {},
       seen: list(v.seen),

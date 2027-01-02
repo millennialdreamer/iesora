@@ -4,7 +4,7 @@ import { empty, type Inventory } from '@iesora/shared'
 import { db } from './db.js'
 import { route } from './http.js'
 import { cardAgent } from './core.js'
-import { cardCosts, live } from './properties.js'
+import { cardCosts, live, onShelf } from './properties.js'
 import { publicUrl } from './files.js'
 
 const compress = promisify(gzip)
@@ -12,7 +12,7 @@ const compress = promisify(gzip)
 async function inventory(): Promise<Inventory> {
   const [homes, schools, stations, agents] = await Promise.all([
     db.property.findMany({
-      where: live,
+      where: onShelf,
       orderBy: [{ publishedAt: 'desc' }, { id: 'asc' }],
       select: {
         id: true,

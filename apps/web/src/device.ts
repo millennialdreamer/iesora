@@ -19,3 +19,15 @@ const subscribe = (f: () => void) => {
   }
 }
 export const useDeviceStore = () => useSyncExternalStore(subscribe, readDevice)
+
+export function saveRoom(roomKey: string, state: import('@iesora/shared').StudioState) {
+  saveDevice((d) => ({ studios: { ...d.studios, [roomKey]: state } }))
+  try {
+    return (
+      JSON.stringify(JSON.parse(localStorage.getItem(key) ?? '{}')?.studios?.[roomKey]) ===
+      JSON.stringify(state)
+    )
+  } catch {
+    return false
+  }
+}

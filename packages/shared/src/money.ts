@@ -2,28 +2,6 @@ import type { Breakdown, Cost, Lang, Property } from './domain.js'
 import { pick } from './finderText.js'
 import { yen } from './domain.js'
 
-/** Yen to yuan at the European Central Bank reference rate of the stated day. */
-export type Rate = { cny: number; date: string }
-export const yuan = (amount: number, rate: Rate) =>
-  (amount * rate.cny >= 1000
-    ? Math.round((amount * rate.cny) / 10) * 10
-    : Math.round(amount * rate.cny)
-  ).toLocaleString('en-US')
-export const yuanText = (amount: number, rate: Rate, lang: Lang) => {
-  const n = yuan(amount, rate)
-  return pick(lang)('约 ' + n + ' 人民币', '約' + n + '人民元', '≈ CNY ' + n)
-}
-export const rateText = (rate: Rate, lang: Lang) =>
-  pick(lang)(
-    '人民币按 ' + rate.date + ' 欧洲央行参考汇率，1 万日元约 ' + (rate.cny * 10000).toFixed(0) + ' 元',
-    '人民元は' + rate.date + 'の欧州中央銀行の参考レート（1万円≒' + (rate.cny * 10000).toFixed(0) + '元）',
-    'CNY at the ECB reference rate of ' +
-      rate.date +
-      ' (¥10,000 ≈ CNY ' +
-      (rate.cny * 10000).toFixed(0) +
-      ')',
-  )
-
 type Item = Pick<Cost, 'code' | 'amount' | 'months' | 'confirmed' | 'label'>
 export type Ask = {
   key: 'keyMoney' | 'agencyFee' | 'keyExchange' | 'cleaning' | 'freeRent'

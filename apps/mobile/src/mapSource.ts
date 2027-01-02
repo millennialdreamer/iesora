@@ -14,7 +14,10 @@ export function mapDocument(url: string, endpoint: string) {
 export function mapSender(url: string, endpoint: string, loaded: boolean, android: boolean) {
   if (mapDocument(url, endpoint)) return true
   if (!loaded || !android) return false
-  if (endpoint === 'file:///android_asset/iesora-atlas.html')
+  if (
+    endpoint === 'file:///android_asset/iesora-atlas.html' ||
+    endpoint === 'file:///android_asset/iesora-studio.html'
+  )
     return url === 'null' || url === 'file://' || url === 'file:' || url === 'file:///'
   const host = /^https?:\/\/[^/]+/.exec(endpoint)?.[0]
   return !!host && (url === host || url === host + '/')

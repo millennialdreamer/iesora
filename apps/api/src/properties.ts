@@ -1,8 +1,11 @@
+import { roomEvidence } from './roomEvidence.js'
 import { around } from './around.js'
 import { z } from 'zod'
 import { Prisma, type Property, type PropertyStatus } from '@prisma/client'
 import {
   calculateItems,
+  cityPropertyId,
+  featuredCityNumbers,
   cardMoney,
   empty,
   enums,
@@ -52,6 +55,15 @@ export const live = {
   status: 'published',
   tags: { has: 'foreignerOk' },
   agent: { verifyStatus: 'approved', user: { status: 'active' } },
+} satisfies Prisma.PropertyWhereInput
+// Filter the old demo range at browse time only. Never delete a listing or break its saved records.
+export const onShelf = {
+  ...live,
+  OR: [
+    { id: { lt: cityPropertyId(0) } },
+    { id: { gt: cityPropertyId(8999) } },
+    { id: { in: featuredCityNumbers().map(cityPropertyId) } },
+  ],
 } satisfies Prisma.PropertyWhereInput
 export const withListing = {
   stations: { orderBy: { sort: 'asc' }, include: { station: true } },
@@ -148,7 +160,7 @@ async function schoolList(input: z.output<typeof schoolInput>, id?: string) {
       where: { id, type: input.type, prefecture: input.prefecture },
       orderBy: { nameZh: 'asc' },
     }),
-    db.property.findMany({ where: live, select: { lat: true, lng: true, firstSchoolId: true } }),
+    db.property.findMany({ where: onShelf, select: { lat: true, lng: true, firstSchoolId: true } }),
   ])
   const counted = schools
     .map((s) => ({ ...s, propertyCount: homes.filter((p) => nearSchool(p, s)).length }))
@@ -178,7 +190,7 @@ export async function listings(input: z.output<typeof filters>) {
   const schools = await db.school.findMany({ where: { id: { in: wanted } } })
   for (const id of wanted) found(schools.find((s) => s.id === id))
   const data = await db.property.findMany({
-    where: { ...live, agentId: input.agentId },
+    where: { ...onShelf, agentId: input.agentId },
     include: withListing,
     orderBy: [{ publishedAt: 'desc' }, { id: 'asc' }],
   })
@@ -292,7 +304,8 @@ route(
     // Use the same breakdown as the detail page so both map clients see the same totals.
     const { items } = info.costs
     const property = items.length ? { ...info.property, ...cardMoney(info.property, items) } : info.property
-    return { ...info, property, isFavorite }
+    const evidence = await roomEvidence(property.photos)
+    return { ...info, property: evidence ? { ...property, roomEvidence: evidence } : property, isFavorite }
   },
   'PropertyDetail',
 )

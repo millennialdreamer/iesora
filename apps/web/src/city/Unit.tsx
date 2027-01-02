@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, Check, Footprints, Link2, X } from 'lucide-react'
 import {
   facingAngle,
-  floorOf,
+  cityArt,
+  apartment,
+  planDrawing,
+  featuredCityNumbers,
   lineColor,
   pick,
-  roomName,
   sunHours,
   sunIn,
   yen,
@@ -137,7 +139,7 @@ export default function Unit({ id }: { id: number }) {
           <Photos id={id} lang={lang} />
           <div className="un-price">
             <SiteLink className="iv-primary" href={'/rent/' + cityPropertyId(id)}>
-              {l('查看房源与预约', '物件詳細・内見', 'Listing & visits')}
+              {l('室内 3D、详情与预约', '3D・物件詳細・内見', 'Interior 3D, listing & visits')}
             </SiteLink>
             <p>
               <b>{yen(h.monthly)}</b>
@@ -517,9 +519,12 @@ function Compare({ h, lang }: { h: CityHome; lang: Lang }) {
     let reach = 2000 / METRES,
       near: CityHome[] = []
     while (near.length < 25 && reach < 5000) {
-      near = world().homes.filter((o) => o.layout === h.layout && Math.hypot(o.x - h.x, o.y - h.y) < reach)
+      near = featuredCityNumbers()
+        .map((n) => world().homes[n]!)
+        .filter((o) => o.layout === h.layout && Math.hypot(o.x - h.x, o.y - h.y) < reach)
       reach *= 1.5
     }
+    if (!near.includes(h)) near.push(h)
     const per = near.map((o) => o.monthly / o.sqm).sort((a, b) => a - b),
       mid = per[per.length >> 1]!
     const rents = near.map((o) => o.monthly),
@@ -624,49 +629,21 @@ function Sun({ h, lang }: { h: CityHome; lang: Lang }) {
   )
 }
 function Plan({ h, lang }: { h: CityHome; lang: Lang }) {
-  const f = floorOf(layouts[h.layout]!, h.sqm),
-    top = f.balcony.h
+  const a = apartment({
+    id: cityPropertyId(h.id),
+    art: cityArt(h.id),
+    sizeSqm: h.sqm,
+    layout: layouts[h.layout]!,
+    floor: h.floor,
+    orientation: faces[h.face],
+    builtYear: h.built,
+  })
   return (
-    <svg className="un-plan" viewBox={`-0.15 -0.15 ${f.width + 0.3} ${f.depth + top + 0.3}`} role="img">
-      {[...f.rooms, f.balcony].map((x, i) => (
-        <g key={i}>
-          <rect x={x.x} y={x.y + top} width={x.w} height={x.h} data-room={x.key} />
-          <Label
-            at={[x.x + x.w / 2, x.y + top + x.h / 2]}
-            size={[x.w, x.h]}
-            name={roomName(x.key, lang)}
-            tall={f.depth + top}
-          />
-        </g>
-      ))}
-    </svg>
-  )
-}
-/** A room's name, as large as the room allows, with its size when there is space for a second line. */
-function Label({
-  at,
-  size: [w, h],
-  name,
-  tall,
-}: {
-  at: [number, number]
-  size: [number, number]
-  name: string
-  tall: number
-}) {
-  const wide = [...name].reduce((n, c) => n + (c > '\u2e80' ? 1 : 0.58), 0),
-    big = Math.min(tall / 21, (w * 0.88) / wide, h * 0.6),
-    two = h > big * 3.4 && w * h > 4
-  if (big < tall / 48) return null
-  return (
-    <text x={at[0]} y={at[1] + big * (two ? -0.2 : 0.36)} fontSize={big}>
-      {name}
-      {two && (
-        <tspan x={at[0]} dy="1.3em">
-          {Math.round(w * h * 10) / 10}㎡
-        </tspan>
-      )}
-    </text>
+    <img
+      className="un-plan"
+      src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(planDrawing(a, { lang }))}
+      alt={pick(lang)('模拟户型', '間取り例', 'Simulated plan')}
+    />
   )
 }
 function TripBar({ t, name, lang }: { t: Trip; name: string; lang: Lang }) {
@@ -814,8 +791,9 @@ function Alike({ h, lang, want }: { h: CityHome; lang: Lang; want: Want }) {
   const l = pick(lang)
   const list = useMemo(
     () =>
-      world()
-        .homes.filter((o) => o.id !== h.id && Math.abs(o.layout - h.layout) < 2)
+      featuredCityNumbers()
+        .map((n) => world().homes[n]!)
+        .filter((o) => o.id !== h.id && Math.abs(o.layout - h.layout) < 2)
         .map((o) => ({
           o,
           d: Math.hypot(o.x - h.x, o.y - h.y) / 260 + Math.abs(o.monthly - h.monthly) / 9000,

@@ -3,7 +3,7 @@ import { db } from '../apps/api/src/db'
 import { homes, agents, priceSheets, translation } from '../apps/web/src/experience/catalog'
 import { cityListing, cityBill, cityText } from '../apps/web/src/city/listing'
 import { world } from '../apps/web/src/city/world'
-import { cityNumber, type Property } from '@iesora/shared'
+import { featuredCityNumbers, cityNumber, type Property } from '@iesora/shared'
 import { rows } from '../apps/api/prisma/rooms'
 import type { Prisma } from '@prisma/client'
 async function seed() {
@@ -28,7 +28,7 @@ async function seed() {
       const known = new Set((await tx.property.findMany({ select: { id: true } })).map((p) => p.id))
       const catalog = [
         ...homes.slice(rows.length),
-        ...world().homes.map((h) => cityListing(h.id, agents, now)),
+        ...featuredCityNumbers().map((n) => cityListing(n, agents, now)),
       ].filter((p) => !known.has(p.id))
       console.log('V3 new homes:', catalog.length)
       const stops = new Map(catalog.flatMap((h) => h.stations.map(({ station: s }) => [s.id, s] as const)))

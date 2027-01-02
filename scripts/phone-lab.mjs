@@ -216,7 +216,7 @@ async function serve(test) {
         const path = req.url.slice(prefix.length)
         const route = path.split('?')[0]
         if (
-          !/^\/api\/v1\/(?:health|i18n|lab|agents|applications|auth|contracts|discovery|files|me|media|notifications|objects|partner|properties|rates|reports|roommates|schools|shared|stations|system|threads|translations|users|viewings)(?:\/[\w-]+)*$/.test(
+          !/^\/api\/v1\/(?:health|i18n|lab|agents|applications|auth|contracts|discovery|files|me|media|notifications|objects|partner|properties|reports|roommates|schools|shared|stations|system|threads|translations|users|viewings)(?:\/[\w-]+)*$/.test(
             route,
           )
         )

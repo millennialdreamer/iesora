@@ -195,6 +195,7 @@ export function createHistory(storage: Storage, language: () => Lang) {
     toggle: (id: string) => {
       home(id)
       save({ saved: state.saved.includes(id) ? state.saved.filter((x) => x !== id) : [id, ...state.saved] })
+      return !temporary && state.saved.includes(id)
     },
     apply: (id: string, date: string, people: number) => {
       const p = home(id),

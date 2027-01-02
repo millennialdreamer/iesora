@@ -25,13 +25,14 @@ check(
   !files.some((name) => /(^|\/)(\.env($|\.)|\.git\/)|\.(p12|p8|jks|keystore|pem|map)$/i.test(name)),
   'Private or development file embedded',
 )
-for (const name of ['iesora-atlas.html', 'iesora-notices.txt']) {
+for (const name of ['iesora-atlas.html', 'iesora-studio.html', 'iesora-notices.txt']) {
   const expected = readFileSync(join(root, '.local/mobile-assets', name))
   check(expected.equals(read((apk ? 'assets/' : '') + name)), 'Wrong or missing ' + name)
 }
 const bundle = read(apk ? 'assets/index.android.bundle' : 'main.jsbundle')
 check(bundle.subarray(0, 8).toString('hex') === 'c61fbc03c103191f', 'Hermes Release bytecode required')
 check(bundle.includes('iesora-atlas.html'), 'Packaged map is not referenced')
+check(bundle.includes('iesora-studio.html'), 'Packaged room is not referenced')
 const internal = expo.ios.bundleIdentifier === 'app.iesora.internal'
 const experience = process.env.EXPO_PUBLIC_EDITION === 'experience'
 if (internal || experience) {

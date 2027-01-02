@@ -161,7 +161,7 @@ function FrontA({ ask, homes }: Props) {
       <div className="lk-strip">
         {varied(homes.slice(4), 4).map((p) => (
           <SiteLink key={p.id} href={'/rent/' + p.id}>
-            <SunRoom orientation={p.orientation} plain />
+            <SunRoom p={p} plain />
             <span>
               {p.title}
               <b>{yen(p.monthly)}</b>

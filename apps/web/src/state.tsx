@@ -46,7 +46,7 @@ export type Shell = {
   update: () => void
   revision: number
   favoriteIds: Set<string>
-  toggleFavorite: (p: Property) => Promise<void>
+  toggleFavorite: (p: Property) => Promise<void | boolean>
   requireTenant: (adult?: boolean) => boolean
 }
 // Fast Refresh can update a consumer before its provider when the shared package rebuilds.

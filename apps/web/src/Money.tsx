@@ -8,29 +8,25 @@ import {
   jstDate,
   negotiable,
   pick,
-  rateText,
   savingStars,
   starsText,
   stayCost,
   stayDefaults,
   yen,
-  yuanText,
   type Ask,
   type Breakdown,
   type Property,
 } from '@iesora/shared'
-import { Dialog, useData, useShell } from './state'
+import { Dialog, useShell } from './state'
 
 const spans = [12, 24, 48]
-/** What living here really costs: a stay, the first partial month, yuan, and what can be asked for. */
+/** What living here really costs: a stay, the first partial month, and what can be asked for. */
 export function MoneyPlan({ p, fees }: { p: Property; fees: Breakdown }) {
   const { lang } = useShell()
   const l = pick(lang)
   const [months, stay] = useState(12)
   const [date, enter] = useState(p.availableFrom?.slice(0, 10) ?? '')
   const [asking, ask] = useState(false)
-  const rate = useData('rate', (a) => a.rate())
-  const cny = (n: number) => rate.data && <small className="cny">{yuanText(n, rate.data, lang)}</small>
   const cost = stayCost(p, fees.items, months)
   const stars = savingStars(fees.items)
   const first = date ? firstMonth(p, date) : undefined
@@ -44,6 +40,9 @@ export function MoneyPlan({ p, fees }: { p: Property; fees: Breakdown }) {
   if (!fees.items.length) return null
   return (
     <div className="plan">
+      <div className="small muted">
+        {l('金额均为日元', '金額はすべて円表示です', 'All amounts in Japanese yen (JPY)')}
+      </div>
       <div className="plan-head">
         <h3>{l('住下来一共要多少', '住み続けた場合の総額', 'What a stay costs')}</h3>
         <div className="plan-span" role="group" aria-label={l('住多久', '居住期間', 'Length of stay')}>
@@ -56,7 +55,6 @@ export function MoneyPlan({ p, fees }: { p: Property; fees: Breakdown }) {
       </div>
       <p className="plan-total">
         <b>{yen(cost.average)}</b> / {l('月（平均）', '月（平均）', 'month on average')}
-        {cny(cost.average)}
       </p>
       <div className="plan-bar" aria-hidden="true">
         {parts.map(([k, n], i) => n > 0 && <i key={k} data-n={i} style={{ flexGrow: n }} />)}
@@ -76,9 +74,7 @@ export function MoneyPlan({ p, fees }: { p: Property; fees: Breakdown }) {
         )}
         <div className="kv total">
           <dt>{l('总共', '合計', 'Total')}</dt>
-          <dd>
-            {yen(cost.total)} {cny(cost.total)}
-          </dd>
+          <dd>{yen(cost.total)}</dd>
         </div>
       </dl>
       {cost.deposit > 0 && (
@@ -146,7 +142,6 @@ export function MoneyPlan({ p, fees }: { p: Property; fees: Breakdown }) {
         <HandCoins size={17} />
         {l('帮我写一段商量价钱的日文', '費用相談の文面を作る', 'Write a polite request in Japanese')}
       </button>
-      {rate.data && <p className="small muted">{rateText(rate.data, lang)}</p>}
       {asking && <AskSheet p={p} fees={fees} close={() => ask(false)} />}
     </div>
   )

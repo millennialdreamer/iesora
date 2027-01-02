@@ -58,7 +58,7 @@ import './looks/unit.css'
 import { unitId } from './city/unitId'
 import './explore/iesora.css'
 const CityEntry = lazy(() => import('./city/CityEntry'))
-const Unit = lazy(() => import('./city/Unit'))
+const Unit = lazy(() => import('./city/UnitEntry'))
 const Rentals = lazy(() => import('./atlas/AtlasPage'))
 const Workspace = lazy(() => import('./Workspace'))
 const Lease = lazy(() => import('./Lease'))
@@ -466,7 +466,7 @@ export function App() {
     return true
   }
   async function toggleFavorite(p: Property) {
-    if (!requireTenant() || pending.current.has(p.id)) return
+    if (!requireTenant() || pending.current.has(p.id)) return false
     pending.current.add(p.id)
     try {
       const { isFavorite } = await api.favorite(p.id, !favoriteIds.has(p.id))
@@ -477,11 +477,13 @@ export function App() {
         return next
       })
       if (page === 'me') update()
+      return isFavorite
     } catch (e) {
       toast(errorMessage(e, lang))
     } finally {
       pending.current.delete(p.id)
     }
+    return false
   }
   const ctx: Shell = {
     api,

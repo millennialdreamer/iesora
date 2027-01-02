@@ -12,7 +12,7 @@ import { AtlasCompare } from '../atlas/AtlasCompare'
 import AtlasPage from '../atlas/AtlasPage'
 import { Agents, Article, Schools } from '../Rentals'
 import { Home, Homes } from '../Home'
-import { agents, homes, sampleApi, schools, sampleHome } from './catalog'
+import { agents, samples, sampleApi, schools, sampleHome } from './catalog'
 import { sharePath, useDevice } from './local'
 import { DevicePage, FeeView, Listing, ShareSheet } from './interactions'
 import '../styles.css'
@@ -29,7 +29,7 @@ import '../looks/unit.css'
 import '../explore/iesora.css'
 import '../explore/messages.css'
 const CityEntry = lazy(() => import('../city/CityEntry'))
-const Unit = lazy(() => import('../city/Unit'))
+const Unit = lazy(() => import('../city/UnitEntry'))
 
 const noop = () => {}
 export function Experience() {
@@ -99,6 +99,7 @@ export function Experience() {
             ? l('已取消收藏', '保存を解除', 'Removed from saved')
             : l('已收藏到本机', 'この端末に保存', 'Saved on this device'),
       )
+      return stored && !found
     },
   }
   useEffect(() => {
@@ -138,7 +139,7 @@ export function Experience() {
     if (!location.hash) window.scrollTo(0, 0)
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang
     document.title =
-      (listing?.title ?? (page === '/compare' ? c.compareTitle : c.find)) + ' · 住晴 Iesora 3.0'
+      (listing?.title ?? (page === '/compare' ? c.compareTitle : c.find)) + ' · 住晴 Iesora 3.1'
   }, [page, lang, listing])
   const content =
     page === '/' || page === '/explore' || page === '/me/favorites' || page === '/me/history' ? (
@@ -204,7 +205,7 @@ export function Experience() {
         </p>
         <p className="small muted">{creditNote[lang]}</p>
         {!agent.reviewCount && <p className="note">{noReviews[lang]}</p>}
-        <Homes items={homes.filter((h) => h.agentId === agent.id)} />
+        <Homes items={samples().homes.filter((h) => h.agentId === agent.id)} />
       </div>
     ) : (section === 'guide' && guideSlugs.includes(id ?? '')) || page === '/rental-statement' ? (
       <Article page={section!} slug={id ?? ''} />

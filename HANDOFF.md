@@ -2,14 +2,20 @@
 
 接手先读 [AGENTS.md](AGENTS.md)，里面有现状、常用命令和规矩。负责人定过的事在 [docs/direction.md](docs/direction.md)。本页讲怎么运行、业务规则和代码位置。
 
-**先看 [3.0 截图和双端验收](docs/v3.md)。** 从 [源码仓库](https://github.com/millennialdreamer/iesora) 获取 Web、Expo、API、数据库迁移和测试。[公开体验站](https://millennialdreamer.github.io/iesora-campus/) 仅发布浏览器使用的静态文件。
+**先看 [3.1 户型、照片和布置](docs/room-studio.md) 与 [双端验收](docs/v3.md)。** 从 [源码仓库](https://github.com/millennialdreamer/iesora) 获取 Web、Expo、API、数据库迁移和测试。[公开体验站](https://millennialdreamer.github.io/iesora-campus/) 仅发布浏览器使用的静态文件。
 
-## 原生 3.0.1
+## 原生 3.1.0
 
-- [安卓体验 APK 与校验文件](https://github.com/millennialdreamer/iesora/releases/tag/v3.0.1) 对外分发。仅测试样例，首次打开无需电脑。公开源码仓库不会自动更新两个网页站点。
-- [手机安装与构建](docs/mobile-install.md) 说明两套标识、版本变量、地图和 TestFlight 交接。iOS 两套工程已通过未签名的设备编译。仍需付费开发者团队签名和上传。
+- [安卓体验 APK 与校验文件](https://github.com/millennialdreamer/iesora/releases/tag/v3.1.0) 对外分发。仅测试样例，首次打开无需电脑。公开源码仓库不会自动更新两个网页站点。
+- [手机安装与构建](docs/mobile-install.md) 说明两套标识、版本变量、地图和 TestFlight 交接。iOS 两套工程均通过个人团队设备构建。更换个人签名设备时先确认团队与标识。TestFlight 仍需付费开发者团队签名和上传。
 - 内测入口由 Mac 使用者手动打开。按 [启动说明](docs/mobile-install.md#已有内测包时) 配对后，选择租客或测试中介。账号和配对信息不得嵌进源码或公开体验包。
-- 每次发布分别检查 Hermes 入口、签名、应用标识、地图、照片、字体和内测证书范围。更新 APK 必须沿用各自原签名，构建号须大于 30101。
+- 每次发布分别检查 Hermes 入口、签名、应用标识、地图、房间渲染器、照片、字体和内测证书范围。更新 APK 必须沿用各自原签名，构建号须大于 30110。
+
+## 3.1 最短验证路径
+
+打开 [0547 直达页](https://millennialdreamer.github.io/iesora-campus/listing/?id=1e503000-0000-4000-8000-000000000547&studio=1)，在室内模式切换对照图和阳台，按时间轴比较采光。从平面图量墙、添加家具、接插线板，试「雨夜台灯」，保存后重新进房。查看 [布置说明](docs/room-studio.md) 和 [自动化测试](scripts/studio.test.ts)。修改共享代码后重新运行 `npm run shared`。重新打包手机前执行 `npm run native:verify`，更新离线地图和 3D 文件。
+
+全新开发库和公开体验版为 1,000 套模拟样例。保留现有开发库中已交易、下架及旧编号记录。3.1 无新迁移，不能为对齐计数而清库。正式房源照片从授权的站内预览提取颜色、隔断和开窗信息。所有推断值都应现场核实。
 
 ## 拿到工程先做什么
 

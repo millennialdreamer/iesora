@@ -1,0 +1,135 @@
+.rs-strip {
+  margin: 13px 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rs-strip .iv-more {
+  font-size: 13px;
+  gap: 5px;
+}
+.rs-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 15px;
+  background: var(--brand, #0d604d);
+  color: white;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.rs-strip button.rs-entry {
+  background: #125d4b;
+  color: #fff;
+}
+.rs-strip button.rs-entry:hover {
+  background: #0a4e3f;
+}
+.rs-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 18000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--panel, #fcfbf6);
+  color: var(--ink);
+}
+.rs {
+  padding: 29px 0 36px;
+  border-top: 1px solid var(--line);
+}
+.rs h2 {
+  margin: 0 0 22px;
+}
+.rs-grid {
+  display: grid;
+  gap: 26px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+}
+.rs-blueprint {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  overflow: hidden;
+  background: var(--panel);
+  cursor: pointer;
+  padding: 0;
+}
+.rs-blueprint img {
+  width: 100%;
+  display: block;
+  aspect-ratio: 1;
+}
+.rs-blueprint svg {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  color: var(--teal);
+}
+.rs-side {
+  display: grid;
+  gap: 14px;
+}
+.rs-side h3,
+.rs-side p {
+  margin: 0;
+}
+.rs-side p {
+  font-size: 14px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.rs-side small {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.rs-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rs-choices .chip {
+  font-size: 12px;
+  padding: 6px 12px;
+}
+.lk-sunplan .studio-now {
+  width: fit-content;
+  font-size: 14px;
+}
+@media (max-width: 720px) {
+  .rs-grid {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .rs-blueprint {
+    max-width: 395px;
+    width: 100%;
+    justify-self: center;
+  }
+  .rs-strip {
+    margin: 12px 0;
+    gap: 7px;
+  }
+  .rs-strip .iv-more {
+    font-size: 12px;
+  }
+  .rs-strip button.rs-entry {
+    font-size: 13px;
+    padding: 10px 13px;
+    gap: 5px;
+  }
+  .lk-sunplan .studio-now {
+    width: 100%;
+  }
+}

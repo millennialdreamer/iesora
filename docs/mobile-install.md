@@ -1,22 +1,24 @@
-# 住晴 3.0.1 手机安装与开发交接
+# 住晴 3.1.0 手机安装与开发交接
 
-[安卓体验版 APK](https://github.com/millennialdreamer/iesora/releases/download/v3.0.1/Iesora-3.0.1-experience.apk) · [GitHub Release 与校验文件](https://github.com/millennialdreamer/iesora/releases/tag/v3.0.1)
+[安卓体验版 APK](https://github.com/millennialdreamer/iesora/releases/download/v3.1.0/Iesora-3.1.0-experience.apk) · [GitHub Release 与校验文件](https://github.com/millennialdreamer/iesora/releases/tag/v3.1.0)
 
 | 版本 | 手机里的名称 | 两端应用标识 | 数据与使用范围 |
 | --- | --- | --- | --- |
-| 独立体验 | 住晴体验 Iesora | `app.iesora.demo` | 免登录。9,272 套虚构房源和 49 所学校随包提供。消息为本机自动回复，预约和申请仅保存到当前设备，不会发给中介，不会留房。 |
+| 独立体验 | 住晴体验 Iesora | `app.iesora.demo` | 免登录。1,000 套虚构房源和 49 所学校随包提供。消息为本机自动回复，预约和申请仅保存到当前设备，不会发给中介，不会留房。 |
 | 本机内测 | 住晴内测 Iesora | `app.iesora.internal` | 先配对 Mac，再选测试租客或三个中介之一。业务请求写入本机 PostgreSQL。只在受信任的小范围内使用，不公开分发。 |
 
-两个包可以共存，收藏、会话和账号状态相互隔离。版本号 3.0.1，构建号 30101。iOS 交付的是 Xcode 工程和未签名的设备构建。暂时没有 TestFlight 邀请。
+两个包可以共存，收藏、会话和账号状态相互隔离。版本号 3.1.0，构建号 30110。表中为标准工程标识，个人团队直装可能使用独立后缀。iPhone 直装须沿用该设备的原团队和原 Bundle ID，禁止先卸载。签名有效期以设备配置为准。暂无 TestFlight 邀请。
 
 ## 手机上怎么用
 
-1. 在安卓手机浏览器打开上面的 APK，下载后点文件安装。如果系统要求允许来自该浏览器的安装，只对可信的来源临时开启，用完可关闭。设备需满足 Android 7.0 或更高版本及厂商的安装策略。可在电脑用 `shasum -a 256 -c Iesora-3.0.1-experience.apk.sha256` 对照下载内容。[Android 官方分发说明](https://developer.android.com/distribute/marketing-tools/alternative-distribution)
+1. 在安卓手机浏览器打开上面的 APK，下载后点文件安装。如果系统要求允许来自该浏览器的安装，只对可信的来源临时开启，用完可关闭。设备需满足 Android 7.0 或更高版本及厂商的安装策略。可在电脑用 `shasum -a 256 -c Iesora-3.1.0-experience.apk.sha256` 对照下载内容。[Android 官方分发说明](https://developer.android.com/distribute/marketing-tools/alternative-distribution)
 2. 打开「住晴体验」，点首页的心形收藏一套房，再从「我的」打开收藏地图。地图上的「月支出」「入住费用」和「自定义」共用同一组房源。选「免礼金」暂时只显示匹配结果，切回费用就能恢复。
 3. 在房源详情点「咨询房源」，试用常见问题和「预约看房」。体验版预约只保留时段、方式和联系渠道，不保存填写的联系值。聊天文本会留在本机，请勿输入真实资料。「我的」可清除体验记录。
 4. 查看费用不会提交。租房申请还要核对资料并在下一页确认。内测服务器支持多人同时申请和审核，只有一份进入待签约。中介手工标记后需租客确认，成交只计一次。
 
-首页、房源、消息和个人页使用 React Native。地图由系统 WebView 加载包内 Leaflet。内含 41 份东京底图瓦片、118 张样例图、字体和地图署名文件。离线可看东京基础底图、房源标记和费用。高倍率街道细节和防灾图层需网络，会向相应地图服务请求瓦片。无需 Expo Go、Metro 或网页开发服务器。地图数据和字体许可见 [第三方声明](../apps/web/public/licenses.txt)。
+5. 在详情进入「3D 看房与布置」，查看分户日照、参考图、全屋和室内视角。试摆家具、调整窗帘与灯光后保存。详见[房间指南](room-studio.md)。
+
+首页、房源、消息和个人页使用 React Native。地图和房间由系统 WebView 分别加载包内 Leaflet 和 Three.js。系统 WebView 缺少 WebGL 2 时可继续使用平面布置。内含 41 份东京底图瓦片、118 张样例图、字体和地图署名文件。离线可看东京基础底图、房源标记和费用。高倍率街道细节和防灾图层需网络，会向相应地图服务请求瓦片。无需 Expo Go、Metro 或网页开发服务器。地图数据和字体许可见 [第三方声明](../apps/web/public/licenses.txt)。
 
 ## 已有内测包时
 
@@ -61,7 +63,7 @@ npm run native:verify
 (cd apps/mobile/android && ./gradlew --max-workers=2 :app:createBundleReleaseJsAndAssets --rerun :app:assembleRelease)
 tools="$ANDROID_HOME/build-tools/36.0.0"
 src=apps/mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
-out="release/android/Iesora-3.0.1-$EXPO_PUBLIC_EDITION.apk"
+out="release/android/Iesora-3.1.0-$EXPO_PUBLIC_EDITION.apk"
 mkdir -p release/android
 "$tools/zipalign" -P 16 -f 4 "$src" "$out.aligned"
 "$tools/apksigner" sign --ks "$IESORA_KEYSTORE" --ks-key-alias "$IESORA_KEY_ALIAS" --out "$out" "$out.aligned"
@@ -73,7 +75,7 @@ npm run native:artifact -- "$out"
 
 ### iPhone 和 TestFlight
 
-需要 macOS、Xcode 和 CocoaPods。使用本轮交接的工程压缩包时，先解压，在工程根目录执行 `./scripts/dev/prepare-ios.command` 安装依赖和 Pods。工程已经预生成，无需重新运行 Expo 预生成。若从源码按上节生成，可直接执行下面的编译步骤。
+需要 macOS、Xcode 和 CocoaPods。3.1 从当前源码分别预生成两套工程，旧压缩包对应原版本。以下步骤用于不带开发签名的构建检查。
 
 ```sh
 (cd apps/mobile/ios && pod install)
@@ -89,6 +91,10 @@ npm run native:artifact -- .local/ios-build/Build/Products/Release-iphoneos/Ieso
 1. 用 Xcode 打开 `apps/mobile/ios/Iesora.xcworkspace`，选择正确的付费开发者团队和可用的 Bundle ID，检查签名、版本和构建号。项目标识尚需团队在 Apple 后台核实。如需修改标识，同步更新 Expo 配置，避免下一次预生成覆盖。
 2. 体验版和内测版各用自己的 App 记录和签名。确认隐私说明、测试资料、内容授权和出口合规答复后，选真实设备通用目标，执行 Product → Archive。在 Organizer 验证归档并上传到对应 App Store Connect 记录。
 3. 对外邀请只给独立体验版。完成 TestFlight 的处理、外部测试组设置和所需审核后再创建链接。内测版依赖指定 Mac，仅给同一可信网络中的指定测试人员。参见 [Apple 开发者账号](https://developer.apple.com/help/account/basics/about-your-developer-account) 和 [外部测试](https://developer.apple.com/help/app-store-connect/test-a-beta-version/invite-external-testers/)。
+
+### 个人设备直装
+
+本机在私有构建副本使用个人团队签名。直装、续签和更新前核对两个版本各自的应用标识、目标手机和签名配置，验证离线文件和内测证书范围。开发签名到期需重新签名安装。个人团队标识、设备信息、签名材料和内测配置不进入源码、安装页或公开 Release。
 
 ### 复验
 

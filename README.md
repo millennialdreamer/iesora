@@ -1,22 +1,32 @@
-# 住晴 Iesora 3.0
+# 住晴 Iesora 3.1
 
-**[下载 Android 3.0.1 独立体验版](https://github.com/millennialdreamer/iesora/releases/download/v3.0.1/Iesora-3.0.1-experience.apk)** · [校验文件](https://github.com/millennialdreamer/iesora/releases/tag/v3.0.1) · [Android 和 iOS 构建交接](docs/mobile-install.md)
+**[下载 Android 3.1.0 独立体验版](https://github.com/millennialdreamer/iesora/releases/download/v3.1.0/Iesora-3.1.0-experience.apk)** · [校验文件](https://github.com/millennialdreamer/iesora/releases/tag/v3.1.0) · [Android 和 iOS 构建交接](docs/mobile-install.md)
 
-免登录，内置 9,272 套样例。消息、预约、申请只在设备上演示。与 Mac 配对的内测版单独构建。iPhone 工程和未签名设备构建已准备，尚无 TestFlight 邀请。
+免登录，内置 1,000 套样例。消息、预约、申请只在设备上演示。与 Mac 配对的内测版单独构建。iPhone 可用开发团队签名后在授权设备上体验。暂无 TestFlight 邀请。
 
-**[打开住晴 3.0](https://millennialdreamer.github.io/iesora-campus/) · [直接试地图](https://millennialdreamer.github.io/iesora-campus/explore/) · [备用地图](https://iesora-campus.cris-john.chatgpt.site/explore/) · [手机界面、启动命令和双端验收](docs/v3.md)**
+**[打开住晴 3.1](https://millennialdreamer.github.io/iesora-campus/) · [直接试地图](https://millennialdreamer.github.io/iesora-campus/explore/) · [备用地图](https://iesora-campus.cris-john.chatgpt.site/explore/) · [手机界面、启动命令和双端验收](docs/v3.md)**
+
+**[直接打开 0547 的 3D 房间](https://millennialdreamer.github.io/iesora-campus/listing/?id=1e503000-0000-4000-8000-000000000547&studio=1) · [图纸、阳台、采光与布置指南](docs/room-studio.md)**
+
+全站用日元。打开房源可看分户平面图、按窗户模拟采光，在室内转动视角、试摆家具或看雨夜灯光。尺寸、层高、插座和窗外环境均为估算。样例共用 20 张室内主参考图。试用自己的图片时，在本机解析并只保存布置参数。
+
+<img src="docs/images/v31/whole.png" width="220" alt="全屋视角" /> <img src="docs/images/v31/compare.png" width="220" alt="卧室同图对照" /> <img src="docs/images/v31/night.png" width="220" alt="雨夜灯光" />
+
+<details><summary>3.0 推荐、地图和咨询界面</summary>
 
 <img src="docs/images/v3/feed.png" width="220" alt="手机推荐首页" /> <img src="docs/images/v3/highlight.png" width="220" alt="App 只看免礼金的房源" /> <img src="docs/images/v3/chat.png" width="220" alt="会话与专属报价样例" />
 
+</details>
+
 给在日留学生的租房 MVP。React SPA 与 Expo 客户端共用 Express、Prisma、PostgreSQL 和 `/api/v1`。租金由租客与中介处理。平台只向合作中介记录介绍费，初始不收费。
 
-开发库有 20 套基础样例、252 套校园扩展和 9,000 套城市样例，另有 3 家示例中介与 12 条咨询。房源、户型和交易均为虚构，房间与外观照片来自 Unsplash，标为「示例照片」。学校、车站坐标和电车线网含 Wikidata 数据，通学时间为估算。没有抓取或调用任何现有找房 App。
+开发库有 20 套基础样例、252 套校园扩展和 728 套城市样例，另有 3 家示例中介与 12 条咨询。房源、户型和交易均为虚构，房间与外观照片来自 Unsplash，标为「示例照片」。学校、车站坐标和电车线网含 Wikidata 数据，通学时间为估算。没有抓取或调用任何现有找房 App。
 
 ## 在线查看和接手
 
 **[打开找房地图](https://millennialdreamer.github.io/iesora-campus/explore/)** · [海外备用站](https://iesora-campus.cris-john.chatgpt.site/) · [扫码分享](docs/share-qr.png) · [接手先读](AGENTS.md) · [开发交接](HANDOFF.md) · [设计说明](docs/design.md) · [部署与回滚](docs/deployment.md)
 
-3.0 公众体验版免登录，支持中、日、英三语。9,272 套虚构示例支持推荐、筛选、地图、费用、收藏、比较和分享。公开站没有登录、后台接口或服务器收件箱，咨询和预约仅在浏览器中模拟。完整的租客、中介、管理员流程按下方步骤本地运行。
+3.1 公众体验版免登录，支持中、日、英三语。1,000 套虚构示例支持推荐、筛选、地图、费用、收藏、比较和分享。公开站没有登录、后台接口或服务器收件箱，咨询和预约仅在浏览器中模拟。完整的租客、中介、管理员流程按下方步骤本地运行。
 
 [![3.0 推荐首页与房源价格](docs/images/v3/web.png)](https://millennialdreamer.github.io/iesora-campus/)
 
@@ -111,7 +121,7 @@ npm run mobile
 
 Expo 开发终端可按 `i` 或 `a` 启动已安装的模拟器。iOS 模拟器使用 `127.0.0.1`，Android 模拟器默认用 `10.0.2.2`。普通 Expo 调试的 WebView 通过 Web 服务载入 Leaflet 页面。原生安装包已内置这张地图。Expo Web 可直接在浏览器查看。默认后端只监听回环地址。Android 真机 USB 调试可通过 `adb reverse tcp:4310 tcp:4310` 和 `adb reverse tcp:5173 tcp:5173`，再把 `apps/mobile/.env.example` 复制成同目录的 `.env`，使用其中的回环地址。调试 Metro 时同样转发 8082 端口。不要把带开发取码功能的 API 公开到局域网或互联网。
 
-3.0 新增两次迁移。现有桌面副本启动数据库后用 `npm run shared && npm run db:generate && npm run db:migrate && npm run db:catalog && npm run db:status`。两次 SQL 变更说明见 [3.0 迁移](docs/v3.md#实现与迁移)。开发种子只补缺，不会重写已存在的房源。
+3.1 沿用 3.0 迁移，不需要重置数据库。旧样例按原编号支持直达。现有桌面副本启动数据库后用 `npm run shared && npm run db:generate && npm run db:migrate && npm run db:catalog && npm run db:status`。两次 SQL 变更说明见 [3.0 迁移](docs/v3.md#实现与迁移)。开发种子只补缺，不会重写已存在的房源。
 
 `npm run setup` 创建隔离的 `.local/pgdata`、随机密码和 `apps/api/.env`，编译共享包、生成 Prisma Client、部署 SQL 迁移并写入样例。默认数据库只监听 `127.0.0.1:55439`。重复执行不会重灌样例。已有旧版自动管理数据库会改用单独的 `iesora_v1` schema，原 `public` 中的数据保留，不自动搬迁历史记录。
 
@@ -181,7 +191,7 @@ iesora/
 
 ## 4. 录入、运营和接口
 
-- **录入**　在 `/partner/properties/import` 贴文字或上传图纸，检查识别结果、缺失项和重复提示，再保存草稿。文字可试用「物件名：海风馆 月租 7.6万 管理費 4000 1K 23.6㎡ 早稲田 徒歩5分」。解析服务为桩，文字会退回规则识别，图片只返回演示值，不访问外部链接。没有人工审核不会发布。改已发布的标题、租金、管理费、面积、户型、车站或照片会回到审核队列。
+- **录入**　在 `/partner/properties/import` 贴文字或上传图纸，检查识别结果、缺失项和重复提示，再保存草稿。文字可试用「物件名：海风馆 月租 7.6万 管理費 4000 1K 23.6㎡ 早稲田 徒歩5分」。解析服务为桩，文字会退回规则识别，AI 填单对图片返回演示值。房源详情另有站内图纸和照片分析，用于估算房间布置。没有人工审核不会发布。改已发布的标题、租金、管理费、面积、户型、车站或照片会回到审核队列。
 - **中介房源表**　把[日文房源表](docs/partner/iesora-listing-sheet.xlsx)发给中介填写，存成 CSV 后在后台导入。填站名即可，不用编号；Excel 默认的日文编码也能读。「外国籍可」不是「可」的行不收。
 - **CSV**　在数据库启动后执行 `npm run csv:sample`，终端会输出一个含真实本地车站 UUID 的示例文件路径。文件为 UTF-8，最多 200 条、2 MB，`tags` 用竖线连接，`line` 是路线名称。也可将 `stations`、`photos`、`costItems` 作为转义后的 JSON 列传入。成功行单独保存为草稿，失败行返回行号和错误。
 - **文件**　先请求 `POST /files/presign`，按返回 URL 用匹配的 Content-Type 直传原始字节，再请求 `POST /files/{fileKey}/complete`。图片不超过 8 MB，PDF 不超过 10 MB。400/1200 像素 WebP 由服务端生成，不带原图 EXIF。合同、证据、执照与聊天附件需要权限，`GET /files/{fileKey}/url` 生成 5 分钟临时链接。

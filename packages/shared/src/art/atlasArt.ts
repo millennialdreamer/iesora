@@ -1,5 +1,4 @@
 import { roomArt } from './room.js'
-import type { Property } from '../domain.js'
 // The same original illustrations as the design study. No listing text becomes XML.
 const repeat = (n: number, fn: (index: number) => string) =>
   Array.from({ length: n }, (_, i) => fn(i)).join('')
@@ -49,41 +48,23 @@ ${[14, 47, 91, 557, 589, 618, 154, 423].map((x, i) => `<g transform="translate($
 <path d="M0 343l187-10m248-25 222 2" stroke="#efe4d3" stroke-width="9"/>
 <path d="M253 344l118-9v28l-119 11Z" fill="#a8846a"/>
 </svg>`
-const plan = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420">
-<rect width="640" height="420" fill="#f0eee8"/>
-<g transform="translate(66 48)">
-<path d="M380 24h129v272H380Z" fill="#e2e7df" stroke="#78918d" stroke-width="5"/>
-<path d="M411 30v261" stroke="#416565" stroke-width="8"/>
-<g stroke="#304744" stroke-width="8" stroke-linejoin="round">
-<rect x="0" y="0" width="440" height="320" fill="#fff4d7"/>
-<rect x="2" y="2" width="125" height="134" fill="#d4e6ea"/>
-<rect x="2" y="233" width="136" height="86" fill="#ebe7de"/>
-<path d="M0 142v84M21 139h74M137 311v-69" stroke="#f8eedd" stroke-width="11"/>
-</g>
-<g stroke="#7596a3" stroke-width="3" fill="#faffff"><rect x="11" y="12" width="50" height="98" rx="13"/><circle cx="48" cy="22" r="4"/><ellipse cx="99" cy="49" rx="14" ry="21"/><rect x="79" y="16" width="38" height="14"/><rect x="83" y="76" width="36" height="36" rx="10"/></g>
-<g stroke="#6c7c77" stroke-width="3" fill="none"><path d="M0 225h78q0-59-78-78M98 136v74q-58 0-71-74M137 308h-10V245h10M30 245v62M59 245v62M89 245v62"/>
-<path d="M151 314h110V267H151Z" fill="#d7e2df"/>
-<circle cx="240" cy="289" r="12"/><circle cx="240" cy="289" r="8"/><rect x="158" y="273" width="46" height="32" rx="4" fill="#f8faf7"/></g>
-<path d="M437 44v217" stroke="#fff" stroke-width="13"/><path d="M435 44v210m9 9V56" stroke="#729b9e" stroke-width="3"/>
-<g font-family="PingFang SC,sans-serif" text-anchor="middle" fill="#556967">
-<text x="278" y="146" font-size="33" font-weight="650">1R</text>
-<text x="469" y="178" transform="rotate(90 469 178)" font-size="21">BALCONY</text>
-</g></g></svg>`
-
-export function atlasArt(p: Pick<Property, 'art' | 'layout'>): {
+import { apartment, type RoomInput } from '../studio/plan.js'
+import { planDrawing } from '../studio/drawing.js'
+export function atlasArt(p: RoomInput): {
   kind: 'room' | 'building' | 'plan'
   svg: string
 } {
   // A listing without photos shows a plan, never an invented room.
-  if (!p.art || (p.layout === '1R' && p.art % 2 === 0)) return { kind: 'plan', svg: plan }
+  if (!p.art || (p.layout === '1R' && p.art % 2 === 0))
+    return { kind: 'plan', svg: planDrawing(apartment(p)) }
   if (p.art % 5 === 0) return { kind: 'building', svg: exterior }
   return { kind: 'room', svg: roomArt(p.art) }
 }
 
 /** Swipe order: the usual cover first, then the remaining views. */
-export function homeGallery(p: Pick<Property, 'art' | 'layout'>) {
+export function homeGallery(p: RoomInput) {
   const cover = atlasArt(p)
-  const named = plan.replace('>1R<', '>' + p.layout.replace(/[^\w]/g, '') + '<')
+  const named = cover.kind === 'plan' ? cover.svg : planDrawing(apartment(p))
   if (!p.art) return [{ kind: 'plan' as const, svg: named }]
   const views = [
     { kind: 'room' as const, svg: roomArt(p.art) },

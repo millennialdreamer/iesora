@@ -1,7 +1,7 @@
 const { IOSConfig, withXcodeProject, withAppBuildGradle } = require('expo/config-plugins')
 const { mkdirSync, copyFileSync, existsSync, readFileSync, writeFileSync } = require('node:fs')
 const { dirname, join } = require('node:path')
-const resources = ['iesora-atlas.html', 'iesora-notices.txt']
+const resources = ['iesora-atlas.html', 'iesora-studio.html', 'iesora-notices.txt']
 
 function install(root, directory, name) {
   const destination = join(directory, name)

@@ -51,7 +51,7 @@ const plugin: PluginCreator<void> = () => ({
   postcssPlugin: 'iesora-tones',
   Once(root) {
     const file = root.source?.input.file ?? ''
-    if (file.includes('node_modules') || file.includes('/looks/')) return
+    if (file.includes('node_modules') || file.includes('/looks/') || file.includes('/studio/')) return
     root.walkRules((rule: Rule) => {
       // Text over a photo sits on its own dark glass. It stays white in every appearance.
       const glass = rule.nodes.some(

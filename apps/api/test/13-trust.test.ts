@@ -1,8 +1,8 @@
+import sharp from 'sharp'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { access, call, db, get, post, upload } from './helpers.js'
 import { refreshReplies } from '../src/trust.js'
-import { adapters } from '../src/services.js'
 import { day } from '../src/core.js'
 import { mergeSame, suspicionText } from '@iesora/shared'
 
@@ -14,20 +14,8 @@ const agent = await access('agent1'),
 const put = (path: string, body: unknown, token: string, status?: number) =>
   call('PUT', path, body, token, status)
 
-test('Exchange rate · one lookup is reused, and a failed source never invents a number', async () => {
-  let calls = 0
-  adapters.cnyRate = async () => {
-    calls++
-    throw Error('offline')
-  }
-  await get('/rates/cny', undefined, 503)
-  adapters.cnyRate = async () => {
-    calls++
-    return { cny: 0.041, date: '2026-12-31' }
-  }
-  assert.deepEqual(await get('/rates/cny'), { cny: 0.041, date: '2026-12-31' })
-  await get('/rates/cny')
-  assert.equal(calls, 2)
+test('Costs use JPY only, and no exchange-rate endpoint remains', async () => {
+  await get('/rates/cny', undefined, 404)
 })
 
 test('Reply speed · the median is shown only after five questions, and silence counts against it', async () => {
@@ -240,4 +228,46 @@ test('Photo rooms · the agent names the room and adds a furnished twin from the
   const seen = (await get('/properties/' + p.id)).property.photos[0]
   assert.equal(seen.room, 'main')
   assert.ok(seen.stagedUrl.includes(staged))
+})
+
+test('Photo refresh reads the owned plan and room thumbnails and forgets removed media', async () => {
+  const p = await db.property.findFirstOrThrow({
+    where: { status: 'published', agent: { user: { email: 'agent1@example.test' } } },
+  })
+  const png = async (content: string) =>
+    sharp(
+      Buffer.from('<svg width="400" height="320" xmlns="http://www.w3.org/2000/svg">' + content + '</svg>'),
+    )
+      .png()
+      .toBuffer()
+  const sheet = await png(
+    '<rect width="400" height="320" fill="white"/><path d="M 25 25 H 375 V 295 H 25 Z M 184 24 V 294 M 26 152 H 375" stroke="black" stroke-width="5" fill="none"/>',
+  )
+  const scene = await png(
+    '<rect width="400" height="320" fill="#cfb79f"/><rect x="42" y="24" width="155" height="176" fill="white"/><rect y="240" width="400" height="80" fill="#894639"/>',
+  )
+  const plan = await upload(agent, 'property', sheet)
+  const bed = await upload(agent, 'property', scene)
+  const balcony = await upload(agent, 'property', scene)
+  const url = '/properties/' + p.id
+  const refresh = async (photos: object[]) => {
+    await call('PATCH', url, { photos }, agent)
+    await db.property.update({ where: { id: p.id }, data: { status: 'published' } })
+    return (await get(url)).property
+  }
+  const read = await refresh([
+    { fileKey: plan.fileKey, kind: 'floorplan' },
+    { fileKey: bed.fileKey, kind: 'photo', room: 'bed' },
+    { fileKey: balcony.fileKey, kind: 'photo', room: 'balcony' },
+  ])
+  assert.equal(read.roomEvidence.plan.cuts.length, 2)
+  assert.equal(read.roomEvidence.bed.zone, 'bed')
+  assert.ok(read.roomEvidence.bed.width > 0.3)
+  assert.notEqual(read.roomEvidence.bed.wall, read.roomEvidence.bed.floor)
+  assert.ok(read.roomEvidence.balcony.rail)
+  assert.ok(!JSON.stringify(read.roomEvidence).includes('base64'))
+  const changed = await refresh([{ fileKey: bed.fileKey, kind: 'photo', room: 'living' }])
+  assert.equal(changed.roomEvidence.bed, undefined)
+  assert.equal(changed.roomEvidence.plan, undefined)
+  assert.equal(changed.roomEvidence.living.zone, 'living')
 })

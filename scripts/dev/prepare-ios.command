@@ -12,6 +12,7 @@ export EXPO_PUBLIC_EDITION="$(sed -n 's/^export EXPO_PUBLIC_EDITION=//p' "$base/
 export EXPO_PUBLIC_PACKAGED_MAP=1
 if [[ ! -d node_modules ]];then npm ci --no-audit --no-fund;fi
 npm run shared
+cmp .local/mobile-assets/iesora-studio.html "$base/Iesora/iesora-studio.html"
 cmp .local/mobile-assets/iesora-atlas.html "$base/Iesora/iesora-atlas.html"
 if [[ "$EXPO_PUBLIC_EDITION" == internal ]];then
   cmp .local/mobile-lab/iesora-lab.cer "$base/Iesora/iesora-lab.cer"

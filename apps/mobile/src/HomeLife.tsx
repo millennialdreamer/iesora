@@ -17,7 +17,6 @@ import {
   noteMarks,
   pick,
   placeKinds,
-  rateText,
   rentLevel,
   rentLevelText,
   savingStars,
@@ -25,7 +24,6 @@ import {
   stayCost,
   stayDefaults,
   yen,
-  yuanText,
   type Ask,
   type Breakdown,
   type Note,
@@ -65,11 +63,9 @@ export function MoneyPlan({ p, fees }: { p: Property; fees: Breakdown }) {
   const [months, stay] = useState(12)
   const [date, enter] = useState(p.availableFrom?.slice(0, 10) ?? '')
   const [asking, ask] = useState(false)
-  const rate = useLoad('rate', (a) => a.rate())
   if (!fees.items.length) return null
   const cost = stayCost(p, fees.items, months)
   const stars = savingStars(fees.items)
-  const cny = (n: number) => (rate.data ? '  ' + yuanText(n, rate.data, lang) : '')
   const first = /^\d{4}-\d\d-\d\d$/.test(date) && Date.parse(date) ? firstMonth(p, date) : undefined
   const rows = [
     [l('房租和管理费', '家賃・管理費', 'Rent and management'), cost.rent],
@@ -80,6 +76,9 @@ export function MoneyPlan({ p, fees }: { p: Property; fees: Breakdown }) {
   ] as const
   return (
     <View style={ui.box}>
+      <Text style={ui.muted}>
+        {l('金额均为日元', '金額はすべて円表示です', 'All amounts in Japanese yen (JPY)')}
+      </Text>
       <Text style={ui.h3}>{l('住下来一共要多少', '住み続けた場合の総額', 'What a stay costs')}</Text>
       <View style={ui.row}>
         {[12, 24, 48].map((n) => (
@@ -94,7 +93,6 @@ export function MoneyPlan({ p, fees }: { p: Property; fees: Breakdown }) {
       <Text style={ui.muted}>
         <Text style={ui.price}>{yen(cost.average)}</Text> /{' '}
         {l('月（平均）', '月（平均）', 'month on average')}
-        {cny(cost.average)}
       </Text>
       <View style={{ flexDirection: 'row', height: 9, borderRadius: 5, overflow: 'hidden', gap: 2 }}>
         {rows.map(
@@ -103,9 +101,6 @@ export function MoneyPlan({ p, fees }: { p: Property; fees: Breakdown }) {
       </View>
       {rows.map(([k, n]) => n > 0 && <Pair key={k} label={k} value={yen(n)} />)}
       <Pair bold label={l('总共', '合計', 'Total')} value={yen(cost.total)} />
-      {!!cny(cost.total) && (
-        <Text style={[ui.muted, { textAlign: 'right' }]}>{cny(cost.total).trim()}</Text>
-      )}
       {cost.deposit > 0 && (
         <Text style={ui.muted}>
           {l(
@@ -165,7 +160,6 @@ export function MoneyPlan({ p, fees }: { p: Property; fees: Breakdown }) {
         label={l('帮我写一段商量价钱的日文', '費用相談の文面を作る', 'Write a polite request in Japanese')}
         action={() => ask(true)}
       />
-      {rate.data && <Text style={ui.muted}>{rateText(rate.data, lang)}</Text>}
       {asking && <AskSheet p={p} fees={fees} close={() => ask(false)} />}
     </View>
   )

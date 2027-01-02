@@ -25,6 +25,8 @@ import {
   knownInitial,
   preferenceCount,
   relatedHomes,
+  priorSamples,
+  recoverSamples,
   tripWaypoints,
   routeSummary,
   pick,
@@ -255,6 +257,12 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
   const { dark } = useSkin(),
     l = pick(lang)
   const device = useDevice()
+  const legacy = priorSamples([...favorites, ...device.seen, ...(route.id ? [route.id] : [])])
+  const old = useLoad('former/' + legacy.join(), (a) => recoverSamples(a, legacy))
+  const accessible = useMemo(
+    () => (old.data?.length ? [...catalog.homes, ...old.data] : catalog.homes),
+    [catalog, old.data],
+  )
   const campus = catalog.schools.find((p) => p.id === user?.schoolId)
   const f = useMemo(
     () => device.discovery ?? (campus ? { target: choosePin(campus, lang), commute: 30 } : empty),
@@ -277,7 +285,7 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
   const query = JSON.stringify(f)
   const [mapState, changeMap] = useState<MapMemory>(() => {
     if (route.id) {
-      const p = catalog.homes.find((p) => p.id === route.id)
+      const p = accessible.find((p) => p.id === route.id)
       return { selected: route.id, camera: p ? { lat: p.lat, lng: p.lng, zoom: 16 } : undefined }
     }
     return route.sub === 'saved' ? { onlySaved: true } : memory.current.key === query ? memory.current : {}
@@ -296,8 +304,8 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
     [catalog, f, ranking, order, home],
   )
   const liked = useMemo(
-    () => relatedHomes([...favorites], catalog.homes, f.target),
-    [catalog, favorites, f.target],
+    () => relatedHomes([...favorites], accessible, f.target),
+    [accessible, favorites, f.target],
   )
   const compared = useMemo(
     () => (device.compare ?? []).filter((id) => catalog.homes.some((x) => x.id === id)),
@@ -305,19 +313,20 @@ function Explorer({ catalog, memory }: { catalog: Catalog; memory: { current: Ma
   )
   const only = !!mapState.onlySaved
   const pool = useMemo(() => {
-    if (past) return relatedHomes(device.seen, catalog.homes, f.target)
+    if (past) return relatedHomes(device.seen, accessible, f.target)
     if (saved || (onMap && only)) return liked
     if (onMap) {
       const shown = [...result.fit, ...result.other]
       const found = new Set(shown.map((p) => p.id))
       const also = liked.filter((p) => !found.has(p.id))
       if (temporary && route.id && !found.has(route.id) && !favorites.has(route.id))
-        also.push(...relatedHomes([route.id], catalog.homes, f.target))
+        also.push(...relatedHomes([route.id], accessible, f.target))
       return [...shown, ...also]
     }
     return loose ? result.other : result.fit
   }, [
     liked,
+    accessible,
     result,
     onMap,
     only,

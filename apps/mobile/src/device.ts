@@ -13,10 +13,10 @@ const store = deviceStore(
     : {
         get: () => (kept === undefined ? (kept = file().exists ? file().textSync() : null) : kept),
         set: (text) => {
-          kept = text
           const f = file()
           if (!f.exists) f.create()
           f.write(text)
+          kept = text
         },
       },
 )
@@ -31,3 +31,13 @@ export const unhideHome = (id: string) =>
     delete next[id]
     return { hidden: next }
   })
+
+export function saveRoom(roomKey: string, state: import('@iesora/shared').StudioState) {
+  saveDevice((d) => ({ studios: { ...d.studios, [roomKey]: state } }))
+  try {
+    const text = Platform.OS === 'web' ? localStorage.getItem(key) : file().textSync()
+    return JSON.stringify(JSON.parse(text ?? '{}')?.studios?.[roomKey]) === JSON.stringify(state)
+  } catch {
+    return false
+  }
+}

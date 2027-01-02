@@ -24,7 +24,7 @@ test('standalone app can read both catalogs and prices without network or an acc
   }
   try {
     const inventory = await app.api.discover()
-    assert.equal(inventory.homes.length, 9272)
+    assert.equal(inventory.homes.length, 1000)
     assert.equal(inventory.schools.length, 49)
     for (const p of [homes[0]!, samples().homes.at(-1)!]) {
       const detail = await app.api.detail(p.id)

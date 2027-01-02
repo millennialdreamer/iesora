@@ -248,6 +248,8 @@ function Count({ value }: { value: number }) {
     f = requestAnimationFrame(step)
     // A hidden page draws no frames, and the number must still be right.
     const late = setTimeout(() => {
+      // A delayed frame must never overwrite the final value after the fallback has fired.
+      cancelAnimationFrame(f)
       from.current = value
       show(value)
     }, 600)

@@ -190,7 +190,7 @@ export function AtlasBridge(props: Props) {
           allowFileAccessFromFileURLs={false}
           allowUniversalAccessFromFileURLs={false}
           javaScriptCanOpenWindowsAutomatically={false}
-          applicationNameForUserAgent="Iesora/3.0"
+          applicationNameForUserAgent="Iesora/3.1"
           onLoadStart={() => {
             loaded.current = false
           }}

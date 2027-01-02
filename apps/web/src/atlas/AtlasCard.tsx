@@ -240,7 +240,7 @@ export function AtlasCard({
           <Gallery p={p} href={href} />
           <SunTag p={p} />
         </div>
-        {look === 'a' && <SunRoom orientation={p.orientation} plain />}
+        {look === 'a' && <SunRoom p={p} plain />}
         <div className="at-card-content">
           <div className="at-card-head">
             <h3>

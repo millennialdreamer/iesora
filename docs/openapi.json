@@ -990,50 +990,6 @@
         }
       }
     },
-    "/rates/cny": {
-      "get": {
-        "operationId": "getRatesCny",
-        "summary": "日元兑人民币的参考汇率（欧洲央行）",
-        "tags": [
-          "rates"
-        ],
-        "x-role": "public",
-        "security": [],
-        "responses": {
-          "200": {
-            "description": "成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Rate"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/401"
-          },
-          "403": {
-            "$ref": "#/components/responses/403"
-          },
-          "404": {
-            "$ref": "#/components/responses/404"
-          },
-          "409": {
-            "$ref": "#/components/responses/409"
-          },
-          "422": {
-            "$ref": "#/components/responses/422"
-          },
-          "429": {
-            "$ref": "#/components/responses/429"
-          },
-          "503": {
-            "$ref": "#/components/responses/503"
-          }
-        }
-      }
-    },
     "/roommates": {
       "get": {
         "operationId": "getRoommates",
@@ -16704,6 +16660,266 @@
               "$ref": "#/components/schemas/PropertyPhoto"
             }
           },
+          "roomEvidence": {
+            "type": "object",
+            "description": "可选。由公开缩略图自动推测的隔断、色彩和采光区域，不能用作实测依据。",
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "aspect": {
+                    "type": "number"
+                  },
+                  "cuts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "marks": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              },
+              "room": {
+                "type": "object",
+                "properties": {
+                  "wall": {
+                    "type": "string"
+                  },
+                  "floor": {
+                    "type": "string"
+                  },
+                  "bright": {
+                    "type": "number"
+                  },
+                  "width": {
+                    "type": "number"
+                  },
+                  "plate": {
+                    "type": "number"
+                  },
+                  "edges": {
+                    "type": "integer"
+                  },
+                  "panes": {
+                    "type": "integer"
+                  },
+                  "sill": {
+                    "type": "number"
+                  },
+                  "paper": {
+                    "type": "string"
+                  },
+                  "trim": {
+                    "type": "string"
+                  },
+                  "grain": {
+                    "type": "string"
+                  },
+                  "zone": {
+                    "type": "string"
+                  },
+                  "trees": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "living": {
+                "type": "object",
+                "properties": {
+                  "wall": {
+                    "type": "string"
+                  },
+                  "floor": {
+                    "type": "string"
+                  },
+                  "bright": {
+                    "type": "number"
+                  },
+                  "width": {
+                    "type": "number"
+                  },
+                  "plate": {
+                    "type": "number"
+                  },
+                  "edges": {
+                    "type": "integer"
+                  },
+                  "panes": {
+                    "type": "integer"
+                  },
+                  "sill": {
+                    "type": "number"
+                  },
+                  "paper": {
+                    "type": "string"
+                  },
+                  "trim": {
+                    "type": "string"
+                  },
+                  "grain": {
+                    "type": "string"
+                  },
+                  "zone": {
+                    "type": "string"
+                  },
+                  "trees": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "bed": {
+                "type": "object",
+                "properties": {
+                  "wall": {
+                    "type": "string"
+                  },
+                  "floor": {
+                    "type": "string"
+                  },
+                  "bright": {
+                    "type": "number"
+                  },
+                  "width": {
+                    "type": "number"
+                  },
+                  "plate": {
+                    "type": "number"
+                  },
+                  "edges": {
+                    "type": "integer"
+                  },
+                  "panes": {
+                    "type": "integer"
+                  },
+                  "sill": {
+                    "type": "number"
+                  },
+                  "paper": {
+                    "type": "string"
+                  },
+                  "trim": {
+                    "type": "string"
+                  },
+                  "grain": {
+                    "type": "string"
+                  },
+                  "zone": {
+                    "type": "string"
+                  },
+                  "trees": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "kitchen": {
+                "type": "object",
+                "properties": {
+                  "wall": {
+                    "type": "string"
+                  },
+                  "floor": {
+                    "type": "string"
+                  },
+                  "bright": {
+                    "type": "number"
+                  },
+                  "width": {
+                    "type": "number"
+                  },
+                  "plate": {
+                    "type": "number"
+                  },
+                  "edges": {
+                    "type": "integer"
+                  },
+                  "panes": {
+                    "type": "integer"
+                  },
+                  "sill": {
+                    "type": "number"
+                  },
+                  "paper": {
+                    "type": "string"
+                  },
+                  "trim": {
+                    "type": "string"
+                  },
+                  "grain": {
+                    "type": "string"
+                  },
+                  "zone": {
+                    "type": "string"
+                  },
+                  "trees": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "bath": {
+                "type": "object",
+                "properties": {
+                  "wall": {
+                    "type": "string"
+                  },
+                  "floor": {
+                    "type": "string"
+                  },
+                  "bright": {
+                    "type": "number"
+                  },
+                  "width": {
+                    "type": "number"
+                  },
+                  "plate": {
+                    "type": "number"
+                  },
+                  "edges": {
+                    "type": "integer"
+                  },
+                  "panes": {
+                    "type": "integer"
+                  },
+                  "sill": {
+                    "type": "number"
+                  },
+                  "paper": {
+                    "type": "string"
+                  },
+                  "trim": {
+                    "type": "string"
+                  },
+                  "grain": {
+                    "type": "string"
+                  },
+                  "zone": {
+                    "type": "string"
+                  },
+                  "trees": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "balcony": {
+                "type": "object",
+                "properties": {
+                  "rail": {
+                    "type": "string"
+                  },
+                  "floor": {
+                    "type": "string"
+                  },
+                  "trim": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
           "commute": {
             "type": "object",
             "properties": {
@@ -17203,21 +17419,6 @@
         },
         "required": [
           "places"
-        ]
-      },
-      "Rate": {
-        "type": "object",
-        "properties": {
-          "cny": {
-            "type": "number"
-          },
-          "date": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "cny",
-          "date"
         ]
       },
       "Roommates": {

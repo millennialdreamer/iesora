@@ -240,7 +240,7 @@ export function NativeAtlasCard({ p, wanted, ceiling, picked, toggle, showCosts,
         {look === 'a' ? (
           <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
             {photo({ flex: 1, aspectRatio: 1.24, overflow: 'hidden' })}
-            <SunRoom orientation={p.orientation} plain style={{ width: '31%', aspectRatio: 1 }} />
+            <SunRoom p={p} plain style={{ width: '31%', aspectRatio: 1 }} />
           </View>
         ) : look === 'c' ? (
           <View
